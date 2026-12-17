@@ -648,6 +648,7 @@
                   <div id="stepper-best-move-text" class="mono stepper-card-move">-</div>
                   <div id="stepper-best-intent" class="stepper-card-intent"></div>
                   <div id="stepper-pv-line" class="pv-pills"></div>
+                  <div id="stepper-alt-lines" class="alt-lines"></div>
                 </div>
 
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px;">
@@ -1192,6 +1193,15 @@
   <!-- Notifikasi -->
   <div id="toast" class="toast" role="status" aria-live="polite">
     <span id="toast-msg"></span>
+  </div>
+
+  <div id="pv-hover-popover" class="pv-popover hidden" aria-hidden="true">
+    <div class="pv-pop-head">
+      <span id="pv-pop-title">-</span>
+      <span id="pv-pop-step" style="color:var(--ink-muted);">-</span>
+    </div>
+    <div id="pv-pop-grid" class="pv-pop-grid"></div>
+    <div id="pv-pop-meta" class="pv-pop-meta"></div>
   </div>
 
   <script src="engine.js"></script>

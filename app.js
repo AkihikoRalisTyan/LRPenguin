@@ -125,6 +125,9 @@
   let whatIfSnapshots = [];
   let whatIfCurrentBest = null;
   let reviewLiveNextBest = null;
+  let reviewTopLines = [];
+  let whatIfTopLines = [];
+  let pvPopoverCells = [];
 
   // Puzzle
   let currentPuzzleIdx = 0;
@@ -209,15 +212,37 @@
     ).join(' · ');
   }
 
+  function evalToWinProb(ev) {
+    if (typeof ev !== 'number' || Number.isNaN(ev)) return 0.5;
+    if (ev >= 900000) return 1.0;
+    if (ev <= -900000) return 0.0;
+    if (ev >= 750000) return 0.995;
+    if (ev <= -750000) return 0.005;
+    return 0.5 + 0.5 * Math.tanh(ev / 8500);
+  }
+
   function formatEvalScore(evRed) {
     if (typeof evRed !== 'number' || Number.isNaN(evRed)) return '0.0';
-    if (evRed >= 900000) return 'M';
-    if (evRed <= -900000) return '-M';
+    if (evRed >= 900000) {
+      const moves = Math.max(1, Math.ceil((1000000 - evRed + 1) / 2));
+      return `M${moves}`;
+    }
+    if (evRed <= -900000) {
+      const moves = Math.max(1, Math.ceil((1000000 + evRed + 1) / 2));
+      return `-M${moves}`;
+    }
     if (evRed >= 750000) return '+TB';
     if (evRed <= -750000) return '-TB';
-    const v = evRed / 500;
+    const v = evRed / 2500;
     if (Math.abs(v) < 0.05) return '0.0';
     return (v > 0 ? '+' : '') + v.toFixed(1);
+  }
+
+  function evalToBarRedPct(evRed) {
+    if (typeof evRed !== 'number' || Number.isNaN(evRed)) return 50;
+    if (evRed >= 750000) return 96;
+    if (evRed <= -750000) return 4;
+    return Math.max(5, Math.min(95, 50 + Math.tanh(evRed / 7500) * 44));
   }
 
   function normalizeBestMove(res) {
@@ -229,7 +254,7 @@
       val: res.product || BOARD_DATA[res.r][res.c],
       depth: res.depth || 0,
       score: typeof res.score === 'number' ? res.score : 0,
-      pv: Array.isArray(res.pv) ? res.pv.slice(0, 6) : []
+      pv: Array.isArray(res.pv) ? res.pv.slice(0, 10) : []
     };
   }
 
@@ -258,7 +283,7 @@
     return f >= 1 && f <= 9 && f !== curFac;
   }
 
-  function describeMoveIntent(gridBefore, player, curFacBefore, oppFacBefore, factor, r, c, turn) {
+  function describeMoveIntent(gridBefore, player, curFacBefore, oppFacBefore, factor, r, c, turn, redMarksAfter = null, yelMarksAfter = null, isOT = false) {
     if (!gridBefore || r === null || c === null || r < 0 || r >= 9 || c < 0 || c >= 9) {
       return { summary: '', targetGap: null, refuteCell: null };
     }
@@ -276,6 +301,36 @@
     const win = check4InARow(after);
     if (win && win.winner === player) {
       return { summary: `Menang langsung 4 beruntun di [${r + 1},${c + 1}] (${val}).`, targetGap: null, refuteCell: null };
+    }
+
+    const r3After = countRuns(after, RED, 3);
+    const y3After = countRuns(after, YELLOW, 3);
+    const my3After = player === RED ? r3After : y3After;
+    const opp3After = player === RED ? y3After : r3After;
+
+    if (turn === 20 && player === YELLOW && !isOT && r3After !== y3After) {
+      if (y3After > r3After) {
+        return {
+          summary: `Menang langsung tiebreak Giliran 20 (deret tiga ${y3After} lawan ${r3After}). Laga selesai sebelum Merah jalan lagi.`,
+          targetGap: null,
+          refuteCell: null
+        };
+      }
+      return {
+        summary: `Kalah tiebreak Giliran 20 (deret tiga ${y3After} lawan ${r3After}). Laga selesai.`,
+        targetGap: null,
+        refuteCell: null
+      };
+    }
+
+    if (redMarksAfter !== null && yelMarksAfter !== null && redMarksAfter <= 0 && yelMarksAfter <= 0) {
+      if (my3After > opp3After) {
+        return { summary: `Menang tiebreak akhir (deret tiga ${my3After} lawan ${opp3After}). Pion habis.`, targetGap: null, refuteCell: null };
+      }
+      if (my3After === opp3After) {
+        return { summary: `Menahan seri di langkah terakhir (deret tiga ${my3After} lawan ${opp3After}). Pion habis.`, targetGap: null, refuteCell: null };
+      }
+      return { summary: `Kalah tiebreak akhir (deret tiga ${my3After} lawan ${opp3After}). Pion habis.`, targetGap: null, refuteCell: null };
     }
 
     let refuteCell = null;
@@ -363,14 +418,200 @@
     };
   }
 
-  function renderPVPills(pv, source, maxSteps = 5) {
+  function renderPVPills(pv, source, maxSteps = 7) {
     if (!Array.isArray(pv) || pv.length === 0) return '';
     return pv.slice(0, maxSteps).map((m, i) => {
       const sideCls = m.player === RED ? 'pv-pill-red' : 'pv-pill-yellow';
       const sideTxt = m.player === RED ? 'M' : 'K';
       const prod = m.product || BOARD_DATA[m.r][m.c];
-      return `<button type="button" class="pv-pill ${sideCls}" onclick="previewReviewPV('${source}', ${i})" title="Klik untuk pratinjau sampai langkah ${i + 1}">${i + 1}. ${sideTxt} ${m.factor}→${prod} [${m.r + 1},${m.c + 1}]</button>`;
+      return `<button type="button" class="pv-pill ${sideCls}" onclick="previewReviewPV('${source}', ${i})" onmouseenter="showPVHover(event, '${source}', ${i})" onmouseleave="hidePVHover()" onfocus="showPVHover(event, '${source}', ${i})" onblur="hidePVHover()" title="Arahkan kursor untuk intip papan, klik untuk mainkan">${i + 1}. ${sideTxt} ${m.factor}→${prod} [${m.r + 1},${m.c + 1}]</button>`;
     }).join('');
+  }
+
+  function renderAltLines(topLines, sideToMove) {
+    const el = document.getElementById('stepper-alt-lines');
+    if (!el) return;
+    if (!Array.isArray(topLines) || topLines.length <= 1) {
+      el.innerHTML = '';
+      return;
+    }
+    el.innerHTML = topLines.slice(1, 3).map((line, idx) => {
+      const mv = normalizeBestMove(line) || line;
+      if (!mv || !Array.isArray(mv.pv) || mv.pv.length === 0) return '';
+      const evRed = sideToMove === RED ? mv.score : -mv.score;
+      const scCls = evRed > 600 ? 'is-red-adv' : (evRed < -600 ? 'is-yel-adv' : '');
+      const src = `alt-${idx + 1}`;
+      return `<div class="alt-line-row"><span class="alt-line-score ${scCls}">${formatEvalScore(evRed)}</span><div class="pv-pills">${renderPVPills(mv.pv, src, 5)}</div></div>`;
+    }).join('');
+  }
+
+  function ensurePVPopoverDOM() {
+    if (pvPopoverCells.length > 0) return true;
+    const gridEl = document.getElementById('pv-pop-grid');
+    if (!gridEl) return false;
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const d = document.createElement('div');
+        d.className = 'pv-pop-cell';
+        d.textContent = BOARD_DATA[r][c];
+        frag.appendChild(d);
+        pvPopoverCells.push(d);
+      }
+    }
+    gridEl.appendChild(frag);
+    return true;
+  }
+
+  function getPVContext(source) {
+    if (!currentReviewMatch) return null;
+    if (source === 'whatif') {
+      if (!isWhatIfMode || !whatIfCurrentBest || !Array.isArray(whatIfCurrentBest.pv)) return null;
+      return {
+        pv: whatIfCurrentBest.pv,
+        grid: cloneGrid(whatIfGrid),
+        rf: whatIfRedFactor,
+        yf: whatIfYellowFactor,
+        turn: Math.max(2, whatIfBaseStep + 2 + whatIfMovesTrail.length),
+        player: whatIfTurnPlayer
+      };
+    }
+    if (source === 'prev') {
+      if (currentReviewStep < 1) return null;
+      const m = currentReviewMatch.moves[currentReviewStep];
+      const prev = currentReviewMatch.moves[currentReviewStep - 1];
+      if (!m || !prev || !m.bestMove || !Array.isArray(m.bestMove.pv)) return null;
+      return {
+        pv: m.bestMove.pv,
+        grid: cloneGrid(prev.gridAfter),
+        rf: prev.redFactor,
+        yf: prev.yellowFactor,
+        turn: m.turn || (currentReviewStep + 1),
+        player: m.player
+      };
+    }
+    if (source === 'alt-1' || source === 'alt-2') {
+      const altIdx = source === 'alt-1' ? 1 : 2;
+      const lines = isWhatIfMode ? whatIfTopLines : reviewTopLines;
+      const line = lines && lines[altIdx];
+      if (!line || !Array.isArray(line.pv)) return null;
+      if (isWhatIfMode) {
+        return {
+          pv: line.pv,
+          grid: cloneGrid(whatIfGrid),
+          rf: whatIfRedFactor,
+          yf: whatIfYellowFactor,
+          turn: Math.max(2, whatIfBaseStep + 2 + whatIfMovesTrail.length),
+          player: whatIfTurnPlayer
+        };
+      }
+      if (currentReviewStep < 0) return null;
+      const m = currentReviewMatch.moves[currentReviewStep];
+      if (!m) return null;
+      return {
+        pv: line.pv,
+        grid: cloneGrid(m.gridAfter),
+        rf: m.redFactor,
+        yf: m.yellowFactor,
+        turn: (m.turn || currentReviewStep + 1) + 1,
+        player: m.player === RED ? YELLOW : RED
+      };
+    }
+    if (source === 'next') {
+      if (currentReviewStep < 0) return null;
+      const m = currentReviewMatch.moves[currentReviewStep];
+      const nb = reviewLiveNextBest || (m && m.nextBestMove);
+      if (!m || !nb || !Array.isArray(nb.pv)) return null;
+      return {
+        pv: nb.pv,
+        grid: cloneGrid(m.gridAfter),
+        rf: m.redFactor,
+        yf: m.yellowFactor,
+        turn: (m.turn || currentReviewStep + 1) + 1,
+        player: m.player === RED ? YELLOW : RED
+      };
+    }
+    return null;
+  }
+
+  function renderMiniPopover(anchorEl, gridMat, rf, yf, title, stepLabel, highlightR, highlightC, pvSet = null) {
+    const pop = document.getElementById('pv-hover-popover');
+    if (!pop || !ensurePVPopoverDOM()) return;
+    for (let i = 0; i < 81; i++) {
+      const r = (i / 9) | 0, c = i % 9;
+      const p = gridMat[r][c];
+      let cls = 'pv-pop-cell';
+      if (p === RED) cls += ' is-red';
+      else if (p === YELLOW) cls += ' is-yellow';
+      if (r === highlightR && c === highlightC) cls += ' is-new';
+      else if (pvSet && pvSet.has(`${r},${c}`)) cls += ' is-prev-pv';
+      pvPopoverCells[i].className = cls;
+    }
+    document.getElementById('pv-pop-title').textContent = title;
+    document.getElementById('pv-pop-step').textContent = stepLabel;
+    const r3 = countRuns(gridMat, RED, 3);
+    const y3 = countRuns(gridMat, YELLOW, 3);
+    const facTxt = (rf && yf) ? `M:${rf} × K:${yf} = ${rf * yf}` : 'Posisi Awal';
+    document.getElementById('pv-pop-meta').textContent = `${facTxt} · 3-deret ${r3}-${y3}`;
+
+    pop.classList.remove('hidden');
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = 212, ph = 248;
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+      let left = rect.left + rect.width / 2 - pw / 2;
+      left = Math.max(8, Math.min(vw - pw - 8, left));
+      let top = rect.bottom + 8;
+      if (top + ph > vh - 8 && rect.top - ph - 8 > 8) {
+        top = rect.top - ph - 8;
+      }
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    }
+  }
+
+  function showPVHover(evt, source, uptoIdx) {
+    const ctx = getPVContext(source);
+    if (!ctx || uptoIdx < 0 || uptoIdx >= ctx.pv.length) return;
+    const g = ctx.grid;
+    let rf = ctx.rf, yf = ctx.yf, side = ctx.player, turn = ctx.turn;
+    let last = null;
+    const pvSet = new Set();
+    for (let i = 0; i <= uptoIdx; i++) {
+      const s = ctx.pv[i];
+      if (!s) break;
+      const curFac = side === RED ? rf : yf;
+      const oppFac = side === RED ? yf : rf;
+      if (!isMoveLegalOnGrid(g, curFac, oppFac, s)) break;
+      g[s.r][s.c] = side;
+      if (side === RED) rf = s.factor; else yf = s.factor;
+      pvSet.add(`${s.r},${s.c}`);
+      last = { ...s, side, turn };
+      side = side === RED ? YELLOW : RED;
+      turn++;
+    }
+    if (!last) return;
+    const sideTxt = last.side === RED ? 'Merah' : 'Kuning';
+    const prod = last.product || BOARD_DATA[last.r][last.c];
+    const title = `${sideTxt} ${last.factor}→${prod} [${last.r + 1},${last.c + 1}]`;
+    const anchor = evt && (evt.currentTarget || evt.target);
+    renderMiniPopover(anchor, g, rf, yf, title, `G${last.turn}`, last.r, last.c, pvSet);
+  }
+
+  function showMoveRowHover(evt, stepIdx) {
+    if (!currentReviewMatch || !currentReviewMatch.moves || stepIdx < 0 || stepIdx >= currentReviewMatch.moves.length) return;
+    if (stepIdx === currentReviewStep && !isWhatIfMode) return;
+    const m = currentReviewMatch.moves[stepIdx];
+    const sideTxt = m.player === RED ? 'Merah' : 'Kuning';
+    const title = m.isSkippedTurn ? `${sideTxt} Lewat` : `${sideTxt} ${m.redFactor}×${m.yellowFactor}=${m.val} [${m.r + 1},${m.c + 1}]`;
+    const anchor = evt && (evt.currentTarget || evt.target);
+    renderMiniPopover(anchor, m.gridAfter, m.redFactor, m.yellowFactor, title, `G${m.turn || stepIdx + 1}`, m.r, m.c);
+  }
+
+  function hidePVHover() {
+    const pop = document.getElementById('pv-hover-popover');
+    if (pop) pop.classList.add('hidden');
   }
 
   function cellCenterSVG(r, c) {
@@ -636,13 +877,31 @@
         } else if (msg.type === 'liveEval') {
           const p = msg.params;
           const fast = LRPEngine.findBestMove(Object.assign({}, p, { timeLimitMs: 32, maxDepth: 6, useBook: false }));
-          self.postMessage({ type: 'liveEvalResult', id: msg.id, stage: 1, result: fast });
+          self.postMessage({ type: 'liveEvalResult', id: msg.id, stage: 1, result: fast, topLines: fast && fast.cell ? [fast] : [] });
           const deep = LRPEngine.findBestMove(Object.assign({}, p, {
-            timeLimitMs: p.lowMemory ? 320 : 600,
+            timeLimitMs: p.lowMemory ? 260 : 480,
             maxDepth: p.lowMemory ? 8 : 9,
             useBook: false
           }));
-          self.postMessage({ type: 'liveEvalResult', id: msg.id, stage: 2, result: deep });
+          const topLines = [];
+          const excluded = [];
+          if (deep && deep.cell) {
+            topLines.push(deep);
+            excluded.push(deep.factor * 81 + deep.r * 9 + deep.c);
+            for (let k = 0; k < 2; k++) {
+              const alt = LRPEngine.findBestMove(Object.assign({}, p, {
+                timeLimitMs: p.lowMemory ? 60 : 105,
+                maxDepth: p.lowMemory ? 6 : 7,
+                useBook: false,
+                keepGeneration: true,
+                excludeMoves: excluded.slice()
+              }));
+              if (!alt || !alt.cell) break;
+              topLines.push(alt);
+              excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
+            }
+          }
+          self.postMessage({ type: 'liveEvalResult', id: msg.id, stage: 2, result: deep, topLines });
         }
       };
     `;
@@ -2403,21 +2662,46 @@
     const turn = m.turn || (moveIndex + 1);
     const afterWin = check4InARow(m.gridAfter);
 
+    const redPlayed = match.moves.slice(0, moveIndex + 1).filter(x => x.player === RED).length;
+    const yelPlayed = match.moves.slice(0, moveIndex + 1).filter(x => x.player === YELLOW).length;
+    const redLeftAfter = Math.max(0, 16 - redPlayed);
+    const yelLeftAfter = Math.max(0, 16 - yelPlayed);
+    const isOT = turn > 20;
+
     const best = normalizeBestMove(bestRes);
     const nextBest = (!afterWin && nextBestRes) ? normalizeBestMove(nextBestRes) : null;
     const evalBest = best ? best.score : evalPlayed;
     const matchedBest = Boolean(best && best.r === m.r && best.c === m.c && best.factor === playedFactor);
     const effectiveEvalPlayed = matchedBest ? evalBest : evalPlayed;
     const diff = Math.max(0, evalBest - effectiveEvalPlayed);
+    const wpBest = evalToWinProb(evalBest);
+    const wpPlayed = evalToWinProb(effectiveEvalPlayed);
+    const wpLoss = matchedBest ? 0 : Math.max(0, wpBest - wpPlayed);
 
-    let cls = 'good', lbl = 'Wajar', acc = 78;
-    if (afterWin && afterWin.winner === player) { cls = 'brilliant'; lbl = 'Langkah Menang'; acc = 100; }
-    else if (effectiveEvalPlayed <= -800000 && evalBest > -800000) { cls = 'blunder'; lbl = 'Blunder'; acc = 10; }
-    else if (matchedBest || diff <= 65) { cls = 'best'; lbl = 'Terbaik'; acc = 98; }
-    else if (diff <= 220) { cls = 'excellent'; lbl = 'Bagus'; acc = 90; }
-    else if (diff <= 650) { cls = 'good'; lbl = 'Wajar'; acc = 78; }
-    else if (diff <= 1700) { cls = 'inaccuracy'; lbl = 'Kurang Tepat'; acc = 54; }
-    else { cls = 'blunder'; lbl = 'Blunder'; acc = 18; }
+    let acc = matchedBest
+      ? 100
+      : Math.max(0, Math.min(100, Math.round(103.1668 * Math.exp(-4.35 * wpLoss) - 3.1669)));
+
+    let cls = 'good', lbl = 'Wajar';
+    if (afterWin && afterWin.winner === player) {
+      cls = 'brilliant'; lbl = 'Langkah Menang'; acc = 100;
+    } else if (matchedBest) {
+      cls = 'best'; lbl = 'Terbaik'; acc = 100;
+    } else if (effectiveEvalPlayed <= -750000 && evalBest > -50000) {
+      cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 10);
+    } else if (evalBest >= 750000 && effectiveEvalPlayed < 50000) {
+      cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 15);
+    } else if (wpLoss <= 0.025) {
+      cls = 'best'; lbl = 'Terbaik';
+    } else if (wpLoss <= 0.06) {
+      cls = 'excellent'; lbl = 'Bagus';
+    } else if (wpLoss <= 0.11) {
+      cls = 'good'; lbl = 'Wajar';
+    } else if (wpLoss <= 0.20) {
+      cls = 'inaccuracy'; lbl = 'Kurang Tepat';
+    } else {
+      cls = 'blunder'; lbl = 'Blunder';
+    }
 
     m.classification = cls;
     m.label = lbl;
@@ -2426,13 +2710,14 @@
     m.nextBestMove = nextBest;
     m.matchedBest = matchedBest;
     m.evalDiff = diff;
+    m.wpLoss = Number(wpLoss.toFixed(3));
     m.evalAfter = player === RED ? effectiveEvalPlayed : -effectiveEvalPlayed;
 
     const playedInfo = prev
-      ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, playedFactor, m.r, m.c, turn)
+      ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, playedFactor, m.r, m.c, turn, redLeftAfter, yelLeftAfter, isOT)
       : { summary: `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`, refuteCell: null };
     const bestInfo = (prev && best)
-      ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, best.factor, best.r, best.c, turn)
+      ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, best.factor, best.r, best.c, turn, redLeftAfter, yelLeftAfter, isOT)
       : { summary: '' };
     m.bestIntent = bestInfo.summary;
     m.refuteCell = playedInfo.refuteCell || null;
@@ -2440,11 +2725,25 @@
     if (cls === 'brilliant') {
       m.commentary = `Menyelesaikan deret empat di [${m.r + 1},${m.c + 1}] (${m.val}).`;
     } else if (cls === 'blunder') {
-      m.commentary = playedInfo.refuteCell
-        ? `Kesalahan fatal. ${playedInfo.summary}`
-        : `Melewatkan garis pertahanan penting. ${playedInfo.summary}`;
+      if (turn === 19 && player === RED && effectiveEvalPlayed <= -750000 && nextBest) {
+        m.commentary = `Membiarkan lawan menang langsung tiebreak Giliran 20 lewat ${nextBest.factor}×${playedFactor}=${nextBest.val} di [${nextBest.r + 1},${nextBest.c + 1}].`;
+      } else if (playedInfo.refuteCell) {
+        m.commentary = `Kesalahan fatal. ${playedInfo.summary}`;
+      } else if (evalBest >= 900000 && effectiveEvalPlayed < 750000) {
+        m.commentary = `Melewatkan langkah menang paksa (${formatEvalScore(evalBest)}). ${playedInfo.summary}`;
+      } else if (evalBest >= 750000 && effectiveEvalPlayed < 750000) {
+        m.commentary = `Melewatkan kemenangan tiebreak langsung. ${playedInfo.summary}`;
+      } else if (effectiveEvalPlayed <= -750000) {
+        m.commentary = `Membiarkan lawan mengunci kemenangan. ${playedInfo.summary}`;
+      } else if (effectiveEvalPlayed > 2500) {
+        m.commentary = `Melewatkan peluang yang jauh lebih tajam (masih unggul). ${playedInfo.summary}`;
+      } else {
+        m.commentary = `Memberi ruang balik besar pada lawan. ${playedInfo.summary}`;
+      }
     } else if (cls === 'inaccuracy') {
-      m.commentary = `Sedikit longgar. ${playedInfo.summary}`;
+      m.commentary = effectiveEvalPlayed > 2500
+        ? `Sedikit longgar, meski masih unggul. ${playedInfo.summary}`
+        : `Kurang tajam. ${playedInfo.summary}`;
     } else if (cls === 'best') {
       m.commentary = `Pilihan terbaik Apex (D${best ? best.depth : '-'}). ${playedInfo.summary}`;
     } else {
@@ -2481,7 +2780,7 @@
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
     const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
-      version: isFinal ? 5 : 2,
+      version: isFinal ? 6 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
@@ -2524,7 +2823,7 @@
       if (msg.id !== liveEvalReqId) return;
       const res = msg.result;
       if (!res) return;
-      applyLiveBestToBoardAndPanel(res, msg.stage === 2);
+      applyLiveBestToBoardAndPanel(res, msg.stage === 2, msg.topLines || []);
     }
   }
 
@@ -2550,8 +2849,8 @@
       curFac,
       oppFac,
       turnCount: turnEst,
-      redMarksLeft: Math.max(1, 16 - Math.floor(turnEst / 2)),
-      yellowMarksLeft: Math.max(1, 16 - Math.floor((turnEst - 1) / 2)),
+      redMarksLeft: Math.max(0, 16 - Math.floor(turnEst / 2)),
+      yellowMarksLeft: Math.max(0, 16 - Math.floor((turnEst - 1) / 2)),
       isOvertime: turnEst > 20,
       lowMemory: IS_LOW_END
     };
@@ -2565,16 +2864,21 @@
     w.postMessage({ type: 'liveEval', id: myId, params });
   }
 
-  function applyLiveBestToBoardAndPanel(res, isFinalStage) {
+  function applyLiveBestToBoardAndPanel(res, isFinalStage, rawTopLines = []) {
     const mv = normalizeBestMove(res);
     if (!mv) return;
-    let gridMat, side, curFac, oppFac, turnEst;
+    let gridMat, side, curFac, oppFac, turnEst, redAfter = null, yelAfter = null;
     if (isWhatIfMode) {
       gridMat = whatIfGrid;
       side = whatIfTurnPlayer;
       curFac = side === RED ? whatIfRedFactor : whatIfYellowFactor;
       oppFac = side === RED ? whatIfYellowFactor : whatIfRedFactor;
       turnEst = Math.max(2, whatIfBaseStep + 2 + whatIfMovesTrail.length);
+      const baseMoves = (currentReviewMatch && whatIfBaseStep >= 0) ? currentReviewMatch.moves.slice(0, whatIfBaseStep + 1) : [];
+      const rUsed = baseMoves.filter(x => x.player === RED).length + whatIfMovesTrail.filter(x => x.player === RED).length + (side === RED ? 1 : 0);
+      const yUsed = baseMoves.filter(x => x.player === YELLOW).length + whatIfMovesTrail.filter(x => x.player === YELLOW).length + (side === YELLOW ? 1 : 0);
+      redAfter = Math.max(0, 16 - rUsed);
+      yelAfter = Math.max(0, 16 - yUsed);
     } else if (currentReviewMatch && currentReviewStep >= 0) {
       const m = currentReviewMatch.moves[currentReviewStep];
       if (!m) return;
@@ -2583,16 +2887,28 @@
       curFac = side === RED ? m.redFactor : m.yellowFactor;
       oppFac = side === RED ? m.yellowFactor : m.redFactor;
       turnEst = (m.turn || currentReviewStep + 1) + 1;
+      const soFar = currentReviewMatch.moves.slice(0, currentReviewStep + 1);
+      const rUsed = soFar.filter(x => x.player === RED).length + (side === RED ? 1 : 0);
+      const yUsed = soFar.filter(x => x.player === YELLOW).length + (side === YELLOW ? 1 : 0);
+      redAfter = Math.max(0, 16 - rUsed);
+      yelAfter = Math.max(0, 16 - yUsed);
     } else {
       return;
     }
 
     if (!isMoveLegalOnGrid(gridMat, curFac, oppFac, mv)) return;
-    if (isWhatIfMode) whatIfCurrentBest = mv;
-    else {
+    const normLines = Array.isArray(rawTopLines) && rawTopLines.length > 0
+      ? rawTopLines.map(normalizeBestMove).filter(Boolean)
+      : [mv];
+    if (isWhatIfMode) {
+      whatIfCurrentBest = mv;
+      whatIfTopLines = normLines;
+    } else {
       reviewLiveNextBest = mv;
+      reviewTopLines = normLines;
       if (currentReviewMatch && currentReviewMatch.moves[currentReviewStep]) {
         currentReviewMatch.moves[currentReviewStep].nextBestMove = mv;
+        if (normLines.length > 1) currentReviewMatch.moves[currentReviewStep].topLines = normLines;
       }
     }
 
@@ -2605,11 +2921,12 @@
       `Faktor ${curFac}→${mv.factor} (${mv.factor}×${oppFac}=${mv.val}) di [${mv.r + 1},${mv.c + 1}]`;
     document.getElementById('stepper-best-tag').textContent = `D${mv.depth}${isFinalStage ? '' : '+'}`;
 
-    const intent = describeMoveIntent(gridMat, side, curFac, oppFac, mv.factor, mv.r, mv.c, turnEst);
+    const intent = describeMoveIntent(gridMat, side, curFac, oppFac, mv.factor, mv.r, mv.c, turnEst, redAfter, yelAfter, turnEst > 20);
     const intentEl = document.getElementById('stepper-best-intent');
     if (intentEl) intentEl.textContent = intent.summary;
     const pvEl = document.getElementById('stepper-pv-line');
-    if (pvEl) pvEl.innerHTML = renderPVPills(mv.pv, isWhatIfMode ? 'whatif' : 'next', 5);
+    if (pvEl) pvEl.innerHTML = renderPVPills(mv.pv, isWhatIfMode ? 'whatif' : 'next', 7);
+    renderAltLines(normLines, side);
 
     for (let i = 0; i < reviewCellEls.length; i++) {
       const cell = reviewCellEls[i];
@@ -2622,7 +2939,11 @@
     const overlayOpts = {};
     if (!isWhatIfMode && currentReviewMatch && currentReviewStep >= 1) {
       const m = currentReviewMatch.moves[currentReviewStep];
-      if (m && m.bestMove && !m.matchedBest && gridMat[m.bestMove.r][m.bestMove.c] === EMPTY && m.r !== null) {
+      const showMissed = Boolean(
+        m && m.bestMove && !m.matchedBest && gridMat[m.bestMove.r][m.bestMove.c] === EMPTY && m.r !== null &&
+        (m.classification === 'blunder' || m.classification === 'inaccuracy' || (typeof m.wpLoss === 'number' && m.wpLoss >= 0.06))
+      );
+      if (showMissed) {
         overlayOpts.missed = { fromR: m.r, fromC: m.c, toR: m.bestMove.r, toC: m.bestMove.c };
       }
       if (m && m.refuteCell && m.r !== null) {
@@ -2635,7 +2956,7 @@
     drawReviewBoardOverlay(overlayOpts);
 
     const evRed = side === RED ? mv.score : -mv.score;
-    const redPct = Math.max(6, Math.min(94, 50 + Math.tanh(evRed / 2600) * 44));
+    const redPct = evalToBarRedPct(evRed);
     document.getElementById('eval-bar-yellow').style.height = `${(100 - redPct).toFixed(1)}%`;
     document.getElementById('eval-score-text').textContent = formatEvalScore(evRed);
   }
@@ -3193,7 +3514,7 @@
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
 
-    if (!match.analysis || match.analysis.version !== 5) {
+    if (!match.analysis || match.analysis.version !== 6) {
       startDeepMatchAnalysis(match);
     } else {
       updateAnalysisProgressUI(0, 0, false);
@@ -3201,6 +3522,7 @@
   }
 
   function closeGameReview() {
+    hidePVHover();
     exitWhatIfMode(false);
     clearInterval(reviewAutoplayTimer);
     reviewAutoplayTimer = null;
@@ -3242,7 +3564,7 @@
     const pts = moves.map((m, i) => {
       const x = moves.length === 1 ? w / 2 : (i / (moves.length - 1)) * (w - padX * 2) + padX;
       const ev = typeof m.evalAfter === 'number' ? m.evalAfter : 0;
-      const norm = Math.tanh(ev / 2400);
+      const norm = ev >= 750000 ? 1 : (ev <= -750000 ? -1 : Math.tanh(ev / 7500));
       const y = mid - norm * (mid - padY);
       return { x, y, i, m, ev };
     });
@@ -3291,7 +3613,7 @@
     list.innerHTML = currentReviewMatch.moves.map((m, idx) => {
       const dotCls = `q-${m.classification || 'good'}`;
       const desc = m.isSkippedTurn ? 'Lewat / Habis' : `[${m.r + 1},${m.c + 1}] · ${m.val} (${m.redFactor}×${m.yellowFactor})`;
-      return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})"><span><span class="q-dot ${dotCls}"></span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
+      return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})" onmouseenter="showMoveRowHover(event, ${idx})" onmouseleave="hidePVHover()"><span><span class="q-dot ${dotCls}"></span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
     }).join('');
   }
 
@@ -3312,12 +3634,14 @@
 
   function renderReviewStep(stepIndex, runLiveEval = true) {
     if (!currentReviewMatch || !currentReviewMatch.moves) return;
+    hidePVHover();
     if (isWhatIfMode) exitWhatIfMode(false);
 
     const moves = currentReviewMatch.moves;
     const total = moves.length;
     currentReviewStep = Math.max(-1, Math.min(total - 1, stepIndex));
     reviewLiveNextBest = null;
+    reviewTopLines = [];
 
     const move = currentReviewStep >= 0 ? moves[currentReviewStep] : null;
     const prevMove = currentReviewStep >= 1 ? moves[currentReviewStep - 1] : null;
@@ -3348,7 +3672,7 @@
     const showMissedBest = Boolean(
       bestFromPrev && !matchedBest && currentReviewStep >= 1 && !move.isSkippedTurn &&
       gridToShow[bestFromPrev.r][bestFromPrev.c] === EMPTY &&
-      (move.classification === 'blunder' || move.classification === 'inaccuracy' || (typeof move.evalDiff === 'number' && move.evalDiff > 120) || move.evalDiff === undefined)
+      (move.classification === 'blunder' || move.classification === 'inaccuracy' || (typeof move.wpLoss === 'number' && move.wpLoss >= 0.06))
     );
 
     const nextBest = (!isTerminal && move && move.nextBestMove && isMoveLegalOnGrid(gridToShow, nextCurFac, nextOppFac, move.nextBestMove))
@@ -3431,7 +3755,7 @@
     document.getElementById('stepper-counter-label').textContent = `Langkah ${currentReviewStep + 1} dari ${total}`;
 
     const ev = move && typeof move.evalAfter === 'number' ? move.evalAfter : 0;
-    const redPct = Math.max(6, Math.min(94, 50 + Math.tanh(ev / 2600) * 44));
+    const redPct = evalToBarRedPct(ev);
     document.getElementById('eval-bar-yellow').style.height = `${(100 - redPct).toFixed(1)}%`;
     document.getElementById('eval-score-text').textContent = formatEvalScore(ev);
 
@@ -3439,6 +3763,8 @@
     const bestBox = document.getElementById('stepper-best-move-box');
     const badgeEl = document.getElementById('stepper-badge');
     const overlayOpts = {};
+    const altEl = document.getElementById('stepper-alt-lines');
+    if (altEl) altEl.innerHTML = '';
 
     if (move) {
       const qCls = move.classification || 'good';
@@ -3454,9 +3780,9 @@
         document.getElementById('stepper-prev-best-text').textContent =
           `Faktor ${prevPlayerFactor}→${bestFromPrev.factor} (${bestFromPrev.factor}×${prevOppFactor}=${bestFromPrev.val}) di [${bestFromPrev.r + 1},${bestFromPrev.c + 1}]`;
         const bestIntentText = move.bestIntent ||
-          describeMoveIntent(prevMove.gridAfter, move.player, prevPlayerFactor, prevOppFactor, bestFromPrev.factor, bestFromPrev.r, bestFromPrev.c, turnNum).summary;
+          describeMoveIntent(prevMove.gridAfter, move.player, prevPlayerFactor, prevOppFactor, bestFromPrev.factor, bestFromPrev.r, bestFromPrev.c, turnNum, Math.max(0, 16 - redMarksPlayed), Math.max(0, 16 - yelMarksPlayed), turnNum > 20).summary;
         document.getElementById('stepper-prev-best-intent').textContent = bestIntentText;
-        document.getElementById('stepper-prev-pv-line').innerHTML = renderPVPills(bestFromPrev.pv, 'prev', 5);
+        document.getElementById('stepper-prev-pv-line').innerHTML = renderPVPills(bestFromPrev.pv, 'prev', 7);
         if (move.r !== null) {
           overlayOpts.missed = { fromR: move.r, fromC: move.c, toR: bestFromPrev.r, toC: bestFromPrev.c };
         }
@@ -3472,13 +3798,19 @@
         bestBox.classList.remove('hidden');
         const nextLabel = nextPlayer === RED ? 'Merah' : 'Kuning';
         document.getElementById('stepper-best-label').textContent = `Saran Sekarang (${nextLabel}):`;
+        const nextRedAfter = Math.max(0, 16 - redMarksPlayed - (nextPlayer === RED ? 1 : 0));
+        const nextYelAfter = Math.max(0, 16 - yelMarksPlayed - (nextPlayer === YELLOW ? 1 : 0));
         if (nextBest) {
           document.getElementById('stepper-best-move-text').textContent =
             `Faktor ${nextCurFac}→${nextBest.factor} (${nextBest.factor}×${nextOppFac}=${nextBest.val}) di [${nextBest.r + 1},${nextBest.c + 1}]`;
           document.getElementById('stepper-best-tag').textContent = nextBest.depth ? `D${nextBest.depth}` : 'APEX';
-          const nextIntent = describeMoveIntent(gridToShow, nextPlayer, nextCurFac, nextOppFac, nextBest.factor, nextBest.r, nextBest.c, turnNum + 1);
+          const nextIntent = describeMoveIntent(gridToShow, nextPlayer, nextCurFac, nextOppFac, nextBest.factor, nextBest.r, nextBest.c, turnNum + 1, nextRedAfter, nextYelAfter, (turnNum + 1) > 20);
           document.getElementById('stepper-best-intent').textContent = nextIntent.summary;
-          document.getElementById('stepper-pv-line').innerHTML = renderPVPills(nextBest.pv, 'next', 5);
+          document.getElementById('stepper-pv-line').innerHTML = renderPVPills(nextBest.pv, 'next', 7);
+          if (Array.isArray(move.topLines) && move.topLines.length > 1) {
+            reviewTopLines = move.topLines;
+            renderAltLines(move.topLines, nextPlayer);
+          }
           if (nextIntent.targetGap) {
             overlayOpts.nextThreat = { fromR: nextBest.r, fromC: nextBest.c, toR: nextIntent.targetGap.r, toC: nextIntent.targetGap.c };
           }
@@ -3488,7 +3820,7 @@
           document.getElementById('stepper-best-intent').textContent = '';
           document.getElementById('stepper-pv-line').innerHTML = '';
         }
-        if (runLiveEval && (!nextBest || nextBest.depth < (IS_LOW_END ? 6 : 7))) {
+        if (runLiveEval && (!nextBest || nextBest.depth < (IS_LOW_END ? 6 : 7) || !Array.isArray(move.topLines) || move.topLines.length <= 1)) {
           triggerLiveBoardEval(gridToShow, nextPlayer, nextCurFac, nextOppFac, turnNum + 1);
         }
       } else {
@@ -3568,26 +3900,17 @@
   }
 
   function previewReviewPV(source, uptoIdx) {
+    hidePVHover();
     if (!currentReviewMatch || typeof uptoIdx !== 'number' || uptoIdx < 0) return;
-    let pv = null;
-    if (source === 'whatif') {
-      if (!isWhatIfMode || !whatIfCurrentBest || !Array.isArray(whatIfCurrentBest.pv)) return;
-      pv = whatIfCurrentBest.pv;
-    } else if (source === 'prev') {
-      if (currentReviewStep < 1) return;
-      const m = currentReviewMatch.moves[currentReviewStep];
-      pv = m && m.bestMove && m.bestMove.pv;
-      if (!pv || pv.length === 0) return;
+    const ctx = getPVContext(source);
+    if (!ctx || !Array.isArray(ctx.pv) || ctx.pv.length === 0) return;
+    const pv = ctx.pv.slice();
+
+    if (source === 'prev') {
       startWhatIfMode(currentReviewStep - 1, null, false);
-    } else if (source === 'next') {
-      if (currentReviewStep < 0) return;
-      const m = currentReviewMatch.moves[currentReviewStep];
-      const nb = reviewLiveNextBest || (m && m.nextBestMove);
-      pv = nb && nb.pv;
-      if (!pv || pv.length === 0) return;
+    } else if (source === 'next' || (!isWhatIfMode && (source === 'alt-1' || source === 'alt-2'))) {
       startWhatIfMode(currentReviewStep, null, false);
     }
-    if (!Array.isArray(pv) || pv.length === 0) return;
 
     const limit = Math.min(pv.length - 1, uptoIdx);
     for (let i = 0; i <= limit; i++) {
@@ -3816,6 +4139,8 @@
         ).join('');
 
     if (runDeepEval && !win) {
+      hidePVHover();
+      whatIfTopLines = [];
       drawReviewBoardOverlay({});
       const bestBox = document.getElementById('stepper-best-move-box');
       if (bestBox) bestBox.classList.remove('hidden');
@@ -3824,12 +4149,18 @@
       document.getElementById('stepper-best-move-text').textContent = 'Menghitung langkah terbaik...';
       document.getElementById('stepper-best-intent').textContent = '';
       document.getElementById('stepper-pv-line').innerHTML = '';
+      const altEl = document.getElementById('stepper-alt-lines');
+      if (altEl) altEl.innerHTML = '';
       triggerLiveBoardEval(whatIfGrid, whatIfTurnPlayer, curFac, oppFac, turnEst);
     } else if (win) {
+      hidePVHover();
+      whatIfTopLines = [];
       drawReviewBoardOverlay({});
+      const altEl = document.getElementById('stepper-alt-lines');
+      if (altEl) altEl.innerHTML = '';
       document.getElementById('stepper-best-move-box').classList.add('hidden');
-      document.getElementById('eval-bar-yellow').style.height = win.winner === RED ? '6%' : '94%';
-      document.getElementById('eval-score-text').textContent = win.winner === RED ? 'M' : '-M';
+      document.getElementById('eval-bar-yellow').style.height = win.winner === RED ? '4%' : '96%';
+      document.getElementById('eval-score-text').textContent = win.winner === RED ? 'M1' : '-M1';
     }
   }
 
@@ -5284,6 +5615,9 @@
     tryEngineMoveInWhatIf,
     playNextBestInWhatIf,
     previewReviewPV,
+    showPVHover,
+    showMoveRowHover,
+    hidePVHover,
     exitWhatIfMode,
     undoWhatIfMove,
     playWhatIfBotMove,

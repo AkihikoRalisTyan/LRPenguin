@@ -1014,7 +1014,7 @@
     return bestScore;
   }
 
-  function extractPV(board, firstMove, player, curFac, oppFac, turnCount, isOvertime, maxLen = 6) {
+  function extractPV(board, firstMove, player, curFac, oppFac, turnCount, isOvertime, maxLen = 8) {
     const pv = [];
     const placed = [];
     let side = player, cFac = curFac, oFac = oppFac, turn = turnCount, ot = isOvertime, mv = firstMove;
@@ -1030,13 +1030,21 @@
       placed.push({ ci, side });
       if (won) break;
 
-      if (turn === 20 && side === YELLOW && !ot) ot = true;
+      if (turn === 20 && side === YELLOW && !ot) {
+        if (board.yel3Runs !== board.red3Runs) break;
+        ot = true;
+      }
       side = side === RED ? YELLOW : RED;
       const nextC = oFac;
       oFac = f;
       cFac = nextC;
       turn++;
 
+      const imm = board.findImmediateWin(side, cFac, oFac);
+      if (imm !== 0) {
+        mv = imm;
+        continue;
+      }
       const h = computeFullHash(board, cFac, oFac, side, turn, ot);
       const idx = h.lo & TT_MASK;
       if (ttKeyHi[idx] === h.hi && ttKeyLo[idx] === h.lo && ttMove[idx]) mv = ttMove[idx];
@@ -1064,7 +1072,8 @@
       startDepth = 1,
       keepGeneration = false,
       seedScore = null,
-      targetElo = 2600
+      targetElo = 2600,
+      excludeMoves = null
     } = params;
 
     if (targetElo < 2600) {
@@ -1109,11 +1118,19 @@
     }
 
     const rootMoves = new Uint16Array(MAX_MOVES);
-    const count = board.generateMoves(curFac, oppFac, rootMoves);
+    let count = board.generateMoves(curFac, oppFac, rootMoves);
+    const hasExcluded = Array.isArray(excludeMoves) && excludeMoves.length > 0;
+    if (hasExcluded && count > 0) {
+      let w = 0;
+      for (let i = 0; i < count; i++) {
+        if (excludeMoves.indexOf(rootMoves[i]) === -1) rootMoves[w++] = rootMoves[i];
+      }
+      count = w;
+    }
     if (count === 0) return null;
 
     const instantWin = board.findImmediateWin(player, curFac, oppFac);
-    if (instantWin !== 0) {
+    if (instantWin !== 0 && (!hasExcluded || excludeMoves.indexOf(instantWin) === -1)) {
       const f = (instantWin / 81) | 0;
       const ci = instantWin - f * 81;
       return {
@@ -1164,7 +1181,8 @@
 
     const rootH = computeFullHash(board, curFac, oppFac, player, turnCount, isOvertime);
     const rootTTIdx = rootH.lo & TT_MASK;
-    const rootTTMove = (ttKeyHi[rootTTIdx] === rootH.hi && ttKeyLo[rootTTIdx] === rootH.lo) ? ttMove[rootTTIdx] : 0;
+    let rootTTMove = (ttKeyHi[rootTTIdx] === rootH.hi && ttKeyLo[rootTTIdx] === rootH.lo) ? ttMove[rootTTIdx] : 0;
+    if (hasExcluded && excludeMoves.indexOf(rootTTMove) !== -1) rootTTMove = 0;
 
     let bestMove = rootMoves[0];
     let bestScore = seedScore !== null ? seedScore : -INF;
@@ -1291,13 +1309,15 @@
       bestScore = iterBestScore;
       completedDepth = depth;
 
-      ttKeyHi[rootTTIdx] = rootH.hi;
-      ttKeyLo[rootTTIdx] = rootH.lo;
-      ttScore[rootTTIdx] = bestScore;
-      ttMove[rootTTIdx] = bestMove;
-      ttDepth[rootTTIdx] = depth;
-      ttFlag[rootTTIdx] = TT_EXACT;
-      ttGen[rootTTIdx] = searchGen;
+      if (!hasExcluded) {
+        ttKeyHi[rootTTIdx] = rootH.hi;
+        ttKeyLo[rootTTIdx] = rootH.lo;
+        ttScore[rootTTIdx] = bestScore;
+        ttMove[rootTTIdx] = bestMove;
+        ttDepth[rootTTIdx] = depth;
+        ttFlag[rootTTIdx] = TT_EXACT;
+        ttGen[rootTTIdx] = searchGen;
+      }
 
       for (let i = 1; i < count; i++) {
         if (rootMoves[i] === bestMove) {
@@ -1340,7 +1360,8 @@
     const ci = bestMove - f * 81;
     const r = (ci / 9) | 0;
     const c = ci % 9;
-    const pv = extractPV(board, bestMove, player, curFac, oppFac, turnCount, isOvertime, 6);
+    const pvLen = Math.abs(bestScore) >= WIN_SCORE - 1000 ? 10 : 6;
+    const pv = extractPV(board, bestMove, player, curFac, oppFac, turnCount, isOvertime, pvLen);
 
     return {
       factor: f,
