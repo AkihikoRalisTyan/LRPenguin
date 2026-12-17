@@ -476,12 +476,16 @@
           <div class="review-board-col">
             <div id="review-whatif-banner" class="whatif-banner hidden">
               <div>
-                <div style="font-weight:700;">Mode Simulasi · <span id="whatif-turn-badge">Giliran Merah</span></div>
+                <div style="font-weight:700; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>Mode Simulasi</span>
+                  <span id="whatif-turn-badge" class="whatif-turn-chip">Giliran Merah</span>
+                </div>
                 <div id="whatif-step-info" style="font-size:11px; color:#d6d3d1;">Klik angka bertitik langsung di papan untuk uji variasi.</div>
               </div>
-              <div style="display:flex; gap:6px;">
-                <button class="btn btn-accent" style="padding:5px 10px;" onclick="playWhatIfBotMove()">Balasan Apex</button>
-                <button class="btn btn-outline" style="padding:5px 10px; background:transparent; color:#fff; border-color:#57534e;" onclick="exitWhatIfMode()">Keluar</button>
+              <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+                <button class="btn btn-outline whatif-btn-ghost" onclick="undoWhatIfMove()" title="Batalkan 1 langkah simulasi">Batal 1</button>
+                <button class="btn btn-accent" style="padding:5px 9px; font-size:11.5px;" onclick="playWhatIfBotMove()">Balasan Apex</button>
+                <button class="btn btn-outline whatif-btn-ghost" onclick="exitWhatIfMode()">Kembali</button>
               </div>
             </div>
 
@@ -494,32 +498,50 @@
             </div>
 
             <div class="review-board-row">
-              <div class="eval-bar" title="Keunggulan posisi">
+              <div class="eval-bar" title="Keunggulan posisi (Atas Kuning, Bawah Merah)">
                 <div id="eval-bar-yellow" class="eval-bar-yellow" style="height:50%;">
                   <span id="eval-score-text" class="eval-score-label">0.0</span>
                 </div>
                 <div id="eval-bar-red" class="eval-bar-red"></div>
               </div>
-              <div id="review-grid-container" class="review-grid"></div>
+              <div class="review-grid-wrap">
+                <div id="review-grid-container" class="review-grid"></div>
+                <svg id="review-board-svg" class="review-board-svg" viewBox="0 0 900 900" aria-hidden="true"></svg>
+              </div>
             </div>
 
             <div class="review-factor-box">
               <div class="review-factor-head">
-                <span>JALUR FAKTOR</span>
+                <span id="review-factor-role-label">JALUR FAKTOR</span>
                 <span id="review-factors-status" class="mono">Merah: - × Kuning: -</span>
               </div>
               <div id="review-factor-track" class="review-factor-track"></div>
+              <div class="review-legend" aria-label="Keterangan warna papan">
+                <span><i class="leg-dot leg-best"></i>Saran sekarang</span>
+                <span><i class="leg-dot leg-missed"></i>Seharusnya</span>
+                <span><i class="leg-dot leg-reach"></i>Bisa diklik</span>
+                <span><i class="leg-dot leg-gap"></i>Celah 4</span>
+              </div>
             </div>
 
             <div class="playback-bar">
-              <button class="pb-btn" onclick="jumpReviewStep(-1)" title="Awal">&lt;&lt;</button>
-              <button class="pb-btn" onclick="stepReview(-1)" title="Sebelumnya">&lt;</button>
+              <button class="pb-btn" onclick="jumpReviewStep(-1)" title="Awal" aria-label="Ke awal">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
+              </button>
+              <button class="pb-btn" onclick="stepReview(-1)" title="Sebelumnya" aria-label="Langkah sebelumnya">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
               <button id="btn-review-autoplay-board" class="pb-btn pb-play" onclick="toggleReviewAutoplay()">
+                <svg id="board-play-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
                 <span id="board-play-text">Putar</span>
               </button>
               <span id="board-step-display" class="pb-counter">0 / 0</span>
-              <button class="pb-btn" onclick="stepReview(1)" title="Berikutnya">&gt;</button>
-              <button class="pb-btn" onclick="jumpReviewStep(currentReviewMatch ? currentReviewMatch.moves.length - 1 : 0)" title="Akhir">&gt;&gt;</button>
+              <button class="pb-btn" onclick="stepReview(1)" title="Berikutnya" aria-label="Langkah berikutnya">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+              <button class="pb-btn" onclick="jumpReviewStep(currentReviewMatch ? currentReviewMatch.moves.length - 1 : 0)" title="Akhir" aria-label="Ke akhir">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+              </button>
             </div>
 
             <div class="review-player-strip">
@@ -545,9 +567,12 @@
             <div class="review-box">
               <div class="review-box-title">
                 <span>Grafik Keunggulan</span>
-                <span style="font-weight:500; text-transform:none; letter-spacing:0;">Klik titik mana saja</span>
+                <span style="font-weight:600; text-transform:none; letter-spacing:0; display:flex; align-items:center; gap:8px;">
+                  <span style="color:var(--red);">Atas: Merah</span>
+                  <span style="color:var(--yellow-deep);">Bawah: Kuning</span>
+                </span>
               </div>
-              <div id="review-graph-container" style="height:64px; width:100%;"></div>
+              <div id="review-graph-container" style="height:74px; width:100%;"></div>
             </div>
 
             <!-- Tab Ringkasan -->
@@ -602,22 +627,33 @@
                 </div>
                 <p id="stepper-commentary" style="font-size:12.5px; color:var(--ink-secondary);"></p>
 
-                <div id="stepper-best-move-box" style="margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm); background:var(--accent-soft); border:1px solid var(--accent-border); font-size:11.5px;">
-                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                    <span><strong>Saran Apex:</strong> <span id="stepper-best-move-text" class="mono">-</span></span>
-                    <span id="stepper-best-tag" class="mono" style="font-size:10px; font-weight:700; color:var(--accent);">D-</span>
+                <div id="stepper-prev-best-box" class="stepper-card stepper-card-missed hidden">
+                  <div class="stepper-card-head">
+                    <span id="stepper-prev-best-label" class="stepper-card-title">Seharusnya:</span>
+                    <button id="btn-try-engine-move" class="btn-mini-try" onclick="tryEngineMoveInWhatIf()">Coba langkah ini</button>
                   </div>
-                  <div id="stepper-pv-line" class="pv-line"></div>
+                  <div id="stepper-prev-best-text" class="mono stepper-card-move">-</div>
+                  <div id="stepper-prev-best-intent" class="stepper-card-intent"></div>
+                  <div id="stepper-prev-pv-line" class="pv-pills"></div>
                 </div>
 
-                <div style="font-size:11px; color:var(--ink-muted); margin-top:8px;">
-                  Klik angka bertitik langsung di papan untuk mencoba variasi. Pion faktor ikut pindah otomatis.
+                <div id="stepper-best-move-box" class="stepper-card stepper-card-next hidden">
+                  <div class="stepper-card-head">
+                    <span id="stepper-best-label" class="stepper-card-title">Saran Sekarang:</span>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <span id="stepper-best-tag" class="mono" style="font-size:10px; font-weight:700; color:var(--accent);">D-</span>
+                      <button id="btn-play-next-best" class="btn-mini-try btn-mini-accent" onclick="playNextBestInWhatIf()">Mainkan</button>
+                    </div>
+                  </div>
+                  <div id="stepper-best-move-text" class="mono stepper-card-move">-</div>
+                  <div id="stepper-best-intent" class="stepper-card-intent"></div>
+                  <div id="stepper-pv-line" class="pv-pills"></div>
                 </div>
 
-                <div style="display:flex; gap:8px; margin-top:8px;">
-                  <button id="btn-try-engine-move" class="btn btn-accent" style="flex:1;" onclick="tryEngineMoveInWhatIf()">Coba Saran Apex</button>
-                  <button id="btn-start-whatif" class="btn btn-outline" onclick="toggleWhatIfMode()">
-                    <span id="whatif-toggle-label">Mode Simulasi</span>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px;">
+                  <span style="font-size:11px; color:var(--ink-muted);">Klik kotak bertitik di papan untuk uji variasi.</span>
+                  <button id="btn-start-whatif" class="btn btn-outline" style="padding:4px 9px; font-size:11px; flex-shrink:0;" onclick="toggleWhatIfMode()">
+                    <span id="whatif-toggle-label">Simulasi</span>
                   </button>
                 </div>
 
