@@ -41,11 +41,11 @@
           Pembukaan &amp; Panduan
         </button>
 
-        <button class="btn btn-outline" onclick="openPuzzlesModal()">
+        <button class="btn btn-outline" onclick="openPuzzlesModal('puzzles')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
           </svg>
-          Puzzle
+          Latihan
         </button>
 
         <button class="btn btn-outline" onclick="openHistoryModal()">
@@ -121,10 +121,27 @@
                 </div>
               </div>
 
+              <label class="coach-start-row">
+                <input type="checkbox" id="start-coach-checkbox" onchange="setCoachMode(this.checked)">
+                <span><strong>Mode Pelatih:</strong> peringatkan bila langkah membuka menang lawan</span>
+              </label>
+
               <button class="btn btn-accent" style="width:100%; padding:10px 14px;" onclick="startGame()">
                 Mulai Laga
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- Peringatan Mode Pelatih -->
+        <div id="coach-alert-banner" class="coach-alert hidden" role="alert">
+          <div class="coach-alert-body">
+            <div id="coach-alert-title" class="coach-alert-title">Peringatan Pelatih</div>
+            <div id="coach-alert-desc" class="coach-alert-desc"></div>
+          </div>
+          <div class="coach-alert-actions">
+            <button class="btn btn-accent" onclick="dismissCoachWarning()">Cari Langkah Lain</button>
+            <button class="btn btn-outline" onclick="proceedCoachWarning()">Tetap Jalan</button>
           </div>
         </div>
 
@@ -265,6 +282,17 @@
           <button id="btn-skip-think" class="btn btn-accent" onclick="skipToMovingPhase()">Siap Gerak</button>
           <button id="btn-toggle-pause" class="btn btn-outline" onclick="toggleTimer()">Jeda</button>
           <button id="btn-forfeit" class="btn btn-danger-ghost" onclick="openForfeitModal()">Menyerah</button>
+        </div>
+      </div>
+
+      <!-- Mode Pelatih & Kebiasaan -->
+      <div class="card coach-card">
+        <div class="coach-card-head">
+          <div>
+            <div class="coach-card-title">Mode Pelatih</div>
+            <div id="coach-stats-line" class="coach-card-sub">Blunder dicegah: 0 · Rata gerak: -</div>
+          </div>
+          <button id="btn-coach-toggle" class="coach-pill-btn" onclick="toggleCoachMode()">Mati</button>
         </div>
       </div>
 
@@ -570,24 +598,32 @@
     </div>
   </div>
 
-  <!-- Modal Puzzle Taktis -->
+  <!-- Modal Pusat Latihan (Puzzle, Drill 7 Detik, Sparring Skenario) -->
   <div id="puzzles-modal" class="modal-backdrop hidden">
     <div class="modal-panel modal-xl">
       <div class="modal-header">
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <h2 class="modal-title">Puzzle Taktis</h2>
+            <h2 id="training-modal-title" class="modal-title">Pusat Latihan</h2>
             <span id="puzzle-progress-pill" class="result-chip" style="padding:2px 8px;">0 / 8 Selesai</span>
           </div>
-          <div class="modal-sub">Klik langsung angka bertitik di papan untuk menjawab. Pion faktor otomatis bergeser.</div>
+          <div id="training-modal-sub" class="modal-sub">Klik langsung angka bertitik di papan untuk menjawab. Pion faktor otomatis bergeser.</div>
         </div>
-        <button class="btn-icon" onclick="closePuzzlesModal()" aria-label="Tutup">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </button>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="segmented" role="tablist">
+            <button id="tab-train-puzzles" class="seg-btn active" onclick="setTrainingTab('puzzles')">Puzzle Taktis</button>
+            <button id="tab-train-drill" class="seg-btn" onclick="setTrainingTab('drill')">Drill 7 Detik</button>
+            <button id="tab-train-scenarios" class="seg-btn" onclick="setTrainingTab('scenarios')">Sparring</button>
+          </div>
+          <button class="btn-icon" onclick="closePuzzlesModal()" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
       </div>
 
       <div class="modal-body">
-        <div class="review-layout">
+        <!-- Tab 1: Puzzle Taktis -->
+        <div id="train-tab-puzzles" class="review-layout">
           <div class="review-board-col">
             <div id="puzzle-turn-banner" class="puzzle-turn-banner turn-red">
               <div class="puzzle-turn-banner-main">
@@ -637,6 +673,99 @@
             </div>
           </div>
         </div>
+
+        <!-- Tab 2: Drill Kilat 7 Detik -->
+        <div id="train-tab-drill" class="review-layout hidden">
+          <div class="review-board-col">
+            <div class="drill-top-banner">
+              <div>
+                <div id="drill-prompt-text" class="drill-prompt">Tekan Mulai untuk latihan refleks 7 detik.</div>
+                <div id="drill-sub-text" class="drill-sub">Latih kecepatan membaca peta papan 9×9 dan memutus ancaman lawan.</div>
+              </div>
+              <div id="drill-timer-val" class="drill-timer mono">7.0d</div>
+            </div>
+
+            <div class="drill-progress-track">
+              <div id="drill-timer-fill" class="drill-progress-fill" style="width:100%;"></div>
+            </div>
+
+            <div class="review-board-row" style="max-width:440px;">
+              <div id="drill-grid-container" class="review-grid"></div>
+            </div>
+
+            <div id="drill-factor-box" class="review-factor-box" style="max-width:440px;">
+              <div class="review-factor-head">
+                <span id="drill-factor-label">JALUR FAKTOR DRILL</span>
+                <span id="drill-factors-status" class="mono">Merah: - × Kuning: -</span>
+              </div>
+              <div id="drill-factor-track" class="review-factor-track"></div>
+            </div>
+          </div>
+
+          <div class="review-side-col">
+            <div class="review-box" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="review-box-title"><span>Jenis Drill (10 Soal · 7 Detik per Soal)</span></div>
+              <div class="segmented" style="width:100%;">
+                <button id="btn-drill-find" class="seg-btn active" style="flex:1;" onclick="setDrillMode('find')">Cari Kotak 9×9</button>
+                <button id="btn-drill-disconnect" class="seg-btn" style="flex:1;" onclick="setDrillMode('disconnect')">Putus Faktor</button>
+              </div>
+              <p id="drill-mode-desc" style="font-size:12px; color:var(--ink-secondary); line-height:1.5;">
+                Hafalkan posisi angka di papan UNESA 9×9. Kamu diberi faktor lawan dan hasil kali target lalu klik kotaknya dalam 7 detik.
+              </p>
+              <button id="btn-drill-start" class="btn btn-accent" style="width:100%; padding:10px;" onclick="toggleDrillSession()">Mulai Drill 10 Soal</button>
+              <div id="drill-feedback-box" class="puzzle-feedback hidden"></div>
+            </div>
+
+            <div class="review-box">
+              <div class="review-box-title"><span>Catatan Kecepatan</span></div>
+              <div class="drill-stats-grid">
+                <div class="book-stat-box">
+                  <div class="stat-k">Skor</div>
+                  <div id="drill-score" class="stat-v">0 / 10</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Beruntun</div>
+                  <div id="drill-streak" class="stat-v">0</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Rata Waktu</div>
+                  <div id="drill-avg-speed" class="stat-v">-</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Rekor</div>
+                  <div id="drill-best" class="stat-v">0 / 10</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Sparring Skenario -->
+        <div id="train-tab-scenarios" class="hidden">
+          <div class="scenario-toolbar">
+            <label class="coach-start-row" style="margin:0;">
+              <input type="checkbox" id="scenario-coach-check" checked>
+              <span><strong>Aktifkan Mode Pelatih</strong> (peringatkan bila ada blunder deret empat)</span>
+            </label>
+            <button class="btn btn-accent" onclick="startRandomYellowDefenseScenario()">Acak Pembukaan Lawan (Jadi Kuning)</button>
+          </div>
+
+          <div class="scenario-section">
+            <div class="scenario-section-head">
+              <h3>1. Latihan Bertahan sebagai Pemain 2 (Kuning)</h3>
+              <p>Bot Apex langsung membuka dengan salah satu pembukaan populer turnamen. Kamu melangkah mulai Giliran 2 untuk melatih balasan dan membawa laga ke Giliran 20.</p>
+            </div>
+            <div id="scenario-yellow-grid" class="scenario-grid"></div>
+          </div>
+
+          <div class="scenario-section" style="margin-top:18px;">
+            <div class="scenario-section-head">
+              <h3>2. Latihan Babak Penentuan (Giliran 15 sampai 20)</h3>
+              <p>Masuk langsung ke 5 langkah terakhir dari partai asli Apex vs Apex untuk melatih hitungan persimpangan +, T, dan V menjelang tiebreak UNESA.</p>
+            </div>
+            <div id="scenario-endgame-grid" class="scenario-grid"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -652,6 +781,7 @@
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <div class="segmented" role="tablist">
             <button id="tab-book-openings" class="seg-btn active" onclick="setOpeningModalTab('book')">Buku Pembukaan</button>
+            <button id="tab-book-counter" class="seg-btn" onclick="setOpeningModalTab('counter')">Penangkal Kuning</button>
             <button id="tab-book-guide" class="seg-btn" onclick="setOpeningModalTab('guide')">Cara Berpikir Apex</button>
           </div>
           <button class="btn-icon" onclick="closeOpeningBookModal()" aria-label="Tutup">
@@ -747,7 +877,86 @@
           </div>
         </div>
 
-        <!-- Tab 2: Cara Berpikir Apex -->
+        <!-- Tab 2: Penangkal Kuning (Semua 208 Pembukaan) -->
+        <div id="counter-tab-panel" class="review-layout hidden">
+          <div class="review-board-col">
+            <div class="counter-selector-box">
+              <div class="counter-selector-row">
+                <span class="counter-label red">Pion Merah (diam di G2):</span>
+                <div id="counter-red-factors" class="mini-factor-row"></div>
+              </div>
+              <div class="counter-selector-row">
+                <span class="counter-label yellow">Pion Kuning (geser di G2):</span>
+                <div id="counter-yel-factors" class="mini-factor-row"></div>
+              </div>
+              <div id="counter-cell-hint" class="counter-cell-hint">Pilih kotak hasil kali Merah di papan bila ada duplikat.</div>
+            </div>
+
+            <div class="review-board-row" style="max-width:440px;">
+              <div id="counter-grid-container" class="review-grid"></div>
+            </div>
+
+            <div class="counter-presets-wrap">
+              <span style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted);">Pembukaan Populer Lawan:</span>
+              <div id="counter-presets-row" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:5px;"></div>
+            </div>
+          </div>
+
+          <div class="review-side-col">
+            <div class="review-box" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="review-box-title">
+                <span>Balasan Terbaik Kuning (Buku 208 Pembukaan)</span>
+                <span id="counter-red-summary" class="mono" style="color:var(--red);">5×7 = 35</span>
+              </div>
+
+              <div class="counter-hero-box">
+                <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent);">Rekomendasi Utama Apex</div>
+                <div id="counter-best-formula" class="counter-hero-formula mono">-</div>
+              </div>
+
+              <div class="counter-metrics-grid">
+                <div class="book-stat-box">
+                  <div class="stat-k">Kepadatan Kotak</div>
+                  <div id="counter-stat-density" class="stat-v">-</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Gerak Merah G3</div>
+                  <div id="counter-stat-redmob" class="stat-v">-</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Tempelan Merah</div>
+                  <div id="counter-stat-adj" class="stat-v">-</div>
+                </div>
+              </div>
+
+              <div>
+                <div class="review-box-title"><span>Kenapa Balasan Ini Efektif</span></div>
+                <p id="counter-why-text" style="font-size:12.5px; color:var(--ink-secondary); line-height:1.55;"></p>
+              </div>
+
+              <div class="counter-threat-box">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:11px; font-weight:700; color:var(--red);">Waspadai Giliran 3 Merah</span>
+                  <button id="btn-counter-show-red3" class="btn btn-outline" style="padding:3px 8px; font-size:11px;" onclick="toggleCounterRed3Preview()">Tampilkan di Papan</button>
+                </div>
+                <div id="counter-red3-text" class="mono" style="font-size:12px; color:var(--ink); margin-top:4px;">-</div>
+              </div>
+
+              <div style="padding-top:6px; border-top:1px solid var(--border);">
+                <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted); margin-bottom:6px;">
+                  Alternatif Balasan Kuat Lainnya
+                </div>
+                <div id="counter-alts-row" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+              </div>
+
+              <button class="btn btn-accent" style="width:100%; padding:10px;" onclick="practiceCounterVsApex()">
+                Latihan Jadi Kuning dari Posisi Ini
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Cara Berpikir Apex -->
         <div id="guide-tab-panel" class="hidden">
           <div class="guide-routine">
             <div style="font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#a8a29e;">Urutan Pikir 23 Detik</div>

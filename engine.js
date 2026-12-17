@@ -1423,6 +1423,230 @@
     return sideToMove === RED ? ev : -ev;
   }
 
+  function getCounterBookMove(redF, yelF, redR, redC) {
+    const key = `${redF}_${yelF}_${redR}_${redC}`;
+    const packed = COUNTER_BOOK_YELLOW[key];
+    if (!packed) return null;
+    const bf = (packed / 81) | 0;
+    const bci = packed - bf * 81;
+    const br = (bci / 9) | 0;
+    const bc = bci % 9;
+    const prod = bf * redF;
+    if (bf === yelF || CELL_VAL[bci] !== prod || (br === redR && bc === redC)) return null;
+
+    const board = new EngineBoard();
+    board.place(redR * 9 + redC, RED);
+    board.place(bci, YELLOW);
+
+    const redMoves = new Uint16Array(MAX_MOVES);
+    const redTurn3Mob = board.generateMoves(redF, bf, redMoves);
+
+    let adjacentRedMoves = 0;
+    for (let i = 0; i < redTurn3Mob; i++) {
+      const mci = redMoves[i] % 81;
+      const mr = (mci / 9) | 0;
+      const mc = mci % 9;
+      if (Math.abs(mr - redR) <= 1 && Math.abs(mc - redC) <= 1) adjacentRedMoves++;
+    }
+
+    let blocksRedLine = false;
+    const redCi = redR * 9 + redC;
+    const lines = CELL_4LINES[redCi];
+    for (let i = 0; i < lines.length; i++) {
+      const pts = ALL_4_LINES[lines[i]];
+      for (let s = 0; s < 4; s++) {
+        if (pts[s].r === br && pts[s].c === bc) { blocksRedLine = true; break; }
+      }
+      if (blocksRedLine) break;
+    }
+
+    return {
+      factor: bf,
+      r: br,
+      c: bc,
+      prod,
+      cellDensity: CELL_DENSITY[bci],
+      redTurn3Mob,
+      adjacentRedMoves,
+      blocksRedLine
+    };
+  }
+
+  function getCounterAnalysis(redF, yelF, redR, redC, lowMemory = false) {
+    const primary = getCounterBookMove(redF, yelF, redR, redC);
+    const grid = Array.from({ length: 9 }, () => Array(9).fill(EMPTY));
+    grid[redR][redC] = RED;
+
+    let bestCounter = primary;
+    if (!bestCounter) {
+      const res = findBestMove({
+        grid, player: YELLOW, curFac: yelF, oppFac: redF,
+        turnCount: 2, redMarksLeft: 15, yellowMarksLeft: 16,
+        isOvertime: false, timeLimitMs: lowMemory ? 90 : 150, maxDepth: 6, useBook: false
+      });
+      if (!res) return null;
+      const bci = res.r * 9 + res.c;
+      const bTmp = new EngineBoard();
+      bTmp.place(redR * 9 + redC, RED);
+      bTmp.place(bci, YELLOW);
+      const rm = new Uint16Array(MAX_MOVES);
+      const redTurn3Mob = bTmp.generateMoves(redF, res.factor, rm);
+      let adjacentRedMoves = 0;
+      for (let i = 0; i < redTurn3Mob; i++) {
+        const mci = rm[i] % 81;
+        if (Math.abs(((mci / 9) | 0) - redR) <= 1 && Math.abs((mci % 9) - redC) <= 1) adjacentRedMoves++;
+      }
+      bestCounter = {
+        factor: res.factor, r: res.r, c: res.c, prod: res.product,
+        cellDensity: CELL_DENSITY[bci], redTurn3Mob, adjacentRedMoves, blocksRedLine: false
+      };
+    }
+
+    // Evaluate Red's strongest Turn-3 reply after bestCounter
+    const gridAfter = grid.map(row => row.slice());
+    gridAfter[bestCounter.r][bestCounter.c] = YELLOW;
+    const redReplyRes = findBestMove({
+      grid: gridAfter, player: RED, curFac: redF, oppFac: bestCounter.factor,
+      turnCount: 3, redMarksLeft: 15, yellowMarksLeft: 15,
+      isOvertime: false, timeLimitMs: lowMemory ? 60 : 110, maxDepth: lowMemory ? 5 : 6, useBook: false
+    });
+    const redTurn3 = redReplyRes ? {
+      factor: redReplyRes.factor, r: redReplyRes.r, c: redReplyRes.c, prod: redReplyRes.product,
+      yelEval: -redReplyRes.score
+    } : null;
+
+    // Score legal Turn-2 Yellow moves quickly to surface 2 practical alternative counters
+    const b2 = new EngineBoard();
+    b2.loadFromMatrix(grid);
+    const movesBuf = new Uint16Array(MAX_MOVES);
+    const cnt = b2.generateMoves(yelF, redF, movesBuf);
+    const scoredAlts = [];
+    const seenFac = new Set([bestCounter.factor]);
+    for (let i = 0; i < cnt; i++) {
+      const mv = movesBuf[i];
+      const f = (mv / 81) | 0;
+      const ci = mv - f * 81;
+      const r = (ci / 9) | 0;
+      const c = ci % 9;
+      if (f === bestCounter.factor && r === bestCounter.r && c === bestCounter.c) continue;
+      b2.place(ci, YELLOW);
+      const ev = b2.evaluate(YELLOW, f, redF, 2, 15, 15, false);
+      const rm = new Uint16Array(MAX_MOVES);
+      const redMob = b2.generateMoves(redF, f, rm);
+      b2.unplace(ci, YELLOW);
+      // Prefer strong center density + tighter Red Turn-3 mobility
+      const rankScore = ev + CELL_DENSITY[ci] * 18 - redMob * 14;
+      scoredAlts.push({ factor: f, r, c, prod: f * redF, cellDensity: CELL_DENSITY[ci], redTurn3Mob: redMob, rankScore });
+    }
+    scoredAlts.sort((a, b) => b.rankScore - a.rankScore);
+    const alternatives = [];
+    for (const alt of scoredAlts) {
+      if (alternatives.length >= 2) break;
+      if (seenFac.has(alt.factor) && scoredAlts.length > 4) continue;
+      seenFac.add(alt.factor);
+      alternatives.push(alt);
+    }
+
+    return { bestCounter, redTurn3, alternatives };
+  }
+
+  function checkMoveSafety(gridMatrix, player, curFac, oppFac, chosenFactor, chosenR = null, chosenC = null) {
+    const board = new EngineBoard();
+    board.loadFromMatrix(gridMatrix);
+    const opp = player === RED ? YELLOW : RED;
+
+    const myWin = board.findImmediateWin(player, curFac, oppFac);
+    if (myWin !== 0) {
+      const wf = (myWin / 81) | 0;
+      const wci = myWin - wf * 81;
+      const wr = (wci / 9) | 0;
+      const wc = wci % 9;
+      const isPlayingWin = (chosenFactor === wf && (chosenR === null || (chosenR === wr && chosenC === wc)));
+      if (!isPlayingWin) {
+        return {
+          status: 'missed_win',
+          winMove: { factor: wf, r: wr, c: wc, prod: wf * oppFac }
+        };
+      }
+      return { status: 'safe' };
+    }
+
+    // Count safe factors across 1..9 (factors with at least one cell that does not hand opp an instant win)
+    let safeFactorCount = 0;
+    const safeFactors = [];
+    for (let f = 1; f <= 9; f++) {
+      if (f === curFac) continue;
+      const prod = f * oppFac;
+      const cells = PRODUCT_CELLS_TYPED[prod];
+      if (!cells) continue;
+      let hasSafeCell = false;
+      for (let i = 0; i < cells.length; i++) {
+        const ci = cells[i];
+        if (board.grid[ci] !== EMPTY) continue;
+        board.place(ci, player);
+        const oppWin = board.findImmediateWin(opp, oppFac, f);
+        board.unplace(ci, player);
+        if (oppWin === 0) { hasSafeCell = true; break; }
+      }
+      if (hasSafeCell) {
+        safeFactorCount++;
+        safeFactors.push(f);
+      }
+    }
+
+    // Case A: Checking a specific cell click
+    if (chosenR !== null && chosenC !== null) {
+      const ci = chosenR * 9 + chosenC;
+      if (board.grid[ci] !== EMPTY) return { status: 'safe' };
+      const won = board.place(ci, player);
+      if (won) { board.unplace(ci, player); return { status: 'safe' }; }
+      const oppWin = board.findImmediateWin(opp, oppFac, chosenFactor);
+      board.unplace(ci, player);
+      if (oppWin !== 0 && safeFactorCount > 0) {
+        const of = (oppWin / 81) | 0;
+        const oci = oppWin - of * 81;
+        return {
+          status: 'allows_win',
+          oppWinMove: { factor: of, r: (oci / 9) | 0, c: oci % 9, prod: of * chosenFactor },
+          safeFactorCount,
+          safeFactors
+        };
+      }
+      return { status: 'safe' };
+    }
+
+    // Case B: Checking a factor click before cell selection (only warn if EVERY legal cell of chosenFactor loses instantly)
+    const prod = chosenFactor * oppFac;
+    const cells = PRODUCT_CELLS_TYPED[prod];
+    if (!cells) return { status: 'safe' };
+    let sampleOppWin = 0;
+    let legalCells = 0;
+    let safeCellsForFactor = 0;
+    for (let i = 0; i < cells.length; i++) {
+      const ci = cells[i];
+      if (board.grid[ci] !== EMPTY) continue;
+      legalCells++;
+      const won = board.place(ci, player);
+      const oppWin = won ? 0 : board.findImmediateWin(opp, oppFac, chosenFactor);
+      board.unplace(ci, player);
+      if (oppWin === 0) safeCellsForFactor++;
+      else if (sampleOppWin === 0) sampleOppWin = oppWin;
+    }
+
+    if (legalCells > 0 && safeCellsForFactor === 0 && sampleOppWin !== 0 && safeFactorCount > 0) {
+      const of = (sampleOppWin / 81) | 0;
+      const oci = sampleOppWin - of * 81;
+      return {
+        status: 'allows_win',
+        oppWinMove: { factor: of, r: (oci / 9) | 0, c: oci % 9, prod: of * chosenFactor },
+        safeFactorCount,
+        safeFactors
+      };
+    }
+
+    return { status: 'safe' };
+  }
+
   return {
     EMPTY,
     RED,
@@ -1440,6 +1664,9 @@
     findBestTurn1Opening,
     ponderSlice,
     getThreatLines,
-    evaluatePositionForReview
+    evaluatePositionForReview,
+    getCounterBookMove,
+    getCounterAnalysis,
+    checkMoveSafety
   };
 });

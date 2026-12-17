@@ -2257,3 +2257,382 @@ button:disabled {
   color: var(--accent);
   line-height: 1.45;
 }
+
+/* ==========================================================================
+   Mode Pelatih, Penangkal Kuning (208), Drill 7 Detik & Sparring Skenario
+   ========================================================================== */
+
+.coach-start-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+
+.coach-start-row input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.coach-card {
+  padding: 11px 14px;
+}
+
+.coach-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.coach-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.coach-card-sub {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  margin-top: 2px;
+}
+
+.coach-pill-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.coach-pill-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.coach-alert {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warn-border);
+  background: var(--warn-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coach-alert.is-win {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.coach-alert-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--warn);
+}
+
+.coach-alert.is-win .coach-alert-title {
+  color: var(--accent);
+}
+
+.coach-alert-desc {
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+.coach-alert-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.coach-alert-actions .btn {
+  padding: 6px 10px;
+  font-size: 11.5px;
+}
+
+.counter-selector-box {
+  width: 100%;
+  max-width: 440px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.counter-selector-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.counter-label {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.counter-label.red { color: var(--red); }
+.counter-label.yellow { color: var(--yellow-deep); }
+
+.mini-factor-row {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+}
+
+.mini-fac-btn {
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mini-fac-btn.sel-red {
+  background: var(--red);
+  border-color: var(--red-deep);
+  color: #ffffff;
+}
+
+.mini-fac-btn.sel-yellow {
+  background: var(--yellow);
+  border-color: var(--yellow-deep);
+  color: var(--ink);
+}
+
+.counter-cell-hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.counter-presets-wrap {
+  width: 100%;
+  max-width: 440px;
+}
+
+.counter-hero-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.counter-hero-formula {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 3px;
+}
+
+.counter-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.counter-threat-box {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--red-soft);
+  border: 1px solid var(--red-border);
+}
+
+.review-cell.is-counter-opt {
+  box-shadow: inset 0 0 0 2px var(--red);
+  background: var(--red-soft);
+  cursor: pointer;
+}
+
+.drill-top-banner {
+  width: 100%;
+  max-width: 440px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drill-prompt {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.drill-sub {
+  font-size: 11px;
+  color: #d6d3d1;
+  margin-top: 2px;
+}
+
+.drill-timer {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fef08a;
+  flex-shrink: 0;
+}
+
+.drill-timer.urgent {
+  color: #fca5a5;
+}
+
+.drill-progress-track {
+  width: 100%;
+  max-width: 440px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-recess);
+  overflow: hidden;
+}
+
+.drill-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 100ms linear;
+}
+
+.drill-progress-fill.urgent {
+  background: var(--danger);
+}
+
+.drill-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.scenario-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  margin-bottom: 16px;
+}
+
+.scenario-section-head {
+  margin-bottom: 10px;
+}
+
+.scenario-section-head h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.scenario-section-head p {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.scenario-card {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+.scenario-card:hover {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+}
+
+.scenario-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scenario-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.scenario-card-desc {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.review-cell.is-drill-ok {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent-hover);
+}
+
+.review-cell.is-drill-bad {
+  background: var(--danger);
+  color: #ffffff;
+  border-color: var(--danger);
+}
+
+.review-factor-btn.is-drill-safe {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent-hover);
+}
+
+.review-factor-btn.is-drill-danger {
+  background: var(--danger);
+  color: #ffffff;
+  border-color: var(--danger);
+}
+
+.board-cell.is-coach-warn {
+  box-shadow: inset 0 0 0 2.5px var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.board-cell.is-coach-win {
+  box-shadow: inset 0 0 0 2.5px var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

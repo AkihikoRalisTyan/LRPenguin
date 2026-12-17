@@ -25,14 +25,15 @@ Semua perhitungan mesin berjalan lokal di browser pemain (client-side Web Worker
 - Worker Analisis dibuat secara malas (hanya ketika Review dibuka) lalu dimatikan otomatis 2 detik setelah Review ditutup supaya RAM perangkat langsung lega.
 - Klik angka yang bisa dijangkau langsung di papan Review untuk mencoba skenario "Bagaimana Jika" secara instan dengan perhitungan kedalaman 7 sampai 9 langkah.
 
-### 8 Puzzle Taktik (`puzzles.js`)
-- Delapan posisi yang sudah diverifikasi langsung dengan Apex Engine v2, mencakup Mat dalam 1, Pertahanan Putus Faktor Prima, Persimpangan Giliran 20 UNESA, dan Mat Paksa dalam 2.
-- Penanda pion aktif dan pion terkunci dibuat jelas di jalur faktor.
-- Saat pemain mencoba langkah salah, Apex Engine v2 langsung menjalankan bantahan nyata di papan lengkap dengan garis ancaman lawan.
+### Pusat Latihan (`puzzles.js`, `app.js`)
+- **8 Puzzle Taktik**: Posisi terverifikasi Apex Engine v2 mencakup Mat dalam 1, Pertahanan Putus Faktor Prima, Persimpangan Giliran 20 UNESA, dan Mat Paksa dalam 2, lengkap dengan bantahan langsung saat langkah salah.
+- **Drill Kilat 7 Detik**: Dua mode latihan refleks 10 soal (batas 7 detik per soal) untuk menghafal letak angka papan 9x9 UNESA dan melatih pemilihan faktor pemutus ancaman prima, lengkap dengan pencatat waktu rata-rata dan rekor lokal.
+- **Sparring Skenario**: Latihan langsung melawan Apex mulai dari Giliran 2 sebagai Pemain 2 (Kuning) melawan 8 pembukaan populer turnamen, atau langsung masuk Babak Penentuan Giliran 15 sampai 20 dari 5 partai asli Apex vs Apex.
+- **Mode Pelatih (Penjaga Blunder)**: Toggle latihan opsional yang memperingatkan pemain sebelum langkah dikunci bila faktor/kotak pilihan membuka kemenangan 4-beruntun lawan atau melewatkan menang langsung.
 
-### Buku Pembukaan & Panduan Berpikir (`openings.js`)
+### Buku Pembukaan, Penangkal Kuning & Panduan Berpikir (`openings.js`, `engine.js`)
 - 12 pembukaan Giliran 1 yang diperingkat dari **320 pertandingan uji tanding** Apex Engine v2 melawan dirinya sendiri (16 balasan Kuning terbaik per pembukaan).
-- Dilengkapi jalur utama 6 langkah yang bisa diputar ulang, pratinjau balasan Kuning terkuat, dan tombol sekali klik untuk langsung latihan melawan Bot Apex dari posisi tersebut.
+- **Tab Penangkal Kuning (208 Pembukaan)**: Pilih pembukaan Merah Giliran 1 apa saja di papan 9x9 untuk langsung melihat balasan Kuning terbaik versi Apex, alasan taktisnya, ancaman Giliran 3 Merah, dua alternatif kuat, serta tombol sekali klik untuk sparring sebagai Kuning.
 - Panduan *Cara Berpikir Seperti Apex* berisi 6 prinsip inti permainan dan rutinitas 4 langkah untuk jendela berpikir 23 detik.
 
 ## Struktur Berkas

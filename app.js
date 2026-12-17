@@ -17,11 +17,15 @@
     DIRECTIONS,
     ALL_4_LINES,
     PRODUCT_CELLS_RC: PRODUCT_CELLS,
+    CELL_DENSITY,
+    EngineBoard,
     configureMemory,
     findBestMove,
     findBestTurn1Opening,
     getThreatLines,
-    evaluatePositionForReview
+    evaluatePositionForReview,
+    getCounterAnalysis,
+    checkMoveSafety
   } = window.LRPEngine;
 
   // Deteksi perangkat seluler atau RAM/CPU terbatas agar tetap lancar 60fps
@@ -130,6 +134,45 @@
   let bookSelectedIdx = 0;
   let bookMainlineStep = 0;
   let bookPreviewCounterIdx = null;
+
+  // Mode Pelatih (Penjaga Blunder & Kebiasaan Gerak)
+  let coachMode = false;
+  let coachBlundersPrevented = 0;
+  let humanMoveTimesMs = [];
+  let moveWindowEnteredAt = 0;
+  let pendingCoachAction = null;
+  let coachHighlightCell = null;
+
+  // Tab Penangkal Kuning (208 Pembukaan)
+  let counterRedFac = 5;
+  let counterYelFac = 7;
+  let counterRedR = 4;
+  let counterRedC = 5;
+  let counterCellEls = [];
+  let counterRedBtns = [];
+  let counterYelBtns = [];
+  let counterCurrentAnalysis = null;
+  let counterSelectedAltIdx = null;
+  let counterShowRed3 = false;
+
+  // Drill Kilat 7 Detik
+  const DRILL_BEST_STORAGE_KEY = 'lrp_drill_best_v1';
+  let activeTrainingTab = 'puzzles';
+  let drillMode = 'find'; // 'find' | 'disconnect'
+  let drillActive = false;
+  let drillCellEls = [];
+  let drillFactorBtns = [];
+  let drillQIndex = 0;
+  let drillTotalQ = 10;
+  let drillScore = 0;
+  let drillStreak = 0;
+  let drillReactionTimes = [];
+  let drillTimerInterval = null;
+  let drillNextTimeout = null;
+  let drillDeadline = 0;
+  let drillQuestionStart = 0;
+  let drillCurrentQ = null;
+  let drillLocked = false;
 
   // Pembantu modal
   let confirmCallback = null;
@@ -725,6 +768,7 @@
     clearInterval(timerInterval);
     stopAllActiveAudio();
     stopBackgroundPondering();
+    clearCoachAlert();
     aiSearchId++;
     aiSearchInFlight = false;
     aiPendingMove = null;
@@ -758,6 +802,7 @@
     isTimerPaused = false;
     currentMatchMoves = [];
     lastFinishedMatch = null;
+    clearCoachAlert();
 
     document.getElementById('btn-toggle-pause').textContent = 'Jeda';
     document.getElementById('game-over-modal').classList.add('hidden');
@@ -854,6 +899,7 @@
   function enterMovingPhase() {
     currentPhase = 'MOVE';
     phaseTimeRemaining = 7;
+    if (!isAITurn()) moveWindowEnteredAt = Date.now();
     stopAllActiveAudio();
     playLongLowActionAlert();
     updateTimerUI();
@@ -1089,8 +1135,97 @@
     }
   }
 
+  // ── Mode Pelatih (Penjaga Blunder & Statistik Gerak) ──────────────────────
+  function setCoachMode(enabled) {
+    coachMode = Boolean(enabled);
+    const cb = document.getElementById('start-coach-checkbox');
+    if (cb) cb.checked = coachMode;
+    const btn = document.getElementById('btn-coach-toggle');
+    if (btn) {
+      btn.classList.toggle('active', coachMode);
+      btn.textContent = coachMode ? 'Aktif' : 'Mati';
+    }
+    if (!coachMode) clearCoachAlert();
+    updateCoachStatsUI();
+  }
+
+  function toggleCoachMode() {
+    setCoachMode(!coachMode);
+    showToast(coachMode ? 'Mode Pelatih aktif: blunder deret empat akan diperingatkan.' : 'Mode Pelatih dimatikan.');
+  }
+
+  function updateCoachStatsUI() {
+    const el = document.getElementById('coach-stats-line');
+    if (!el) return;
+    let avgTxt = '-';
+    if (humanMoveTimesMs.length > 0) {
+      const avgSec = (humanMoveTimesMs.reduce((a, b) => a + b, 0) / humanMoveTimesMs.length) / 1000;
+      avgTxt = avgSec.toFixed(1).replace('.', ',') + ' dtk';
+    }
+    el.textContent = `Blunder dicegah: ${coachBlundersPrevented} · Rata gerak: ${avgTxt}`;
+  }
+
+  function clearCoachAlert() {
+    pendingCoachAction = null;
+    coachHighlightCell = null;
+    const banner = document.getElementById('coach-alert-banner');
+    if (banner) {
+      banner.classList.add('hidden');
+      banner.classList.remove('is-win');
+    }
+  }
+
+  function showCoachWarning(safety, action) {
+    pendingCoachAction = action;
+    coachBlundersPrevented++;
+    updateCoachStatsUI();
+    playBeep(300, 0.14, 'sawtooth');
+
+    const banner = document.getElementById('coach-alert-banner');
+    const titleEl = document.getElementById('coach-alert-title');
+    const descEl = document.getElementById('coach-alert-desc');
+
+    if (safety.status === 'missed_win' && safety.winMove) {
+      const w = safety.winMove;
+      coachHighlightCell = { r: w.r, c: w.c, kind: 'win' };
+      banner.classList.add('is-win');
+      titleEl.textContent = 'Peluang Menang Langsung Terlewat';
+      descEl.textContent = `Kamu bisa langsung menyusun deret empat lewat faktor ${w.factor} (angka ${w.prod} di kotak [${w.r + 1},${w.c + 1}]). Periksa kotak hijau di papan.`;
+    } else if (safety.status === 'allows_win' && safety.oppWinMove) {
+      const ow = safety.oppWinMove;
+      const oppName = currentPlayer === RED ? 'Kuning' : 'Merah';
+      coachHighlightCell = { r: ow.r, c: ow.c, kind: 'danger' };
+      banner.classList.remove('is-win');
+      titleEl.textContent = 'Peringatan Pelatih: Membuka Kemenangan Lawan';
+      const hintSafe = safety.safeFactorCount > 0
+        ? ` Masih ada ${safety.safeFactorCount} pilihan faktor yang aman.`
+        : '';
+      if (action.type === 'factor') {
+        descEl.textContent = `Geser ke faktor ${action.num} membuat ${oppName} bisa langsung menang di kotak [${ow.r + 1},${ow.c + 1}] (angka ${ow.prod}, faktor ${ow.factor}).${hintSafe} Coba faktor lain yang memutus perkalian ${ow.prod}.`;
+      } else {
+        descEl.textContent = `Kotak ini tetap membiarkan ${oppName} menang di kotak [${ow.r + 1},${ow.c + 1}] (angka ${ow.prod}, faktor ${ow.factor}). Cek kotak lain atau pilih faktor pemutus.`;
+      }
+    }
+    banner.classList.remove('hidden');
+    updateUI();
+  }
+
+  function dismissCoachWarning() {
+    clearCoachAlert();
+    updateUI();
+  }
+
+  function proceedCoachWarning() {
+    const act = pendingCoachAction;
+    clearCoachAlert();
+    updateUI();
+    if (!act) return;
+    if (act.type === 'factor') onFactorClicked(act.num, true);
+    else if (act.type === 'cell') onCellClicked(act.r, act.c, true);
+  }
+
   // ── Interaksi Pemain ──────────────────────────────────────────────────────
-  function onFactorClicked(num) {
+  function onFactorClicked(num, bypassCoach = false) {
     if (!isGameStarted || isGameOver) return;
     if (currentPhase !== 'MOVE') {
       showToast('Papan masih terkunci. Tekan Spasi atau klik Siap Gerak.');
@@ -1098,6 +1233,7 @@
       return;
     }
     if (isAITurn()) return;
+    clearCoachAlert();
 
     if (turnCount === 1) {
       if (pendingFirstTurnStage === 'red_factor') {
@@ -1147,6 +1283,13 @@
         playBeep(220, 0.12, 'sawtooth');
         return;
       }
+      if (coachMode && !bypassCoach) {
+        const safety = checkMoveSafety(grid, RED, redFactor, yellowFactor, num, null, null);
+        if (safety.status !== 'safe') {
+          showCoachWarning(safety, { type: 'factor', num });
+          return;
+        }
+      }
       preMoveFactor = redFactor;
       redFactor = num;
       targetProduct = prod;
@@ -1165,6 +1308,13 @@
         playBeep(220, 0.12, 'sawtooth');
         return;
       }
+      if (coachMode && !bypassCoach) {
+        const safety = checkMoveSafety(grid, YELLOW, yellowFactor, redFactor, num, null, null);
+        if (safety.status !== 'safe') {
+          showCoachWarning(safety, { type: 'factor', num });
+          return;
+        }
+      }
       preMoveFactor = yellowFactor;
       yellowFactor = num;
       targetProduct = prod;
@@ -1174,7 +1324,7 @@
     }
   }
 
-  function onCellClicked(r, c) {
+  function onCellClicked(r, c, bypassCoach = false) {
     if (!isGameStarted || isGameOver) return;
     if (currentPhase !== 'MOVE') {
       showToast('Papan masih terkunci saat waktu berpikir.');
@@ -1193,11 +1343,29 @@
       showToast(`Pilih kotak kosong bernilai ${targetProduct}.`);
       return;
     }
+    if (coachMode && !bypassCoach && turnCount >= 2) {
+      const activeFac = currentPlayer === RED ? redFactor : yellowFactor;
+      const oppFac = currentPlayer === RED ? yellowFactor : redFactor;
+      const prevFac = preMoveFactor !== null ? preMoveFactor : activeFac;
+      const safety = checkMoveSafety(grid, currentPlayer, prevFac, oppFac, activeFac, r, c);
+      if (safety.status !== 'safe') {
+        showCoachWarning(safety, { type: 'cell', r, c });
+        return;
+      }
+    }
+    clearCoachAlert();
     placeHumanMarker(r, c, currentPlayer);
   }
 
   function placeHumanMarker(r, c, player) {
     stopBackgroundPondering();
+    if (clockMode === 'timed' && moveWindowEnteredAt > 0) {
+      const dt = Math.min(7000, Math.max(200, Date.now() - moveWindowEnteredAt));
+      humanMoveTimesMs.push(dt);
+      if (humanMoveTimesMs.length > 30) humanMoveTimesMs.shift();
+      moveWindowEnteredAt = 0;
+      updateCoachStatsUI();
+    }
     grid[r][c] = player;
     lastMoveCoord = { r, c };
     playBeep(player === RED ? 750 : 880, 0.1, 'triangle');
@@ -1225,6 +1393,7 @@
   }
 
   function advanceTurn() {
+    clearCoachAlert();
     targetProduct = null;
     pawnMovedThisTurn = false;
     turnCount++;
@@ -1389,7 +1558,8 @@
         const isTarget = targetSet.has(key);
         const isWin = winSet.has(key);
         const isLast = lastMoveCoord && lastMoveCoord.r === r && lastMoveCoord.c === c;
-        const stateKey = `${p}_${isTarget}_${isWin}_${isLast}`;
+        const coachKind = (coachHighlightCell && coachHighlightCell.r === r && coachHighlightCell.c === c) ? coachHighlightCell.kind : '';
+        const stateKey = `${p}_${isTarget}_${isWin}_${isLast}_${coachKind}`;
 
         if (boardCellStates[r][c] !== stateKey) {
           boardCellStates[r][c] = stateKey;
@@ -1399,6 +1569,8 @@
           else if (isTarget) cls += ' is-target';
           if (isLast && p !== EMPTY) cls += ' is-last-move';
           if (isWin) cls += ' is-win';
+          if (coachKind === 'danger') cls += ' is-coach-warn';
+          else if (coachKind === 'win') cls += ' is-coach-win';
           cell.className = cls;
         }
       }
@@ -1590,6 +1762,7 @@
     clearInterval(timerInterval);
     stopAllActiveAudio();
     stopBackgroundPondering();
+    clearCoachAlert();
     aiSearchId++;
     if (line) winningLine = line;
     updateUI();
@@ -2894,15 +3067,522 @@
     else eqEl.textContent = `${puzzleRedFac} × [${directF}] = ${puzzleRedFac * directF}`;
   }
 
-  function openPuzzlesModal() {
+  function openPuzzlesModal(initialTab = 'puzzles') {
     if (!window.LRPPuzzles || window.LRPPuzzles.length === 0) return;
     initPuzzleDOM();
+    initDrillDOM();
+    renderScenariosTab();
     loadPuzzle(currentPuzzleIdx);
+    setTrainingTab(initialTab || 'puzzles');
     document.getElementById('puzzles-modal').classList.remove('hidden');
   }
 
   function closePuzzlesModal() {
+    stopDrillSession();
     document.getElementById('puzzles-modal').classList.add('hidden');
+  }
+
+  function setTrainingTab(tab) {
+    activeTrainingTab = tab;
+    if (tab !== 'drill') stopDrillSession();
+    const isPuz = tab === 'puzzles';
+    const isDrill = tab === 'drill';
+    const isScen = tab === 'scenarios';
+
+    document.getElementById('tab-train-puzzles').classList.toggle('active', isPuz);
+    document.getElementById('tab-train-drill').classList.toggle('active', isDrill);
+    document.getElementById('tab-train-scenarios').classList.toggle('active', isScen);
+
+    document.getElementById('train-tab-puzzles').classList.toggle('hidden', !isPuz);
+    document.getElementById('train-tab-drill').classList.toggle('hidden', !isDrill);
+    document.getElementById('train-tab-scenarios').classList.toggle('hidden', !isScen);
+
+    const pill = document.getElementById('puzzle-progress-pill');
+    const sub = document.getElementById('training-modal-sub');
+    if (pill) pill.classList.toggle('hidden', !isPuz);
+    if (sub) {
+      if (isPuz) sub.textContent = 'Klik langsung angka bertitik di papan untuk menjawab. Pion faktor otomatis bergeser.';
+      else if (isDrill) sub.textContent = 'Latih refleks 7 detik membaca peta 9×9 dan memutus jalur faktor ancaman lawan.';
+      else sub.textContent = 'Latihan langsung melawan Apex dari pembukaan populer sebagai Kuning atau babak penentuan Giliran 15 sampai 20.';
+    }
+    if (isDrill) {
+      initDrillDOM();
+      updateDrillStatsUI();
+    }
+  }
+
+  // ── Drill Kilat 7 Detik ───────────────────────────────────────────────────
+  function loadDrillBestMap() {
+    try {
+      const raw = localStorage.getItem(DRILL_BEST_STORAGE_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveDrillBest(mode, score) {
+    const map = loadDrillBestMap();
+    if ((map[mode] || 0) < score) {
+      map[mode] = score;
+      try { localStorage.setItem(DRILL_BEST_STORAGE_KEY, JSON.stringify(map)); } catch (e) { /* noop */ }
+    }
+  }
+
+  function initDrillDOM() {
+    const gridEl = document.getElementById('drill-grid-container');
+    if (gridEl && drillCellEls.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const div = document.createElement('div');
+          div.className = 'review-cell';
+          div.dataset.row = r; div.dataset.col = c;
+          div.textContent = BOARD_DATA[r][c];
+          div.onclick = () => onDrillCellClicked(r, c);
+          frag.appendChild(div);
+          drillCellEls.push(div);
+        }
+      }
+      gridEl.appendChild(frag);
+    }
+    const track = document.getElementById('drill-factor-track');
+    if (track && drillFactorBtns.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let f = 1; f <= 9; f++) {
+        const div = document.createElement('div');
+        div.className = 'review-factor-btn';
+        div.dataset.factor = f;
+        div.innerHTML = `<span>${f}</span><div class="pawn-slot" style="height:10px;"></div>`;
+        div.onclick = () => onDrillFactorClicked(f);
+        frag.appendChild(div);
+        drillFactorBtns.push(div);
+      }
+      track.appendChild(frag);
+    }
+  }
+
+  function setDrillMode(mode) {
+    stopDrillSession();
+    drillMode = mode;
+    document.getElementById('btn-drill-find').classList.toggle('active', mode === 'find');
+    document.getElementById('btn-drill-disconnect').classList.toggle('active', mode === 'disconnect');
+    const desc = document.getElementById('drill-mode-desc');
+    if (desc) {
+      desc.textContent = mode === 'find'
+        ? 'Hafalkan posisi angka di papan UNESA 9×9. Kamu diberi faktor lawan dan hasil kali target lalu klik kotaknya dalam 7 detik.'
+        : 'Merah mengancam menang lewat satu atau dua celah. Geser pion Kuning ke faktor AMAN yang memutus perkalian lawan dalam 7 detik.';
+    }
+    document.getElementById('drill-prompt-text').textContent = 'Tekan Mulai untuk latihan refleks 7 detik.';
+    document.getElementById('drill-sub-text').textContent = mode === 'find'
+      ? 'Klik kotak hasil kali secepat mungkin di papan 9×9.'
+      : 'Klik angka faktor aman di jalur 1 sampai 9 di bawah papan.';
+    clearDrillBoardVisuals();
+    updateDrillStatsUI();
+  }
+
+  function clearDrillBoardVisuals() {
+    for (let i = 0; i < drillCellEls.length; i++) drillCellEls[i].className = 'review-cell';
+    for (let i = 0; i < drillFactorBtns.length; i++) {
+      drillFactorBtns[i].className = 'review-factor-btn';
+      drillFactorBtns[i].querySelector('.pawn-slot').innerHTML = '';
+    }
+    const fb = document.getElementById('drill-feedback-box');
+    if (fb) fb.classList.add('hidden');
+  }
+
+  function updateDrillStatsUI() {
+    const best = loadDrillBestMap()[drillMode] || 0;
+    const scoreEl = document.getElementById('drill-score');
+    const streakEl = document.getElementById('drill-streak');
+    const avgEl = document.getElementById('drill-avg-speed');
+    const bestEl = document.getElementById('drill-best');
+    if (scoreEl) scoreEl.textContent = `${drillScore} / ${drillTotalQ}`;
+    if (streakEl) streakEl.textContent = String(drillStreak);
+    if (bestEl) bestEl.textContent = `${best} / ${drillTotalQ}`;
+    if (avgEl) {
+      if (drillReactionTimes.length === 0) avgEl.textContent = '-';
+      else {
+        const avg = (drillReactionTimes.reduce((a, b) => a + b, 0) / drillReactionTimes.length) / 1000;
+        avgEl.textContent = avg.toFixed(1).replace('.', ',') + ' dtk';
+      }
+    }
+  }
+
+  function toggleDrillSession() {
+    if (drillActive) {
+      stopDrillSession();
+      document.getElementById('drill-prompt-text').textContent = 'Drill dihentikan. Tekan Mulai untuk mengulang.';
+      return;
+    }
+    drillActive = true;
+    drillQIndex = 0;
+    drillScore = 0;
+    drillStreak = 0;
+    drillReactionTimes = [];
+    document.getElementById('btn-drill-start').textContent = 'Hentikan Drill';
+    updateDrillStatsUI();
+    nextDrillQuestion();
+  }
+
+  function stopDrillSession() {
+    drillActive = false;
+    drillLocked = false;
+    drillCurrentQ = null;
+    clearInterval(drillTimerInterval);
+    clearTimeout(drillNextTimeout);
+    drillTimerInterval = null;
+    drillNextTimeout = null;
+    const btn = document.getElementById('btn-drill-start');
+    if (btn) btn.textContent = 'Mulai Drill 10 Soal';
+    const fill = document.getElementById('drill-timer-fill');
+    const val = document.getElementById('drill-timer-val');
+    if (fill) { fill.style.width = '100%'; fill.classList.remove('urgent'); }
+    if (val) { val.textContent = '7.0d'; val.classList.remove('urgent'); }
+  }
+
+  function buildDisconnectQuestion() {
+    for (let attempt = 0; attempt < 90; attempt++) {
+      const lineIdx = Math.floor(Math.random() * ALL_4_LINES.length);
+      const pts = ALL_4_LINES[lineIdx];
+      const gapPos = Math.floor(Math.random() * 4);
+      const gap = pts[gapPos];
+      const gapVal = BOARD_DATA[gap.r][gap.c];
+
+      const g = createEmptyGrid();
+      for (let s = 0; s < 4; s++) {
+        if (s !== gapPos) g[pts[s].r][pts[s].c] = RED;
+      }
+
+      // Optionally add a second threat line half the time for harder prime-disconnect practice
+      const gaps = [{ r: gap.r, c: gap.c, val: gapVal, line: pts }];
+      if (Math.random() < 0.45) {
+        const line2Idx = Math.floor(Math.random() * ALL_4_LINES.length);
+        const pts2 = ALL_4_LINES[line2Idx];
+        const gapPos2 = Math.floor(Math.random() * 4);
+        const gap2 = pts2[gapPos2];
+        const conflict = pts2.some(pt => pt.r === gap.r && pt.c === gap.c) || g[gap2.r][gap2.c] !== EMPTY;
+        if (!conflict) {
+          for (let s = 0; s < 4; s++) {
+            if (s !== gapPos2) g[pts2[s].r][pts2[s].c] = RED;
+          }
+          gaps.push({ r: gap2.r, c: gap2.c, val: BOARD_DATA[gap2.r][gap2.c], line: pts2 });
+        }
+      }
+
+      const rf = 1 + Math.floor(Math.random() * 9);
+      const yf = 1 + Math.floor(Math.random() * 9);
+      const safeFactors = [];
+      const dangerFactors = [];
+      const b = new EngineBoard();
+      b.loadFromMatrix(g);
+
+      for (let f = 1; f <= 9; f++) {
+        if (f === yf) continue;
+        const prod = rf * f;
+        const emptyCells = getEmptyCellsForProduct(prod, g);
+        if (emptyCells.length === 0) continue;
+        // Check if EVERY cell of f allows Red to win immediately
+        let hasSafeCell = false;
+        for (const pt of emptyCells) {
+          const ci = pt.r * 9 + pt.c;
+          b.place(ci, YELLOW);
+          const oppWin = b.findImmediateWin(RED, rf, f);
+          b.unplace(ci, YELLOW);
+          if (oppWin === 0) { hasSafeCell = true; break; }
+        }
+        if (hasSafeCell) safeFactors.push(f);
+        else dangerFactors.push(f);
+      }
+
+      if (safeFactors.length >= 1 && safeFactors.length <= 5 && dangerFactors.length >= 2) {
+        return { type: 'disconnect', grid: g, rf, yf, gaps, safeFactors, dangerFactors };
+      }
+    }
+    return null;
+  }
+
+  function nextDrillQuestion() {
+    if (!drillActive) return;
+    if (drillQIndex >= drillTotalQ) {
+      saveDrillBest(drillMode, drillScore);
+      const avgTxt = drillReactionTimes.length
+        ? ((drillReactionTimes.reduce((a, b) => a + b, 0) / drillReactionTimes.length) / 1000).toFixed(1).replace('.', ',') + ' detik'
+        : '-';
+      stopDrillSession();
+      updateDrillStatsUI();
+      document.getElementById('drill-prompt-text').textContent = `Selesai! Skor ${drillScore} / ${drillTotalQ} (rata-rata ${avgTxt}).`;
+      document.getElementById('drill-sub-text').textContent = 'Tekan Mulai untuk ronde baru atau ganti jenis drill.';
+      playBeep(880, 0.14, 'triangle');
+      return;
+    }
+
+    drillQIndex++;
+    drillLocked = false;
+    clearDrillBoardVisuals();
+
+    if (drillMode === 'find') {
+      const oppF = 2 + Math.floor(Math.random() * 8);
+      let myF = 1 + Math.floor(Math.random() * 9);
+      if (myF === oppF) myF = (myF % 9) + 1;
+      const prod = oppF * myF;
+      drillCurrentQ = { type: 'find', oppF, myF, prod };
+
+      document.getElementById('drill-prompt-text').textContent =
+        `Soal ${drillQIndex}/${drillTotalQ}: Cari kotak angka ${prod} (${myF} × ${oppF})`;
+      document.getElementById('drill-sub-text').textContent =
+        `Pion lawan di ${oppF}, kamu geser ke ${myF}. Klik salah satu kotak ${prod} di papan!`;
+      document.getElementById('drill-factor-label').textContent = `LAWAN DI ${oppF} · TARGET ${myF} × ${oppF} = ${prod}`;
+      document.getElementById('drill-factors-status').textContent = `Merah: ${myF} × Kuning: ${oppF}`;
+
+      for (let i = 0; i < drillFactorBtns.length; i++) {
+        const f = i + 1;
+        const slot = drillFactorBtns[i].querySelector('.pawn-slot');
+        if (f === myF) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;"></span>';
+        if (f === oppF) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;"></span>';
+      }
+    } else {
+      const q = buildDisconnectQuestion();
+      if (!q) { stopDrillSession(); return; }
+      drillCurrentQ = q;
+      const gapNums = q.gaps.map(gp => `${gp.val} ([${gp.r + 1},${gp.c + 1}])`).join(' & ');
+      document.getElementById('drill-prompt-text').textContent =
+        `Soal ${drillQIndex}/${drillTotalQ}: Putus ancaman Merah di ${gapNums}`;
+      document.getElementById('drill-sub-text').textContent =
+        `Pion Kuning di ${q.yf} (Merah terkunci di ${q.rf}). Klik faktor AMAN di jalur 1 sampai 9!`;
+      document.getElementById('drill-factor-label').textContent = `GESER PION KUNING KE FAKTOR AMAN`;
+      document.getElementById('drill-factors-status').textContent = `Merah: ${q.rf} (diam) · Kuning: ${q.yf}`;
+
+      const gapSet = new Set(q.gaps.map(gp => `${gp.r},${gp.c}`));
+      for (let i = 0; i < 81; i++) {
+        const r = (i / 9) | 0, c = i % 9;
+        let cls = 'review-cell';
+        if (q.grid[r][c] === RED) cls += ' is-red is-threat-red';
+        else if (gapSet.has(`${r},${c}`)) cls += ' is-threat-gap';
+        drillCellEls[i].className = cls;
+      }
+      for (let i = 0; i < drillFactorBtns.length; i++) {
+        const f = i + 1;
+        const slot = drillFactorBtns[i].querySelector('.pawn-slot');
+        if (f === q.rf) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;"></span>';
+        if (f === q.yf) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;"></span>';
+        drillFactorBtns[i].className = 'review-factor-btn' + (f === q.yf ? ' is-locked-pawn' : '');
+      }
+    }
+
+    drillQuestionStart = Date.now();
+    drillDeadline = drillQuestionStart + 7000;
+    clearInterval(drillTimerInterval);
+    drillTimerInterval = setInterval(() => {
+      if (!drillActive || drillLocked) return;
+      const rem = Math.max(0, drillDeadline - Date.now());
+      const pct = (rem / 7000) * 100;
+      const fill = document.getElementById('drill-timer-fill');
+      const val = document.getElementById('drill-timer-val');
+      fill.style.width = `${pct}%`;
+      val.textContent = (rem / 1000).toFixed(1) + 'd';
+      const urgent = rem <= 2500;
+      fill.classList.toggle('urgent', urgent);
+      val.classList.toggle('urgent', urgent);
+      if (rem <= 0) handleDrillTimeout();
+    }, 80);
+  }
+
+  function finishDrillAnswer(isCorrect, fbText) {
+    drillLocked = true;
+    clearInterval(drillTimerInterval);
+    const elapsed = Date.now() - drillQuestionStart;
+    if (isCorrect) {
+      drillScore++;
+      drillStreak++;
+      drillReactionTimes.push(elapsed);
+      playBeep(860, 0.1, 'triangle');
+    } else {
+      drillStreak = 0;
+      playBeep(210, 0.16, 'sawtooth');
+    }
+    updateDrillStatsUI();
+    const fb = document.getElementById('drill-feedback-box');
+    fb.className = `puzzle-feedback ${isCorrect ? 'ok' : 'bad'}`;
+    fb.textContent = fbText;
+    fb.classList.remove('hidden');
+
+    drillNextTimeout = setTimeout(() => {
+      if (drillActive) nextDrillQuestion();
+    }, isCorrect ? 850 : 1450);
+  }
+
+  function handleDrillTimeout() {
+    if (!drillCurrentQ || drillLocked) return;
+    if (drillCurrentQ.type === 'find') {
+      for (let i = 0; i < 81; i++) {
+        if (BOARD_DATA[(i / 9) | 0][i % 9] === drillCurrentQ.prod) {
+          drillCellEls[i].classList.add('is-drill-ok');
+        }
+      }
+      finishDrillAnswer(false, `Waktu 7 detik habis! Lokasi angka ${drillCurrentQ.prod} ditandai hijau di papan.`);
+    } else {
+      drillCurrentQ.safeFactors.forEach(f => drillFactorBtns[f - 1].classList.add('is-drill-safe'));
+      finishDrillAnswer(false, `Waktu habis! Faktor aman pada posisi ini: ${drillCurrentQ.safeFactors.join(', ')}.`);
+    }
+  }
+
+  function onDrillCellClicked(r, c) {
+    if (!drillActive || drillLocked || !drillCurrentQ || drillCurrentQ.type !== 'find') return;
+    const val = BOARD_DATA[r][c];
+    const idx = r * 9 + c;
+    if (val === drillCurrentQ.prod) {
+      drillCellEls[idx].classList.add('is-drill-ok');
+      const sec = ((Date.now() - drillQuestionStart) / 1000).toFixed(1).replace('.', ',');
+      finishDrillAnswer(true, `Tepat! Kotak [${r + 1},${c + 1}] bernilai ${val} (${sec} detik).`);
+    } else {
+      drillCellEls[idx].classList.add('is-drill-bad');
+      for (let i = 0; i < 81; i++) {
+        if (BOARD_DATA[(i / 9) | 0][i % 9] === drillCurrentQ.prod) {
+          drillCellEls[i].classList.add('is-drill-ok');
+        }
+      }
+      finishDrillAnswer(false, `Salah: kotak [${r + 1},${c + 1}] bernilai ${val}, bukan ${drillCurrentQ.prod}. Lokasi benar ditandai hijau.`);
+    }
+  }
+
+  function onDrillFactorClicked(f) {
+    if (!drillActive || drillLocked || !drillCurrentQ || drillCurrentQ.type !== 'disconnect') return;
+    if (f === drillCurrentQ.yf) {
+      showToast('Pion Kuning harus pindah ke angka lain.');
+      return;
+    }
+    const isSafe = drillCurrentQ.safeFactors.includes(f);
+    drillCurrentQ.safeFactors.forEach(sf => drillFactorBtns[sf - 1].classList.add('is-drill-safe'));
+    if (!isSafe) drillFactorBtns[f - 1].classList.add('is-drill-danger');
+
+    const sec = ((Date.now() - drillQuestionStart) / 1000).toFixed(1).replace('.', ',');
+    if (isSafe) {
+      finishDrillAnswer(true, `Aman (${sec} detik)! Faktor ${f} mencegah Merah menang langsung. Semua faktor aman: ${drillCurrentQ.safeFactors.join(', ')}.`);
+    } else {
+      finishDrillAnswer(false, `Bahaya! Faktor ${f} membiarkan Merah menang pada giliran berikutnya. Faktor aman: ${drillCurrentQ.safeFactors.join(', ')}.`);
+    }
+  }
+
+  // ── Sparring Skenario (Pemain 2 Kuning & Endgame Giliran 15-20) ───────────
+  function renderScenariosTab() {
+    const scen = window.LRPScenarios;
+    if (!scen) return;
+    const yelBox = document.getElementById('scenario-yellow-grid');
+    if (yelBox && yelBox.children.length === 0) {
+      yelBox.innerHTML = scen.yellowDefenseOpenings.map(op => `
+        <button class="scenario-card" onclick="startYellowDefenseScenario('${op.id}')">
+          <div class="scenario-card-top">
+            <span class="scenario-card-title mono">${escapeHtml(op.label)}</span>
+            <span class="player-tag">Kuning G2</span>
+          </div>
+          <div class="scenario-card-desc">${escapeHtml(op.desc)}</div>
+        </button>
+      `).join('');
+    }
+    const egBox = document.getElementById('scenario-endgame-grid');
+    if (egBox && egBox.children.length === 0) {
+      egBox.innerHTML = scen.endgames.map(eg => `
+        <button class="scenario-card" onclick="startEndgameScenario('${eg.id}')">
+          <div class="scenario-card-top">
+            <span class="scenario-card-title">${escapeHtml(eg.title)}</span>
+            <span class="player-tag">${eg.humanColor === 'red' ? 'Merah' : 'Kuning'} · G${eg.turnCount}</span>
+          </div>
+          <div class="scenario-card-desc">${escapeHtml(eg.desc)}</div>
+        </button>
+      `).join('');
+    }
+  }
+
+  function applyScenarioCoachPreference() {
+    const cb = document.getElementById('scenario-coach-check');
+    if (cb) setCoachMode(cb.checked);
+  }
+
+  function startYellowDefenseScenario(id) {
+    const list = (window.LRPScenarios && window.LRPScenarios.yellowDefenseOpenings) || [];
+    const op = list.find(x => x.id === id);
+    if (!op) return;
+    applyScenarioCoachPreference();
+    launchCustomYellowOpening(op.f1, op.f2, op.r, op.c, op.label);
+  }
+
+  function startRandomYellowDefenseScenario() {
+    const list = (window.LRPScenarios && window.LRPScenarios.yellowDefenseOpenings) || [];
+    if (list.length === 0) return;
+    const op = list[Math.floor(Math.random() * list.length)];
+    applyScenarioCoachPreference();
+    launchCustomYellowOpening(op.f1, op.f2, op.r, op.c, op.label);
+  }
+
+  function launchCustomYellowOpening(f1, f2, r, c, label) {
+    closePuzzlesModal();
+    closeOpeningBookModal();
+
+    gameMode = 'ai';
+    document.getElementById('btn-mode-ai').classList.add('active');
+    document.getElementById('btn-mode-pvp').classList.remove('active');
+
+    restartGame();
+    ensureGameWorker();
+    isGameStarted = true;
+    document.getElementById('start-overlay').classList.add('hidden');
+    aiStartedAsRed = true;
+    updatePlayerLabels();
+
+    redFactor = f1;
+    yellowFactor = f2;
+    grid[r][c] = RED;
+    redMarksLeft = 15;
+    lastMoveCoord = { r, c };
+    pendingFirstTurnStage = 'place_mark';
+    logMove(RED, r, c, f1 * f2);
+
+    turnCount = 2;
+    currentPlayer = YELLOW;
+    targetProduct = null;
+    pawnMovedThisTurn = false;
+    updateUI();
+    showToast(`Sparring Kuning melawan ${label}. Giliranmu membalas!`);
+    startTurnClock();
+  }
+
+  function startEndgameScenario(id) {
+    const list = (window.LRPScenarios && window.LRPScenarios.endgames) || [];
+    const eg = list.find(x => x.id === id);
+    if (!eg) return;
+    applyScenarioCoachPreference();
+    closePuzzlesModal();
+
+    gameMode = 'ai';
+    document.getElementById('btn-mode-ai').classList.add('active');
+    document.getElementById('btn-mode-pvp').classList.remove('active');
+
+    restartGame();
+    ensureGameWorker();
+    isGameStarted = true;
+    document.getElementById('start-overlay').classList.add('hidden');
+    aiStartedAsRed = (eg.humanColor === 'yellow');
+    updatePlayerLabels();
+
+    eg.red.forEach(([r, c]) => { grid[r][c] = RED; });
+    eg.yel.forEach(([r, c]) => { grid[r][c] = YELLOW; });
+    redFactor = eg.redFactor;
+    yellowFactor = eg.yellowFactor;
+    redMarksLeft = 16 - eg.red.length;
+    yellowMarksLeft = 16 - eg.yel.length;
+    turnCount = eg.turnCount;
+    currentPlayer = eg.humanColor === 'red' ? RED : YELLOW;
+    pendingFirstTurnStage = 'place_mark';
+    targetProduct = null;
+    pawnMovedThisTurn = false;
+
+    const logEl = document.getElementById('move-log');
+    if (logEl) logEl.innerHTML = '';
+    logEvent(`<strong>Skenario Endgame:</strong> ${escapeHtml(eg.title)} (mulai Giliran ${eg.turnCount} menuju batas Giliran 20).`);
+
+    updateUI();
+    showToast(`Endgame dimulai: ${eg.title}`);
+    startTurnClock();
   }
 
   function loadPuzzle(idx) {
@@ -3234,6 +3914,7 @@
   function openOpeningBookModal(initialTab = 'book') {
     if (!window.LRPOpeningBook) return;
     initBookDOM();
+    initCounterFinderDOM();
     const meta = window.LRPOpeningBook.meta;
     document.getElementById('book-meta-subtitle').textContent =
       `Hasil ${meta.totalMatches} laga uji tanding ${meta.engine} · ${meta.tiebreakPct}% tuntas lewat deret tiga Giliran 20`;
@@ -3249,10 +3930,240 @@
 
   function setOpeningModalTab(tab) {
     const isBook = tab === 'book';
+    const isCounter = tab === 'counter';
+    const isGuide = tab === 'guide';
     document.getElementById('tab-book-openings').classList.toggle('active', isBook);
-    document.getElementById('tab-book-guide').classList.toggle('active', !isBook);
+    document.getElementById('tab-book-counter').classList.toggle('active', isCounter);
+    document.getElementById('tab-book-guide').classList.toggle('active', isGuide);
     document.getElementById('book-tab-panel').classList.toggle('hidden', !isBook);
-    document.getElementById('guide-tab-panel').classList.toggle('hidden', isBook);
+    document.getElementById('counter-tab-panel').classList.toggle('hidden', !isCounter);
+    document.getElementById('guide-tab-panel').classList.toggle('hidden', !isGuide);
+    if (isCounter) {
+      initCounterFinderDOM();
+      refreshCounterFinder();
+    }
+  }
+
+  // ── Penangkal Kuning (Semua 208 Pembukaan Merah Giliran 1) ────────────────
+  const COUNTER_PRESETS = [
+    { label: '35 (5×7)', rf: 5, yf: 7, r: 4, c: 5 },
+    { label: '4 (4×1)', rf: 4, yf: 1, r: 4, c: 3 },
+    { label: '42 (7×6)', rf: 7, yf: 6, r: 5, c: 6 },
+    { label: '54 (9×6)', rf: 9, yf: 6, r: 3, c: 4 },
+    { label: '25 (5×5)', rf: 5, yf: 5, r: 5, c: 3 },
+    { label: '24 (6×4)', rf: 6, yf: 4, r: 4, c: 2 }
+  ];
+
+  function initCounterFinderDOM() {
+    const gridEl = document.getElementById('counter-grid-container');
+    if (gridEl && counterCellEls.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const div = document.createElement('div');
+          div.className = 'review-cell';
+          div.dataset.row = r; div.dataset.col = c;
+          div.textContent = BOARD_DATA[r][c];
+          div.onclick = () => onCounterBoardCellClicked(r, c);
+          frag.appendChild(div);
+          counterCellEls.push(div);
+        }
+      }
+      gridEl.appendChild(frag);
+    }
+    const redRow = document.getElementById('counter-red-factors');
+    if (redRow && counterRedBtns.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let f = 1; f <= 9; f++) {
+        const b = document.createElement('button');
+        b.className = 'mini-fac-btn';
+        b.textContent = String(f);
+        b.onclick = () => selectCounterRedFactor(f);
+        frag.appendChild(b);
+        counterRedBtns.push(b);
+      }
+      redRow.appendChild(frag);
+    }
+    const yelRow = document.getElementById('counter-yel-factors');
+    if (yelRow && counterYelBtns.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let f = 1; f <= 9; f++) {
+        const b = document.createElement('button');
+        b.className = 'mini-fac-btn';
+        b.textContent = String(f);
+        b.onclick = () => selectCounterYelFactor(f);
+        frag.appendChild(b);
+        counterYelBtns.push(b);
+      }
+      yelRow.appendChild(frag);
+    }
+    const preRow = document.getElementById('counter-presets-row');
+    if (preRow && preRow.children.length === 0) {
+      preRow.innerHTML = COUNTER_PRESETS.map((p, idx) =>
+        `<button class="counter-chip" onclick="applyCounterPreset(${idx})">${escapeHtml(p.label)}</button>`
+      ).join('');
+    }
+  }
+
+  function pickDefaultCellForProduct(prod) {
+    const cells = PRODUCT_CELLS[prod] || [];
+    if (cells.length === 0) return { r: 4, c: 4 };
+    let best = cells[0], bestDen = -1;
+    for (const pt of cells) {
+      const den = CELL_DENSITY[pt.r * 9 + pt.c];
+      if (den > bestDen) { bestDen = den; best = pt; }
+    }
+    return best;
+  }
+
+  function selectCounterRedFactor(f) {
+    counterRedFac = f;
+    const pt = pickDefaultCellForProduct(counterRedFac * counterYelFac);
+    counterRedR = pt.r;
+    counterRedC = pt.c;
+    counterSelectedAltIdx = null;
+    counterShowRed3 = false;
+    refreshCounterFinder();
+  }
+
+  function selectCounterYelFactor(f) {
+    counterYelFac = f;
+    const pt = pickDefaultCellForProduct(counterRedFac * counterYelFac);
+    counterRedR = pt.r;
+    counterRedC = pt.c;
+    counterSelectedAltIdx = null;
+    counterShowRed3 = false;
+    refreshCounterFinder();
+  }
+
+  function applyCounterPreset(idx) {
+    const p = COUNTER_PRESETS[idx];
+    if (!p) return;
+    counterRedFac = p.rf;
+    counterYelFac = p.yf;
+    counterRedR = p.r;
+    counterRedC = p.c;
+    counterSelectedAltIdx = null;
+    counterShowRed3 = false;
+    refreshCounterFinder();
+  }
+
+  function onCounterBoardCellClicked(r, c) {
+    const prod = counterRedFac * counterYelFac;
+    if (BOARD_DATA[r][c] !== prod) return;
+    counterRedR = r;
+    counterRedC = c;
+    counterSelectedAltIdx = null;
+    counterShowRed3 = false;
+    refreshCounterFinder();
+  }
+
+  function selectCounterAltPreview(idx) {
+    counterSelectedAltIdx = (counterSelectedAltIdx === idx) ? null : idx;
+    renderCounterFinderUI();
+  }
+
+  function toggleCounterRed3Preview() {
+    counterShowRed3 = !counterShowRed3;
+    renderCounterFinderUI();
+  }
+
+  function refreshCounterFinder() {
+    configureMemory(IS_LOW_END);
+    counterCurrentAnalysis = getCounterAnalysis(counterRedFac, counterYelFac, counterRedR, counterRedC, IS_LOW_END);
+    renderCounterFinderUI();
+  }
+
+  function renderCounterFinderUI() {
+    const prod = counterRedFac * counterYelFac;
+    const dupCells = PRODUCT_CELLS[prod] || [];
+
+    for (let i = 0; i < counterRedBtns.length; i++) {
+      counterRedBtns[i].className = 'mini-fac-btn' + (i + 1 === counterRedFac ? ' sel-red' : '');
+    }
+    for (let i = 0; i < counterYelBtns.length; i++) {
+      counterYelBtns[i].className = 'mini-fac-btn' + (i + 1 === counterYelFac ? ' sel-yellow' : '');
+    }
+
+    const hintEl = document.getElementById('counter-cell-hint');
+    if (hintEl) {
+      hintEl.textContent = dupCells.length > 1
+        ? `Angka ${prod} muncul di ${dupCells.length} kotak (bingkai merah). Klik kotak yang dipilih lawan.`
+        : `Angka ${prod} hanya ada di satu kotak [${counterRedR + 1},${counterRedC + 1}].`;
+    }
+
+    document.getElementById('counter-red-summary').textContent =
+      `${counterRedFac}×${counterYelFac} = ${prod} di [${counterRedR + 1},${counterRedC + 1}]`;
+
+    const an = counterCurrentAnalysis;
+    if (!an || !an.bestCounter) return;
+    const activeCtr = (counterSelectedAltIdx !== null && an.alternatives[counterSelectedAltIdx])
+      ? an.alternatives[counterSelectedAltIdx]
+      : an.bestCounter;
+
+    const dupSet = new Set(dupCells.map(pt => `${pt.r},${pt.c}`));
+    for (let i = 0; i < 81; i++) {
+      const r = (i / 9) | 0, c = i % 9;
+      let cls = 'review-cell';
+      if (r === counterRedR && c === counterRedC) {
+        cls += ' is-red';
+      } else if (r === activeCtr.r && c === activeCtr.c) {
+        cls += ' is-yellow is-best-move';
+      } else if (counterShowRed3 && counterSelectedAltIdx === null && an.redTurn3 && r === an.redTurn3.r && c === an.redTurn3.c) {
+        cls += ' is-refutation';
+      } else if (dupSet.has(`${r},${c}`)) {
+        cls += ' is-counter-opt';
+      }
+      counterCellEls[i].className = cls;
+    }
+
+    document.getElementById('counter-best-formula').textContent =
+      `Geser Kuning ke ${activeCtr.factor} -> ${counterRedFac}×${activeCtr.factor} = ${activeCtr.prod} di [${activeCtr.r + 1},${activeCtr.c + 1}]`;
+    document.getElementById('counter-stat-density').textContent = `${activeCtr.cellDensity}/16`;
+    document.getElementById('counter-stat-redmob').textContent = `${activeCtr.redTurn3Mob} opsi`;
+    const adjVal = activeCtr.adjacentRedMoves !== undefined ? activeCtr.adjacentRedMoves : '-';
+    document.getElementById('counter-stat-adj').textContent = adjVal === '-' ? '-' : `${adjVal} kotak`;
+
+    // Bangun penjelasan taktis konkret dari data papan
+    const reasons = [];
+    if (activeCtr.blocksRedLine) {
+      reasons.push(`Kotak [${activeCtr.r + 1},${activeCtr.c + 1}] langsung memotong jalur garis tanda pertama Merah.`);
+    }
+    if (activeCtr.redTurn3Mob <= 16) {
+      reasons.push(`Menggeser ke faktor ${activeCtr.factor} mencekik pilihan Merah di Giliran 3 menjadi hanya ${activeCtr.redTurn3Mob} langkah sah.`);
+    } else {
+      reasons.push(`Menempatkan pion Kuning di kotak berkepadatan ${activeCtr.cellDensity} garis untuk membangun poros persimpangan menuju Giliran 20.`);
+    }
+    if (activeCtr.adjacentRedMoves === 0) {
+      reasons.push('Merah sama sekali tidak punya kotak yang menempel langsung di sebelah tanda pertamanya pada Giliran 3.');
+    } else if (activeCtr.adjacentRedMoves === 1) {
+      reasons.push('Merah hanya menyisakan 1 kotak tempelan di sekitar tanda awalnya.');
+    }
+    if (reasons.length === 0) {
+      reasons.push('Menjaga keseimbangan pusat dan mempertahankan kendali paritas langkah terakhir Kuning di Giliran 20.');
+    }
+    document.getElementById('counter-why-text').textContent = reasons.join(' ');
+
+    const red3El = document.getElementById('counter-red3-text');
+    const red3Btn = document.getElementById('btn-counter-show-red3');
+    if (an.redTurn3) {
+      red3El.textContent = `Merah geser ke ${an.redTurn3.factor} -> ${an.redTurn3.factor}×${an.bestCounter.factor} = ${an.redTurn3.prod} di [${an.redTurn3.r + 1},${an.redTurn3.c + 1}]`;
+      if (red3Btn) red3Btn.textContent = counterShowRed3 ? 'Sembunyikan' : 'Tampilkan di Papan';
+    } else {
+      red3El.textContent = '-';
+    }
+
+    const altsBox = document.getElementById('counter-alts-row');
+    altsBox.innerHTML = an.alternatives.map((alt, idx) => `
+      <button class="counter-chip ${counterSelectedAltIdx === idx ? 'active' : ''}" onclick="selectCounterAltPreview(${idx})">
+        Alt #${idx + 1}: f=${alt.factor} -> ${alt.prod} [${alt.r + 1},${alt.c + 1}]
+      </button>
+    `).join('');
+  }
+
+  function practiceCounterVsApex() {
+    const label = `${counterRedFac * counterYelFac} (${counterRedFac}×${counterYelFac}) di [${counterRedR + 1},${counterRedC + 1}]`;
+    launchCustomYellowOpening(counterRedFac, counterYelFac, counterRedR, counterRedC, label);
   }
 
   function renderBookOpeningList() {
@@ -3418,8 +4329,10 @@
     const bookModal = document.getElementById('opening-book-modal');
     if (bookModal && !bookModal.classList.contains('hidden')) {
       if (e.key === 'Escape') closeOpeningBookModal();
-      else if (e.key === 'ArrowRight') stepBookMainline(1);
-      else if (e.key === 'ArrowLeft') stepBookMainline(-1);
+      else if (!document.getElementById('book-tab-panel').classList.contains('hidden')) {
+        if (e.key === 'ArrowRight') stepBookMainline(1);
+        else if (e.key === 'ArrowLeft') stepBookMainline(-1);
+      }
       return;
     }
 
@@ -3435,8 +4348,12 @@
     const puzzlesModal = document.getElementById('puzzles-modal');
     if (puzzlesModal && !puzzlesModal.classList.contains('hidden')) {
       if (e.key === 'Escape') closePuzzlesModal();
-      else if (e.key === 'ArrowRight') stepPuzzle(1);
-      else if (e.key === 'ArrowLeft') stepPuzzle(-1);
+      else if (activeTrainingTab === 'puzzles') {
+        if (e.key === 'ArrowRight') stepPuzzle(1);
+        else if (e.key === 'ArrowLeft') stepPuzzle(-1);
+      } else if (activeTrainingTab === 'drill' && drillActive && drillMode === 'disconnect' && e.key >= '1' && e.key <= '9') {
+        onDrillFactorClicked(parseInt(e.key, 10));
+      }
       return;
     }
 
@@ -3532,7 +4449,21 @@
     selectBookOpening,
     stepBookMainline,
     previewBookCounter,
-    practiceOpeningVsApex
+    practiceOpeningVsApex,
+    setCoachMode,
+    toggleCoachMode,
+    dismissCoachWarning,
+    proceedCoachWarning,
+    setTrainingTab,
+    setDrillMode,
+    toggleDrillSession,
+    startYellowDefenseScenario,
+    startRandomYellowDefenseScenario,
+    startEndgameScenario,
+    applyCounterPreset,
+    selectCounterAltPreview,
+    toggleCounterRed3Preview,
+    practiceCounterVsApex
   });
 
   window.addEventListener('DOMContentLoaded', () => {
