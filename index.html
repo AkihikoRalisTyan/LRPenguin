@@ -53,7 +53,7 @@
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
-          Riwayat
+          Arsip Laga
         </button>
 
         <button class="btn btn-primary" onclick="restartGame()">
@@ -370,20 +370,26 @@
     </div>
   </div>
 
-  <!-- Modal Riwayat Laga -->
+  <!-- Modal Arsip & Riwayat Laga -->
   <div id="history-modal" class="modal-backdrop hidden">
     <div class="modal-panel modal-lg">
       <div class="modal-header">
         <div>
-          <h2 class="modal-title">Riwayat Pertandingan</h2>
+          <h2 id="history-modal-title" class="modal-title">Arsip &amp; Riwayat Laga</h2>
           <div id="history-stats-subtitle" class="modal-sub">0 laga tersimpan</div>
         </div>
-        <button class="btn-icon" onclick="closeHistoryModal()" aria-label="Tutup">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </button>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="segmented" role="tablist">
+            <button id="tab-hist-olympiad" class="seg-btn active" onclick="setHistoryModalTab('olympiad')">Laga Lomba UNESA</button>
+            <button id="tab-hist-mine" class="seg-btn" onclick="setHistoryModalTab('mine')">Riwayat Lagaku</button>
+          </div>
+          <button class="btn-icon" onclick="closeHistoryModal()" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
       </div>
 
-      <div class="toolbar">
+      <div id="history-mine-toolbar" class="toolbar hidden">
         <input id="history-search" class="input" type="text" placeholder="Cari judul, catatan, tanggal..." oninput="renderHistoryList()">
         <div class="segmented">
           <button id="btn-filter-all" class="seg-btn active" onclick="setHistoryFilter('all')">Semua</button>
@@ -395,7 +401,13 @@
       </div>
 
       <div class="modal-body">
-        <div id="history-list-container" class="history-list"></div>
+        <div id="history-olympiad-panel">
+          <div class="olympiad-intro">
+            Pertandingan asli Semifinal dan Final LRP UNESA 2025-2026 yang sudah diverifikasi langkah demi langkah. Klik <strong>Buka di Papan Analisis</strong> untuk memeriksa akurasi, saran terbaik Apex, dan mencoba variasi sendiri.
+          </div>
+          <div id="olympiad-list-container" class="olympiad-list"></div>
+        </div>
+        <div id="history-list-container" class="history-list hidden"></div>
       </div>
     </div>
   </div>
@@ -413,9 +425,10 @@
           <div id="review-subtitle" class="modal-sub">Lawan Apex · 14 Giliran</div>
         </div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-outline" onclick="shareCurrentReviewMatch()">Bagikan</button>
-          <button class="btn btn-danger-ghost" onclick="deleteCurrentReviewMatch()">Hapus</button>
-          <button class="btn btn-outline" onclick="openHistoryFromReview()">Riwayat</button>
+          <a id="review-youtube-link" class="btn btn-outline hidden" href="#" target="_blank" rel="noopener noreferrer">Tonton Video Asli</a>
+          <button id="review-share-btn" class="btn btn-outline" onclick="shareCurrentReviewMatch()">Bagikan</button>
+          <button id="review-delete-btn" class="btn btn-danger-ghost" onclick="deleteCurrentReviewMatch()">Hapus</button>
+          <button class="btn btn-outline" onclick="openHistoryFromReview()">Arsip</button>
           <button class="btn-icon" onclick="closeGameReview()" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>

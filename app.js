@@ -106,6 +106,8 @@
   let currentReviewStep = 0;
   let reviewAutoplayTimer = null;
   let historyFilter = 'all';
+  let activeHistoryTab = 'olympiad';
+  let hydratedOlympiadCache = null;
   let toastTimeout = null;
 
   // Mode Simulasi (What-If)
@@ -2133,12 +2135,15 @@
 
     const redAcc = rCnt ? (rSum / rCnt).toFixed(1) : '80.0';
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
+    const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
       version: isFinal ? 4 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
-      coachSummary: `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`
+      coachSummary: match.isOlympiad
+        ? `${match.takeaway} (${baseSummary})`
+        : baseSummary
     };
 
     if (isFinal) {
@@ -2242,8 +2247,109 @@
     document.getElementById('eval-score-text').textContent = Math.abs(evRed) > 500000 ? (evRed > 0 ? 'M' : '-M') : (evRed / 500).toFixed(1);
   }
 
-  // ── Modal Riwayat ─────────────────────────────────────────────────────────
-  function openHistoryModal() { renderHistoryList(); document.getElementById('history-modal').classList.remove('hidden'); }
+  // ── Arsip Laga Lomba UNESA & Modal Riwayat ───────────────────────────────
+  function getOlympiadMatches() {
+    if (hydratedOlympiadCache) return hydratedOlympiadCache;
+    const rawList = window.LRPOlympiadGames || [];
+    hydratedOlympiadCache = rawList.map(g => {
+      const mat = createEmptyGrid();
+      const moves = [];
+      for (let i = 0; i < g.rawMoves.length; i++) {
+        const [player, rf, yf, r, c] = g.rawMoves[i];
+        mat[r][c] = player;
+        const val = BOARD_DATA[r][c];
+        moves.push({
+          moveIndex: i,
+          turn: i + 1,
+          player,
+          playerName: player === RED ? g.p1Title : g.p2Title,
+          r,
+          c,
+          val,
+          product: val,
+          redFactor: rf,
+          yellowFactor: yf,
+          gridAfter: cloneGrid(mat),
+          timeRemaining: 5,
+          timestamp: i
+        });
+      }
+      return {
+        id: g.id,
+        isOlympiad: true,
+        year: g.year,
+        stage: g.stage,
+        dateStr: `${g.dateStr} · ${g.stage}`,
+        customTitle: g.title,
+        openingLabel: g.openingLabel,
+        resultLabel: g.resultLabel,
+        gameMode: 'pvp',
+        winner: g.winner,
+        winnerName: g.winnerName,
+        p1Title: g.p1Title,
+        p2Title: g.p2Title,
+        totalTurns: moves.length,
+        redThrees: countThreeInARows(mat, RED),
+        yellowThrees: countThreeInARows(mat, YELLOW),
+        youtubeUrl: g.youtubeUrl,
+        takeaway: g.takeaway,
+        videoNote: g.videoNote,
+        notes: g.videoNote,
+        moves,
+        analysis: null
+      };
+    });
+    return hydratedOlympiadCache;
+  }
+
+  function renderOlympiadList() {
+    const box = document.getElementById('olympiad-list-container');
+    if (!box) return;
+    const list = getOlympiadMatches();
+    box.innerHTML = list.map(m => `
+      <article class="olympiad-card">
+        <div class="olympiad-card-head">
+          <div class="olympiad-badges">
+            <span class="olympiad-year">UNESA ${m.year}</span>
+            <span class="player-tag">${escapeHtml(m.stage)}</span>
+            <span class="player-tag mono">${escapeHtml(m.openingLabel)}</span>
+          </div>
+          <span class="result-chip ${m.winner === RED ? 'red' : 'yellow'}" style="padding:2px 8px;">${escapeHtml(m.resultLabel)}</span>
+        </div>
+        <div class="olympiad-title">${escapeHtml(m.customTitle)}</div>
+        <p class="olympiad-takeaway">${escapeHtml(m.takeaway)}</p>
+        <div class="olympiad-note">${escapeHtml(m.videoNote)}</div>
+        <div class="olympiad-actions">
+          <button class="btn btn-accent" onclick="openGameReview('${m.id}')">Buka di Papan Analisis</button>
+          <a class="btn btn-outline" href="${escapeHtml(m.youtubeUrl)}" target="_blank" rel="noopener noreferrer">Tonton di YouTube</a>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function setHistoryModalTab(tab) {
+    activeHistoryTab = tab;
+    const isOly = tab === 'olympiad';
+    document.getElementById('tab-hist-olympiad').classList.toggle('active', isOly);
+    document.getElementById('tab-hist-mine').classList.toggle('active', !isOly);
+    document.getElementById('history-olympiad-panel').classList.toggle('hidden', !isOly);
+    document.getElementById('history-list-container').classList.toggle('hidden', isOly);
+    document.getElementById('history-mine-toolbar').classList.toggle('hidden', isOly);
+    if (isOly) {
+      renderOlympiadList();
+      const cnt = getOlympiadMatches().length;
+      document.getElementById('history-stats-subtitle').textContent = `${cnt} laga resmi UNESA 2025-2026 siap dianalisis`;
+    } else {
+      renderHistoryList();
+    }
+  }
+
+  function openHistoryModal(preferredTab = null) {
+    const mine = getStoredMatches();
+    const targetTab = preferredTab || (mine.length > 0 ? activeHistoryTab : 'olympiad');
+    setHistoryModalTab(targetTab);
+    document.getElementById('history-modal').classList.remove('hidden');
+  }
   function closeHistoryModal() { document.getElementById('history-modal').classList.add('hidden'); }
 
   function setHistoryFilter(filter) {
@@ -2517,7 +2623,11 @@
     if (lastFinishedMatch) openGameReview(lastFinishedMatch.id);
   }
 
-  function openHistoryFromReview() { closeGameReview(); openHistoryModal(); }
+  function openHistoryFromReview() {
+    const backTab = (currentReviewMatch && currentReviewMatch.isOlympiad) ? 'olympiad' : 'mine';
+    closeGameReview();
+    openHistoryModal(backTab);
+  }
 
   function refreshReviewStatsUI(match) {
     const redAcc = match.analysis ? match.analysis.redAccuracy : '-';
@@ -2543,25 +2653,41 @@
     reviewAutoplayTimer = null;
 
     const matches = getStoredMatches();
-    const match = matches.find(m => m.id === matchId);
+    const match = matches.find(m => m.id === matchId) || getOlympiadMatches().find(m => m.id === matchId);
     if (!match) { showToast('Laga tidak ditemukan.'); return; }
 
     currentReviewMatch = match;
     initReviewBoardDOM();
 
-    document.getElementById('review-subtitle').textContent =
-      `${match.customTitle ? match.customTitle + ' · ' : ''}${match.gameMode === 'ai' ? 'Lawan Apex' : '2 Pemain'} · ${match.totalTurns} Giliran · ${match.dateStr}`;
+    const isOly = Boolean(match.isOlympiad);
+    document.getElementById('review-subtitle').textContent = isOly
+      ? `${match.customTitle} · ${match.totalTurns} Langkah · ${match.dateStr}`
+      : `${match.customTitle ? match.customTitle + ' · ' : ''}${match.gameMode === 'ai' ? 'Lawan Apex' : '2 Pemain'} · ${match.totalTurns} Giliran · ${match.dateStr}`;
     const badge = document.getElementById('review-result-badge');
-    badge.textContent = match.winner === EMPTY ? 'Seri' : `${match.winnerName} Menang`;
+    badge.textContent = isOly ? match.resultLabel : (match.winner === EMPTY ? 'Seri' : `${match.winnerName} Menang`);
     badge.className = match.winner === RED ? 'result-chip red' : (match.winner === YELLOW ? 'result-chip yellow' : 'result-chip');
-    updateReviewStarBtn();
+
+    const ytLink = document.getElementById('review-youtube-link');
+    if (ytLink) {
+      if (match.youtubeUrl) {
+        ytLink.href = match.youtubeUrl;
+        ytLink.classList.remove('hidden');
+      } else {
+        ytLink.classList.add('hidden');
+      }
+    }
+    const delBtn = document.getElementById('review-delete-btn');
+    const starBtn = document.getElementById('review-star-btn');
+    if (delBtn) delBtn.classList.toggle('hidden', isOly);
+    if (starBtn) starBtn.classList.toggle('hidden', isOly);
+    if (!isOly) updateReviewStarBtn();
 
     document.getElementById('review-p1-name').textContent = match.p1Title || 'Pemain 1 (Merah)';
     document.getElementById('review-p2-name').textContent = match.p2Title || 'Pemain 2 (Kuning)';
     refreshReviewStatsUI(match);
 
     populateReviewMovesList();
-    currentReviewStep = Math.max(0, (match.moves ? match.moves.length - 1 : 0));
+    currentReviewStep = isOly ? 0 : Math.max(0, (match.moves ? match.moves.length - 1 : 0));
     startMoveReview(currentReviewStep);
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
@@ -4398,6 +4524,7 @@
     reviewCurrentGameFromModal,
     openHistoryModal,
     closeHistoryModal,
+    setHistoryModalTab,
     setHistoryFilter,
     renderHistoryList,
     toggleMatchStar,
