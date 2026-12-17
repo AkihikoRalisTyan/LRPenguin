@@ -171,13 +171,18 @@
       let ponderActive = false;
       let ponderToken = 0;
       let ponderDepth = 5;
-      let ponderMaxDepth = 9;
-      let ponderSliceMs = 130;
+      let ponderMaxDepth = 10;
+      let ponderSliceMs = 340;
+      let ponderMaxRetries = 5;
+      let ponderDepthTries = 0;
+      let ponderStartTime = 0;
+      let ponderMaxTotalMs = 9500;
       let ponderParams = null;
+      let activeMoveToken = 0;
 
       function runNextPonderSlice(token) {
         if (!ponderActive || token !== ponderToken || !ponderParams) return;
-        if (ponderDepth > ponderMaxDepth) {
+        if (ponderDepth > ponderMaxDepth || (Date.now() - ponderStartTime) >= ponderMaxTotalMs) {
           ponderActive = false;
           return;
         }
@@ -186,12 +191,18 @@
           timeLimitMs: ponderSliceMs
         }));
         if (!ponderActive || token !== ponderToken) return;
-        self.postMessage({ type: 'ponderProgress', token, depth: res.depth, nodes: res.nodes });
         if (res.completed) {
+          self.postMessage({ type: 'ponderProgress', token, depth: res.depth, nodes: res.nodes });
           ponderDepth++;
+          ponderDepthTries = 0;
           setTimeout(() => runNextPonderSlice(token), 16);
         } else {
-          ponderActive = false;
+          ponderDepthTries++;
+          if (ponderDepthTries < ponderMaxRetries && (Date.now() - ponderStartTime) < ponderMaxTotalMs) {
+            setTimeout(() => runNextPonderSlice(token), 16);
+          } else {
+            ponderActive = false;
+          }
         }
       }
 
@@ -199,8 +210,10 @@
         const msg = e.data;
         if (msg.type === 'init') {
           LRPEngine.configureMemory(Boolean(msg.lowMemory));
-          ponderMaxDepth = msg.lowMemory ? 6 : 9;
-          ponderSliceMs = msg.lowMemory ? 90 : 130;
+          ponderMaxDepth = msg.lowMemory ? 6 : 10;
+          ponderSliceMs = msg.lowMemory ? 90 : 340;
+          ponderMaxRetries = msg.lowMemory ? 1 : 5;
+          ponderMaxTotalMs = msg.lowMemory ? 1200 : 9500;
           return;
         }
         if (msg.type === 'stopPonder') {
@@ -208,10 +221,16 @@
           ponderToken++;
           return;
         }
+        if (msg.type === 'stopSearch') {
+          activeMoveToken++;
+          return;
+        }
         if (msg.type === 'startPonder') {
           ponderActive = true;
           ponderToken++;
           ponderDepth = 5;
+          ponderDepthTries = 0;
+          ponderStartTime = Date.now();
           ponderParams = msg.params;
           const tok = ponderToken;
           setTimeout(() => runNextPonderSlice(tok), 40);
@@ -221,11 +240,77 @@
         ponderToken++;
 
         if (msg.type === 'turn1') {
+          activeMoveToken++;
           const result = LRPEngine.findBestTurn1Opening(msg.params.timeLimitMs, msg.params.searchDepth);
           self.postMessage({ type: 'result', id: msg.id, result });
         } else if (msg.type === 'move') {
-          const result = LRPEngine.findBestMove(msg.params);
-          self.postMessage({ type: 'result', id: msg.id, result });
+          activeMoveToken++;
+          const myToken = activeMoveToken;
+          const totalBudget = msg.params.timeLimitMs || 1500;
+          const targetMaxDepth = msg.params.maxDepth || 11;
+
+          if (totalBudget <= 1300 || targetMaxDepth <= 8) {
+            const result = LRPEngine.findBestMove(msg.params);
+            self.postMessage({ type: 'result', id: msg.id, result });
+            return;
+          }
+
+          const searchStart = Date.now();
+          const firstStage = LRPEngine.findBestMove(Object.assign({}, msg.params, {
+            maxDepth: Math.min(8, targetMaxDepth),
+            timeLimitMs: Math.min(1200, totalBudget)
+          }));
+
+          if (!firstStage || firstStage.fromBook || firstStage.isStandingExploit ||
+              firstStage.depth < 8 || firstStage.score >= 999900 ||
+              targetMaxDepth <= 8 || myToken !== activeMoveToken) {
+            self.postMessage({ type: 'result', id: msg.id, result: firstStage });
+            return;
+          }
+
+          let bestRes = firstStage;
+          let cumNodes = firstStage.nodes || 0;
+          let nextD = firstStage.depth + 1;
+          self.postMessage({ type: 'searchProgress', id: msg.id, result: bestRes });
+
+          function runNextDepthStep() {
+            if (myToken !== activeMoveToken) {
+              self.postMessage({ type: 'result', id: msg.id, result: bestRes });
+              return;
+            }
+            const remaining = totalBudget - (Date.now() - searchStart);
+            if (nextD > targetMaxDepth || remaining < 220) {
+              self.postMessage({ type: 'result', id: msg.id, result: bestRes });
+              return;
+            }
+            const stepRes = LRPEngine.findBestMove(Object.assign({}, msg.params, {
+              useBook: false,
+              keepGeneration: true,
+              startDepth: nextD,
+              maxDepth: nextD,
+              seedScore: bestRes.score,
+              timeLimitMs: remaining
+            }));
+            if (stepRes && !stepRes.aborted) {
+              cumNodes += (stepRes.nodes || 0);
+              stepRes.nodes = cumNodes;
+              bestRes = stepRes;
+              if (bestRes.isStandingExploit || bestRes.score >= 999900 || nextD >= targetMaxDepth || myToken !== activeMoveToken) {
+                self.postMessage({ type: 'result', id: msg.id, result: bestRes });
+                return;
+              }
+              self.postMessage({ type: 'searchProgress', id: msg.id, result: bestRes });
+              nextD++;
+              setTimeout(runNextDepthStep, 0);
+            } else {
+              bestRes = Object.assign({}, bestRes, {
+                nodes: cumNodes + (stepRes ? (stepRes.nodes || 0) : 0)
+              });
+              self.postMessage({ type: 'result', id: msg.id, result: bestRes });
+            }
+          }
+
+          setTimeout(runNextDepthStep, 0);
         } else if (msg.type === 'analyzeStep') {
           const p = msg.params;
           const best = LRPEngine.findBestMove({
@@ -340,6 +425,16 @@
       }
       return;
     }
+    if (msg.type === 'searchProgress') {
+      if (msg.id !== aiSearchId || aiMoveExecutedThisTurn) return;
+      if (msg.result) {
+        aiPendingMove = msg.result;
+        const d = msg.result.depth || '?';
+        const tag = `D${d}${msg.result.nodes ? ' · ' + formatNodes(msg.result.nodes) : ''}`;
+        setEngineTelemetry(true, 'Apex memperdalam...', tag);
+      }
+      return;
+    }
     if (msg.type === 'result') {
       if (msg.id !== aiSearchId) return;
       aiSearchInFlight = false;
@@ -383,7 +478,10 @@
   }
 
   function stopBackgroundPondering() {
-    if (aiWorker) aiWorker.postMessage({ type: 'stopPonder' });
+    if (aiWorker) {
+      aiWorker.postMessage({ type: 'stopPonder' });
+      aiWorker.postMessage({ type: 'stopSearch' });
+    }
   }
 
   function setEngineTelemetry(isThinking, label, depthText) {
@@ -770,6 +868,9 @@
 
   function skipToMovingPhase() {
     if (!isGameStarted || isGameOver || clockMode === 'untimed' || currentPhase !== 'THINK') return;
+    if (isAITurn() && aiWorker && aiSearchInFlight) {
+      aiWorker.postMessage({ type: 'stopSearch' });
+    }
     enterMovingPhase();
   }
 
@@ -855,7 +956,9 @@
     const isTurn1Red = (turnCount === 1 && aiStartedAsRed);
     const budgetMs = urgentSync
       ? (IS_LOW_END ? 260 : 380)
-      : (IS_LOW_END ? (clockMode === 'untimed' ? 700 : 900) : (clockMode === 'untimed' ? 1100 : 1500));
+      : (IS_LOW_END
+          ? (clockMode === 'untimed' ? 700 : 900)
+          : (clockMode === 'untimed' ? 1200 : 5500));
 
     const params = isTurn1Red
       ? { timeLimitMs: urgentSync ? 300 : 800, searchDepth: 7 }
@@ -869,7 +972,7 @@
           yellowMarksLeft,
           isOvertime,
           timeLimitMs: budgetMs,
-          maxDepth: IS_LOW_END ? 9 : 11,
+          maxDepth: IS_LOW_END ? 9 : (clockMode === 'timed' ? 12 : 11),
           canStandingExploit: (!aiStandingUsed && aiWarns === 0),
           useBook: true
         };

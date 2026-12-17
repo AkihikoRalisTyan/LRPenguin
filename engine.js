@@ -1009,7 +1009,10 @@
       timeLimitMs = 1500,
       maxDepth = 11,
       canStandingExploit = false,
-      useBook = true
+      useBook = true,
+      startDepth = 1,
+      keepGeneration = false,
+      seedScore = null
     } = params;
 
     const board = new EngineBoard();
@@ -1088,13 +1091,15 @@
     }
 
     ensureTT();
-    searchGen = (searchGen + 1) & 255;
-    if (searchGen === 0) searchGen = 1;
-    killer1.fill(0);
-    killer2.fill(0);
-    for (let i = 0; i < 81; i++) {
-      historyRed[i] >>= 2;
-      historyYel[i] >>= 2;
+    if (!keepGeneration) {
+      searchGen = (searchGen + 1) & 255;
+      if (searchGen === 0) searchGen = 1;
+      killer1.fill(0);
+      killer2.fill(0);
+      for (let i = 0; i < 81; i++) {
+        historyRed[i] >>= 2;
+        historyYel[i] >>= 2;
+      }
     }
 
     const ctx = createSearchContext();
@@ -1106,7 +1111,7 @@
     const rootTTMove = (ttKeyHi[rootTTIdx] === rootH.hi && ttKeyLo[rootTTIdx] === rootH.lo) ? ttMove[rootTTIdx] : 0;
 
     let bestMove = rootMoves[0];
-    let bestScore = -INF;
+    let bestScore = seedScore !== null ? seedScore : -INF;
     let completedDepth = 0;
 
     const rootOrder = new Int32Array(MAX_MOVES);
@@ -1114,7 +1119,8 @@
     for (let i = 0; i < count; i++) rootOrder[i] = plyScores[0][i];
     for (let i = 0; i < count; i++) pickBestMove(rootMoves, rootOrder, i, count);
 
-    for (let depth = 1; depth <= maxDepth; depth++) {
+    const initDepth = Math.max(1, startDepth);
+    for (let depth = initDepth; depth <= maxDepth; depth++) {
       let iterBestMove = rootMoves[0];
       let iterBestScore = -INF;
 
@@ -1210,6 +1216,13 @@
       }
 
       if (ctx.aborted) {
+        if (initDepth > 1 && completedDepth === 0) {
+          return {
+            aborted: true,
+            nodes: ctx.nodes,
+            elapsedMs: Date.now() - ctx.startTime
+          };
+        }
         if (completedDepth === 0 && iterBestScore > -INF) {
           bestMove = iterBestMove;
           bestScore = iterBestScore;
@@ -1239,7 +1252,7 @@
       }
 
       if (bestScore >= WIN_SCORE - 100) break;
-      if (depth >= 4 && (Date.now() - ctx.startTime) > timeLimitMs * 0.56) break;
+      if (depth >= 4 && depth < maxDepth && (Date.now() - ctx.startTime) > timeLimitMs * 0.56) break;
     }
 
     // Strategic Standstill check (UNESA 2026 Weight-2 penalty: +2 warns, -1 mark, pawn stays)
