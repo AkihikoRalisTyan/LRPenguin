@@ -33,6 +33,14 @@
           <button id="btn-mode-pvp" class="seg-btn" onclick="setGameMode('pvp')">Pass &amp; Play</button>
         </div>
 
+        <button class="btn btn-outline" onclick="openOpeningBookModal('book')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          Openings &amp; Guide
+        </button>
+
         <button class="btn btn-outline" onclick="openPuzzlesModal()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
@@ -700,11 +708,16 @@
       <div class="modal-body">
         <div class="review-layout">
           <div class="review-board-col">
-            <div class="review-player-strip">
-              <div class="player-identity">
+            <div id="puzzle-turn-banner" class="puzzle-turn-banner turn-red">
+              <div class="puzzle-turn-banner-main">
                 <span id="puzzle-turn-swatch" class="player-swatch red"></span>
-                <span id="puzzle-header-title">Diagonal Closer</span>
+                <span id="puzzle-turn-banner-text">YOUR MOVE: SHIFT RED PAWN</span>
               </div>
+              <span id="puzzle-eq-preview" class="puzzle-eq-preview">? × 7 = ?</span>
+            </div>
+
+            <div class="review-player-strip" style="max-width:440px;">
+              <span id="puzzle-header-title" style="font-weight:700;">Diagonal Closer</span>
               <span id="puzzle-category-badge" class="player-tag">Mate in 1</span>
             </div>
 
@@ -714,7 +727,7 @@
 
             <div class="review-factor-box" style="max-width:440px;">
               <div class="review-factor-head">
-                <span>FACTOR TRACK (AUTO-SHIFTS ON BOARD CLICK)</span>
+                <span id="puzzle-factor-role-label">RED PAWN MOVES · YELLOW LOCKED</span>
                 <span id="puzzle-factors-status" class="mono">Red: 3 × Yellow: 7</span>
               </div>
               <div id="puzzle-factor-track" class="review-factor-track"></div>
@@ -747,6 +760,143 @@
     </div>
   </div>
 
+  <!-- Opening Book & Mastery Guide Modal -->
+  <div id="opening-book-modal" class="modal-backdrop hidden">
+    <div class="modal-panel modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Opening Book &amp; Strategy Guide</h2>
+          <div id="book-meta-subtitle" class="modal-sub">Ranked by 320 Apex Engine v2 self-play matches under UNESA 2026 rules</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="segmented" role="tablist">
+            <button id="tab-book-openings" class="seg-btn active" onclick="setOpeningModalTab('book')">Opening Book</button>
+            <button id="tab-book-guide" class="seg-btn" onclick="setOpeningModalTab('guide')">How to Think Like Apex</button>
+          </div>
+          <button class="btn-icon" onclick="closeOpeningBookModal()" aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: Battle-Tested Opening Book -->
+        <div id="book-tab-panel" class="book-layout">
+          <div>
+            <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted); margin-bottom:8px;">
+              Ranked by Real Apex-vs-Apex Win Rate
+            </div>
+            <div id="opening-book-list" class="opening-list"></div>
+          </div>
+
+          <div class="review-board-col" style="align-items:stretch;">
+            <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+              <div class="review-player-strip" style="max-width:440px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span id="book-sel-tier" class="tier-badge tier-S">S</span>
+                  <span id="book-sel-name" style="font-weight:700;">Central 4 Gambit</span>
+                </div>
+                <span id="book-sel-formula" class="mono" style="font-size:12px; font-weight:700; color:var(--accent);">4 (4×1) @ [5,4]</span>
+              </div>
+
+              <div class="book-stat-strip">
+                <div class="book-stat-box">
+                  <div class="stat-k">Red Win %</div>
+                  <div id="book-stat-win" class="stat-v red">93.8%</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Depth-8 Eval</div>
+                  <div id="book-stat-eval" class="stat-v">+1259</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Yel Mob (T2)</div>
+                  <div id="book-stat-mob" class="stat-v">23</div>
+                </div>
+                <div class="book-stat-box">
+                  <div class="stat-k">Avg 3s (R–Y)</div>
+                  <div id="book-stat-3s" class="stat-v">2.4–0.9</div>
+                </div>
+              </div>
+
+              <div class="review-board-row" style="max-width:440px;">
+                <div id="book-grid-container" class="review-grid"></div>
+              </div>
+
+              <div class="review-factor-box" style="max-width:440px;">
+                <div class="review-factor-head">
+                  <span>MAINLINE STEPPER (6-PLY APEX LINE)</span>
+                  <span id="book-factors-status" class="mono">Red: 4 × Yellow: 1</span>
+                </div>
+                <div id="book-factor-track" class="review-factor-track"></div>
+              </div>
+
+              <div class="playback-bar" style="max-width:440px;">
+                <button class="pb-btn" onclick="stepBookMainline(-1)">&lt; Prev</button>
+                <span id="book-step-label" class="pb-counter" style="flex:1;">Turn 1 / 6 · Red 4×1</span>
+                <button class="pb-btn" onclick="stepBookMainline(1)">Next &gt;</button>
+              </div>
+            </div>
+
+            <div class="review-box" style="display:flex; flex-direction:column; gap:10px;">
+              <div>
+                <div class="review-box-title"><span>Why This Opening Works</span></div>
+                <p id="book-why-text" style="font-size:12.5px; color:var(--ink-secondary); line-height:1.55;"></p>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; padding-top:8px; border-top:1px solid var(--border); font-size:12px;">
+                <div>
+                  <div style="font-weight:700; color:var(--red); margin-bottom:3px;">Red's Plan</div>
+                  <div id="book-red-plan" style="color:var(--ink-secondary); line-height:1.45;"></div>
+                </div>
+                <div>
+                  <div style="font-weight:700; color:var(--yellow-deep); margin-bottom:3px;">How to Counter as Yellow</div>
+                  <div id="book-yel-plan" style="color:var(--ink-secondary); line-height:1.45;"></div>
+                </div>
+              </div>
+              <div style="padding-top:8px; border-top:1px solid var(--border);">
+                <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted); margin-bottom:6px;">
+                  Top Engine Yellow Counters (Click to preview Turn 2 &amp; Red's Turn 3)
+                </div>
+                <div id="book-counters-row" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+              </div>
+              <div style="display:flex; gap:8px; padding-top:6px;">
+                <button class="btn btn-primary" style="flex:1;" onclick="practiceOpeningVsApex('red')">Play This as Red vs Apex</button>
+                <button class="btn btn-accent" style="flex:1;" onclick="practiceOpeningVsApex('yellow')">Defend as Yellow vs Apex</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: How to Think Like Apex (Mastery Guide) -->
+        <div id="guide-tab-panel" class="hidden">
+          <div class="guide-routine">
+            <div style="font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#a8a29e;">The 23-Second Thinking Routine</div>
+            <div style="font-size:15px; font-weight:700; margin-top:2px;">How Apex Evaluates Every Turn in 4 Steps</div>
+            <div class="guide-routine-steps">
+              <div class="routine-step">
+                <strong>1. Instant Check (Win / Die)</strong>
+                Scan your 3-in-a-rows for an immediate win first. Then check which factors hand the opponent an immediate 4-in-a-row gap — cross those factors off immediately.
+              </div>
+              <div class="routine-step">
+                <strong>2. Disconnect vs Block</strong>
+                If they have a 3-in-a-row gap, ask: can I make that product unreachable by shifting to a prime/scarce factor (5, 7, 9)? Disconnecting beats passive blocking because you keep the initiative.
+              </div>
+              <div class="routine-step">
+                <strong>3. Build Overlapping Hubs</strong>
+                Never place isolated single-line stones. Aim for the inner 5×5 box where one marker advances two axes at once (+, T, V, L) — every hub doubles your Turn 20 tiebreak output.
+              </div>
+              <div class="routine-step">
+                <strong>4. Count Turn 20 Parity</strong>
+                From Round 6 (Turn 12) onward, track exact consecutive 3-in-a-rows. Remember Yellow plays the last move on Turn 20 — as Red, enter Turn 19 ahead or threatening two 3-in-a-rows at once.
+              </div>
+            </div>
+          </div>
+
+          <div id="guide-cards-container" class="guide-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite">
     <span id="toast-msg"></span>
@@ -754,6 +904,7 @@
 
   <script src="engine.js"></script>
   <script src="puzzles.js"></script>
+  <script src="openings.js"></script>
   <script src="app.js"></script>
 </body>
 

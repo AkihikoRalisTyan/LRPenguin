@@ -112,6 +112,13 @@
   let puzzleSelectedFac = null;
   let puzzleSolvedThisView = false;
   let puzzleHintShown = false;
+  let puzzleWrongCell = null;       // { r, c } attempted wrong cell
+  let puzzleRefutationCell = null;  // { r, c } opponent's killer refutation cell
+
+  // Opening Book & Guide State
+  let bookSelectedIdx = 0;
+  let bookMainlineStep = 0;         // 0 .. mainline.length - 1
+  let bookPreviewCounterIdx = null; // null = mainline, 0..2 = previewing Yellow counter + Red T3
 
   // Modal helpers
   let confirmCallback = null;
@@ -2660,7 +2667,7 @@
     }
   }
 
-  // ── Tactical Puzzles Mode ─────────────────────────────────────────────────
+  // ── Tactical Puzzles Mode (Clear Active Pawn + Deep Engine Refutations) ───
   function getSolvedPuzzleIds() {
     try { const raw = localStorage.getItem(PUZZLES_STORAGE_KEY); return new Set(raw ? JSON.parse(raw) : []); }
     catch (e) { return new Set(); }
@@ -2682,6 +2689,8 @@
           div.dataset.row = r; div.dataset.col = c;
           div.textContent = BOARD_DATA[r][c];
           div.onclick = () => onPuzzleCellClicked(r, c);
+          div.onmouseenter = () => onPuzzleCellHover(r, c);
+          div.onmouseleave = () => resetPuzzleEquationPreview();
           gridEl.appendChild(div);
         }
       }
@@ -2692,11 +2701,42 @@
         const div = document.createElement('div');
         div.className = 'review-factor-btn';
         div.dataset.factor = f;
-        div.innerHTML = `<span>${f}</span><div class="pawn-slot" style="height:10px;"></div>`;
+        div.innerHTML = `<span>${f}</span><div class="pawn-slot" style="height:10px;"></div><div class="factor-micro-tag"></div>`;
         div.onclick = () => onPuzzleFactorClicked(f);
         track.appendChild(div);
       }
     }
+  }
+
+  function resetPuzzleEquationPreview() {
+    const list = window.LRPPuzzles || [];
+    const p = list[currentPuzzleIdx];
+    if (!p) return;
+    const eqEl = document.getElementById('puzzle-eq-preview');
+    if (!eqEl) return;
+    if (p.player === RED) {
+      const fStr = puzzleSelectedFac !== null ? String(puzzleSelectedFac) : '?';
+      const prodStr = puzzleSelectedFac !== null ? String(puzzleSelectedFac * puzzleYelFac) : '?';
+      eqEl.textContent = `[${fStr}] × ${puzzleYelFac} = ${prodStr}`;
+    } else {
+      const fStr = puzzleSelectedFac !== null ? String(puzzleSelectedFac) : '?';
+      const prodStr = puzzleSelectedFac !== null ? String(puzzleRedFac * puzzleSelectedFac) : '?';
+      eqEl.textContent = `${puzzleRedFac} × [${fStr}] = ${prodStr}`;
+    }
+  }
+
+  function onPuzzleCellHover(r, c) {
+    if (puzzleSolvedThisView) return;
+    const p = (window.LRPPuzzles || [])[currentPuzzleIdx];
+    if (!p) return;
+    const curFac = p.player === RED ? puzzleRedFac : puzzleYelFac;
+    const oppFac = p.player === RED ? puzzleYelFac : puzzleRedFac;
+    const directF = getDirectFactorForCell(r, c, puzzleGrid, curFac, oppFac);
+    if (directF === null) { resetPuzzleEquationPreview(); return; }
+    const eqEl = document.getElementById('puzzle-eq-preview');
+    if (!eqEl) return;
+    if (p.player === RED) eqEl.textContent = `[${directF}] × ${puzzleYelFac} = ${directF * puzzleYelFac}`;
+    else eqEl.textContent = `${puzzleRedFac} × [${directF}] = ${puzzleRedFac * directF}`;
   }
 
   function openPuzzlesModal() {
@@ -2724,6 +2764,8 @@
     puzzleSelectedFac = null;
     puzzleSolvedThisView = false;
     puzzleHintShown = false;
+    puzzleWrongCell = null;
+    puzzleRefutationCell = null;
 
     const fb = document.getElementById('puzzle-feedback-box');
     fb.className = 'puzzle-feedback hidden';
@@ -2737,49 +2779,89 @@
     const p = list[currentPuzzleIdx];
     const solved = getSolvedPuzzleIds();
 
+    const isRedMove = p.player === RED;
+    const curFac = isRedMove ? puzzleRedFac : puzzleYelFac;
+    const oppFac = isRedMove ? puzzleYelFac : puzzleRedFac;
+    const targetProd = puzzleSelectedFac !== null ? puzzleSelectedFac * oppFac : null;
+    const { redThreatCells, yelThreatCells, gapCells } = computeThreatSets(puzzleGrid);
+
     document.getElementById('puzzle-progress-pill').textContent = `${solved.size} / ${list.length} Solved`;
     document.getElementById('puzzle-header-title').textContent = p.title;
     document.getElementById('puzzle-category-badge').textContent = p.category;
-    document.getElementById('puzzle-turn-swatch').className = p.player === RED ? 'player-swatch red' : 'player-swatch yellow';
-    document.getElementById('puzzle-turn-meta').textContent = `Turn ${p.turnCount} · ${p.player === RED ? 'Red' : 'Yellow'} to Move`;
+
+    // Prominent color-coded Active Pawn Banner
+    const banner = document.getElementById('puzzle-turn-banner');
+    banner.className = isRedMove ? 'puzzle-turn-banner turn-red' : 'puzzle-turn-banner turn-yellow';
+    document.getElementById('puzzle-turn-swatch').className = isRedMove ? 'player-swatch red' : 'player-swatch yellow';
+    document.getElementById('puzzle-turn-banner-text').textContent = isRedMove
+      ? `YOUR TURN: SHIFT RED PAWN (FROM ${puzzleRedFac})`
+      : `YOUR TURN: SHIFT YELLOW PAWN (FROM ${puzzleYelFac})`;
+
+    document.getElementById('puzzle-factor-role-label').textContent = isRedMove
+      ? `RED PAWN MOVES · YELLOW LOCKED ON ${puzzleYelFac}`
+      : `YELLOW PAWN MOVES · RED LOCKED ON ${puzzleRedFac}`;
+
+    document.getElementById('puzzle-turn-meta').textContent = `Turn ${p.turnCount} · ${isRedMove ? 'Red' : 'Yellow'} to Move`;
     document.getElementById('puzzle-index-label').textContent = `${currentPuzzleIdx + 1} / ${list.length}`;
     document.getElementById('puzzle-prompt-text').textContent = p.prompt;
     document.getElementById('puzzle-factors-status').textContent = `Red: ${puzzleRedFac} × Yellow: ${puzzleYelFac}`;
-
-    const curFac = p.player === RED ? puzzleRedFac : puzzleYelFac;
-    const oppFac = p.player === RED ? puzzleYelFac : puzzleRedFac;
-    const targetProd = puzzleSelectedFac !== null ? puzzleSelectedFac * oppFac : null;
+    resetPuzzleEquationPreview();
 
     document.querySelectorAll('#puzzle-grid-container .review-cell').forEach(cell => {
       const r = parseInt(cell.dataset.row, 10);
       const c = parseInt(cell.dataset.col, 10);
       const val = puzzleGrid[r][c];
+      const key = `${r},${c}`;
       let cls = 'review-cell';
       if (val === RED) cls += ' is-red';
       else if (val === YELLOW) cls += ' is-yellow';
       else if (targetProd !== null && BOARD_DATA[r][c] === targetProd) cls += ' is-target';
 
+      if (val === RED && redThreatCells.has(key)) cls += ' is-threat-red';
+      else if (val === YELLOW && yelThreatCells.has(key)) cls += ' is-threat-yellow';
+      else if (val === EMPTY && gapCells.has(key)) cls += ' is-threat-gap';
+
       const directF = (!puzzleSolvedThisView && val === EMPTY) ? getDirectFactorForCell(r, c, puzzleGrid, curFac, oppFac) : null;
       if (directF !== null && targetProd === null) {
         cls += ' is-reachable';
-        cell.title = `Click to play Factor ${directF} → ${BOARD_DATA[r][c]}`;
+        cell.title = `Click to shift ${isRedMove ? 'Red' : 'Yellow'} → Factor ${directF} (${directF}×${oppFac} = ${BOARD_DATA[r][c]})`;
       } else {
         cell.title = '';
       }
 
+      if (puzzleWrongCell && puzzleWrongCell.r === r && puzzleWrongCell.c === c && val === EMPTY) {
+        cls += ' is-wrong-attempt';
+      }
+      if (puzzleRefutationCell && puzzleRefutationCell.r === r && puzzleRefutationCell.c === c && val === EMPTY) {
+        cls += ' is-refutation';
+      }
       if (revealBest && r === p.solution.r && c === p.solution.c && val === EMPTY) {
         cls += ' is-recommended';
       }
       cell.className = cls;
     });
 
+    // Clear visual distinction on the Factor Track: moving player's pawn (FROM) vs frozen opponent pawn (LOCKED)
     document.querySelectorAll('#puzzle-factor-track .review-factor-btn').forEach(btn => {
       const f = parseInt(btn.dataset.factor, 10);
+      const isOrigin = (f === curFac);
+      const isAnchor = (f === oppFac);
       btn.classList.toggle('selected', puzzleSelectedFac === f);
+      btn.classList.toggle('is-moving-origin', isOrigin && !isAnchor);
+      btn.classList.toggle('is-locked-anchor', isAnchor);
+
       const slot = btn.querySelector('.pawn-slot');
       slot.innerHTML = '';
-      if (puzzleRedFac === f) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;"></span>';
-      if (puzzleYelFac === f) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;"></span>';
+      if (puzzleRedFac === f) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;" title="Red Pawn"></span>';
+      if (puzzleYelFac === f) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;" title="Yellow Pawn"></span>';
+
+      const tag = btn.querySelector('.factor-micro-tag');
+      if (tag) {
+        if (isOrigin && isAnchor) tag.textContent = 'LOCK/MV';
+        else if (isAnchor) tag.textContent = 'LOCKED';
+        else if (isOrigin) tag.textContent = 'FROM';
+        else tag.textContent = '';
+      }
     });
 
     document.getElementById('puzzle-list-container').innerHTML = list.map((item, i) => `
@@ -2798,10 +2880,108 @@
     const p = window.LRPPuzzles[currentPuzzleIdx];
     const curFac = p.player === RED ? puzzleRedFac : puzzleYelFac;
     const oppFac = p.player === RED ? puzzleYelFac : puzzleRedFac;
-    if (f === curFac) { showToast('Shift pawn to a different factor.'); return; }
-    if (getEmptyCellsForProduct(f * oppFac, puzzleGrid).length === 0) { showToast(`No open cells for ${f * oppFac}.`); return; }
+    if (f === curFac) {
+      showToast(`Your ${p.player === RED ? 'Red' : 'Yellow'} pawn is already on ${curFac} — shift to a different number.`);
+      return;
+    }
+    if (getEmptyCellsForProduct(f * oppFac, puzzleGrid).length === 0) {
+      showToast(`No open cells for ${f}×${oppFac} = ${f * oppFac}.`);
+      return;
+    }
     puzzleSelectedFac = f;
+    puzzleWrongCell = null;
+    puzzleRefutationCell = null;
     renderPuzzleUI(false);
+  }
+
+  // Deep Live Apex Engine Refutation when the user plays a wrong puzzle move!
+  function buildDeepPuzzleRefutation(p, factorUsed, r, c) {
+    const opp = p.player === RED ? YELLOW : RED;
+    const myName = p.player === RED ? 'Red' : 'Yellow';
+    const oppName = opp === RED ? 'Red' : 'Yellow';
+    const oppFac = p.player === RED ? puzzleYelFac : puzzleRedFac;
+    const prod = BOARD_DATA[r][c];
+
+    const simGrid = cloneGrid(puzzleGrid);
+    simGrid[r][c] = p.player;
+
+    // 1. Check UNESA Turn 20 Tiebreak puzzles directly
+    if (p.turnCount === 20 && p.player === YELLOW) {
+      const my3 = countRuns(simGrid, YELLOW, 3);
+      const opp3 = countRuns(simGrid, RED, 3);
+      if (my3 < opp3) {
+        return {
+          refutationCell: null,
+          html: `<strong>Loses Turn 20 Tiebreak (${my3}–${opp3}).</strong> Shifting Yellow to <strong>Factor ${factorUsed} → [${r + 1},${c + 1}] (${prod})</strong> only gives Yellow <strong>${my3}</strong> three-in-a-row against Red's <strong>${opp3}</strong>, ending the match in a loss at Round 10. You need a single intersecting vertex that completes <strong>two</strong> 3-in-a-rows at once.`
+        };
+      }
+      if (my3 === opp3) {
+        const oppRes = findBestMove({
+          grid: simGrid, player: RED, curFac: oppFac, oppFac: factorUsed,
+          turnCount: 21, redMarksLeft: p.redMarksLeft, yellowMarksLeft: p.yellowMarksLeft - 1,
+          isOvertime: true, timeLimitMs: 140, maxDepth: 6, useBook: false
+        });
+        const refTxt = oppRes && oppRes.cell
+          ? ` In Overtime, Red immediately strikes back with <strong>Factor ${oppRes.factor} → [${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong>.`
+          : '';
+        return {
+          refutationCell: oppRes && oppRes.cell ? { r: oppRes.r, c: oppRes.c } : null,
+          html: `<strong>Only Ties Turn 20 (${my3}–${opp3}).</strong> Playing <strong>Factor ${factorUsed} → [${r + 1},${c + 1}] (${prod})</strong> creates just one 3-in-a-row, forcing Sudden Death Overtime instead of winning immediately.${refTxt} Look for a single square that creates <strong>two</strong> 3-in-a-rows at once.`
+        };
+      }
+    }
+
+    // 2. Run Apex Engine v2 from the opponent's perspective to find the EXACT refutation!
+    const oppRes = findBestMove({
+      grid: simGrid,
+      player: opp,
+      curFac: oppFac,
+      oppFac: factorUsed,
+      turnCount: p.turnCount + 1,
+      redMarksLeft: p.player === RED ? p.redMarksLeft - 1 : p.redMarksLeft,
+      yellowMarksLeft: p.player === YELLOW ? p.yellowMarksLeft - 1 : p.yellowMarksLeft,
+      isOvertime: p.turnCount >= 20,
+      timeLimitMs: 180,
+      maxDepth: 7,
+      useBook: false
+    });
+
+    if (!oppRes || !oppRes.cell) {
+      return {
+        refutationCell: null,
+        html: `<strong>Not optimal.</strong> Shifting ${myName} to Factor ${factorUsed} → [${r + 1},${c + 1}] (${prod}) does not match the winning line.`
+      };
+    }
+
+    const refCell = { r: oppRes.r, c: oppRes.c };
+    const pvStr = oppRes.pv && oppRes.pv.length > 1 ? `<div class="pv-line">Refutation line: ${formatPV(oppRes.pv).replace(/^Line:\s*/, '')}</div>` : '';
+
+    // Case A: Opponent wins IMMEDIATELY in 1 ply!
+    if (oppRes.score >= 999999 || oppRes.depth === 1 && oppRes.score >= 900000) {
+      return {
+        refutationCell: refCell,
+        html: `<strong>Refuted immediately!</strong> Shifting ${myName} to <strong>Factor ${factorUsed}</strong> leaves ${oppName} able to shift to <strong>Factor ${oppRes.factor}</strong>, producing <strong>${factorUsed}×${oppRes.factor} = ${oppRes.product}</strong> at <strong>[${oppRes.r + 1},${oppRes.c + 1}]</strong> (marked <em>REFUTES</em>) — completing a <strong>4-in-a-row win</strong> on the very next turn!`
+      };
+    }
+
+    // Case B: Opponent forces a win in 2+ moves!
+    if (oppRes.score >= 900000) {
+      return {
+        refutationCell: refCell,
+        html: `<strong>Walks into a forced loss!</strong> After ${myName} plays <strong>Factor ${factorUsed} → [${r + 1},${c + 1}] (${prod})</strong>, ${oppName} replies <strong>Factor ${oppRes.factor} → [${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong> (marked <em>REFUTES</em>), forcing an unstoppable win.${pvStr}`
+      };
+    }
+
+    // Case C: Opponent escapes the Mate-in-1 / Mate-in-2!
+    const evalNum = (-(oppRes.score) / 500).toFixed(1);
+    const escapeReason = p.category === 'Mate in 1'
+      ? `You missed an immediate 4-in-a-row win! Giving ${oppName} a turn lets them answer with <strong>Factor ${oppRes.factor} → [${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong> (marked <em>REFUTES</em>) and survive.`
+      : `Too slow — lets ${oppName} escape! Shifting ${myName} to <strong>Factor ${factorUsed} → [${r + 1},${c + 1}] (${prod})</strong> allows ${oppName} to defend with <strong>Factor ${oppRes.factor} → [${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong> (marked <em>REFUTES</em>, eval drops to ${evalNum}), neutralizing your forcing attack instead of leaving them helpless.`;
+
+    return {
+      refutationCell: refCell,
+      html: `<strong>Refuted by ${oppName}.</strong> ${escapeReason}${pvStr}`
+    };
   }
 
   function onPuzzleCellClicked(r, c) {
@@ -2812,7 +2992,7 @@
 
     const factorUsed = getDirectFactorForCell(r, c, puzzleGrid, curFac, oppFac);
     if (factorUsed === null) {
-      showToast('That square is not reachable from the opponent\'s factor.');
+      showToast(`Not reachable! Multiply ${p.player === RED ? 'Yellow\'s locked ' + puzzleYelFac : 'Red\'s locked ' + puzzleRedFac} by a factor other than ${curFac}.`);
       return;
     }
 
@@ -2821,6 +3001,8 @@
       puzzleGrid[r][c] = p.player;
       if (p.player === RED) puzzleRedFac = factorUsed; else puzzleYelFac = factorUsed;
       puzzleSelectedFac = null;
+      puzzleWrongCell = null;
+      puzzleRefutationCell = null;
       puzzleSolvedThisView = true;
       markPuzzleSolved(p.id);
       playBeep(880, 0.14, 'triangle');
@@ -2829,8 +3011,12 @@
       renderPuzzleUI(false);
     } else {
       playBeep(220, 0.15, 'sawtooth');
+      puzzleWrongCell = { r, c };
+      const ref = buildDeepPuzzleRefutation(p, factorUsed, r, c);
+      puzzleRefutationCell = ref.refutationCell;
       fb.className = 'puzzle-feedback wrong';
-      fb.innerHTML = `<strong>Not quite.</strong> Factor ${factorUsed} → [${r + 1},${c + 1}] (${BOARD_DATA[r][c]}) does not force the win. Try again or press Hint.`;
+      fb.innerHTML = ref.html;
+      renderPuzzleUI(false);
     }
   }
 
@@ -2845,18 +3031,249 @@
   function revealPuzzleSolution() {
     const p = window.LRPPuzzles[currentPuzzleIdx];
     const fb = document.getElementById('puzzle-feedback-box');
+    puzzleWrongCell = null;
+    puzzleRefutationCell = null;
     fb.className = 'puzzle-feedback';
-    fb.innerHTML = `<strong>Solution:</strong> Factor ${p.solution.f} → [${p.solution.r + 1},${p.solution.c + 1}] (${p.solution.prod}). ${escapeHtml(p.explanation)}`;
+    fb.innerHTML = `<strong>Solution:</strong> Shift ${p.player === RED ? 'Red' : 'Yellow'} → <strong>Factor ${p.solution.f}</strong> to claim <strong>[${p.solution.r + 1},${p.solution.c + 1}] (${p.solution.prod})</strong>. ${escapeHtml(p.explanation)}`;
     renderPuzzleUI(true);
   }
 
   function resetCurrentPuzzle() { loadPuzzle(currentPuzzleIdx); }
   function stepPuzzle(delta) { loadPuzzle(currentPuzzleIdx + delta); }
 
+  // ── Opening Book & "How to Think Like Apex" Mastery Guide ─────────────────
+  function initBookDOM() {
+    const gridEl = document.getElementById('book-grid-container');
+    if (gridEl && gridEl.children.length === 0) {
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const div = document.createElement('div');
+          div.className = 'review-cell';
+          div.style.cursor = 'default';
+          div.dataset.row = r; div.dataset.col = c;
+          div.textContent = BOARD_DATA[r][c];
+          gridEl.appendChild(div);
+        }
+      }
+    }
+    const track = document.getElementById('book-factor-track');
+    if (track && track.children.length === 0) {
+      for (let f = 1; f <= 9; f++) {
+        const div = document.createElement('div');
+        div.className = 'review-factor-btn';
+        div.style.cursor = 'default';
+        div.dataset.factor = f;
+        div.innerHTML = `<span>${f}</span><div class="pawn-slot" style="height:10px;"></div>`;
+        track.appendChild(div);
+      }
+    }
+    const guideBox = document.getElementById('guide-cards-container');
+    if (guideBox && guideBox.children.length === 0 && window.LRPOpeningBook) {
+      guideBox.innerHTML = window.LRPOpeningBook.guide.map(sec => `
+        <article class="guide-card">
+          <div class="guide-num">PRINCIPLE ${escapeHtml(sec.number)}</div>
+          <h3 class="guide-title">${escapeHtml(sec.title)}</h3>
+          <div class="guide-takeaway">${escapeHtml(sec.takeaway)}</div>
+          <p class="guide-body">${escapeHtml(sec.body)}</p>
+          <div class="guide-rule"><strong>Rule of Thumb:</strong> ${escapeHtml(sec.ruleOfThumb)}</div>
+        </article>
+      `).join('');
+    }
+  }
+
+  function openOpeningBookModal(initialTab = 'book') {
+    if (!window.LRPOpeningBook) return;
+    initBookDOM();
+    const meta = window.LRPOpeningBook.meta;
+    document.getElementById('book-meta-subtitle').textContent =
+      `Ranked by ${meta.totalMatches} ${meta.engine} self-play matches · ${meta.tiebreakPct}% decided on UNESA Turn 20 tiebreak`;
+    setOpeningModalTab(initialTab);
+    renderBookOpeningList();
+    selectBookOpening(bookSelectedIdx);
+    document.getElementById('opening-book-modal').classList.remove('hidden');
+  }
+
+  function closeOpeningBookModal() {
+    document.getElementById('opening-book-modal').classList.add('hidden');
+  }
+
+  function setOpeningModalTab(tab) {
+    const isBook = tab === 'book';
+    document.getElementById('tab-book-openings').classList.toggle('active', isBook);
+    document.getElementById('tab-book-guide').classList.toggle('active', !isBook);
+    document.getElementById('book-tab-panel').classList.toggle('hidden', !isBook);
+    document.getElementById('guide-tab-panel').classList.toggle('hidden', isBook);
+  }
+
+  function renderBookOpeningList() {
+    const list = (window.LRPOpeningBook && window.LRPOpeningBook.openings) || [];
+    const el = document.getElementById('opening-book-list');
+    el.innerHTML = list.map((op, i) => `
+      <button class="opening-row ${i === bookSelectedIdx ? 'active' : ''}" onclick="selectBookOpening(${i})">
+        <div class="opening-row-top">
+          <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+            <span class="tier-badge tier-${op.tier}">${op.tier}</span>
+            <span style="font-size:12.5px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(op.name)}</span>
+          </div>
+          <span class="mono" style="font-size:12px; font-weight:700; color:${op.redScorePct >= 70 ? 'var(--accent)' : (op.redScorePct >= 50 ? 'var(--ink)' : 'var(--danger)')};">${op.redScorePct.toFixed(1)}%</span>
+        </div>
+        <div class="opening-row-meta mono">
+          <span>${op.prod} (${op.f1}×${op.f2}) @[${op.r + 1},${op.c + 1}]</span>
+          <span>D8 ${op.depth8Eval >= 0 ? '+' : ''}${op.depth8Eval} · Mob ${op.yelTurn2Mob}</span>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  function selectBookOpening(idx) {
+    const list = (window.LRPOpeningBook && window.LRPOpeningBook.openings) || [];
+    if (list.length === 0) return;
+    bookSelectedIdx = Math.max(0, Math.min(list.length - 1, idx));
+    bookMainlineStep = 0;
+    bookPreviewCounterIdx = null;
+    renderBookOpeningList();
+    renderBookDetail();
+  }
+
+  function stepBookMainline(delta) {
+    const op = window.LRPOpeningBook.openings[bookSelectedIdx];
+    if (!op) return;
+    bookPreviewCounterIdx = null;
+    bookMainlineStep = Math.max(0, Math.min(op.mainline.length - 1, bookMainlineStep + delta));
+    renderBookDetail();
+  }
+
+  function previewBookCounter(cIdx) {
+    bookPreviewCounterIdx = (bookPreviewCounterIdx === cIdx) ? null : cIdx;
+    renderBookDetail();
+  }
+
+  function renderBookDetail() {
+    const op = window.LRPOpeningBook.openings[bookSelectedIdx];
+    if (!op) return;
+
+    const tierEl = document.getElementById('book-sel-tier');
+    tierEl.textContent = op.tier;
+    tierEl.className = `tier-badge tier-${op.tier}`;
+    document.getElementById('book-sel-name').textContent = op.name;
+    document.getElementById('book-sel-formula').textContent = `${op.prod} (${op.f1}×${op.f2}) @ [${op.r + 1},${op.c + 1}]`;
+
+    document.getElementById('book-stat-win').textContent = `${op.redScorePct.toFixed(1)}%`;
+    document.getElementById('book-stat-eval').textContent = `${op.depth8Eval >= 0 ? '+' : ''}${op.depth8Eval}`;
+    document.getElementById('book-stat-mob').textContent = op.yelTurn2Mob;
+    document.getElementById('book-stat-3s').textContent = `${op.avgRed3}–${op.avgYel3}`;
+
+    document.getElementById('book-why-text').textContent = op.whyBest;
+    document.getElementById('book-red-plan').textContent = op.redPlan;
+    document.getElementById('book-yel-plan').textContent = op.yellowPlan;
+
+    // Build board up to current mainline step OR previewed Yellow counter + Red Turn 3!
+    const g = createEmptyGrid();
+    let rf = op.f1, yf = op.f2;
+    let activeCoord = { r: op.r, c: op.c };
+    let stepDesc = `Turn 1 / ${op.mainline.length} · Red ${op.f1}×${op.f2}=${op.prod} @[${op.r + 1},${op.c + 1}]`;
+
+    if (bookPreviewCounterIdx !== null && op.topCounters[bookPreviewCounterIdx]) {
+      const ctr = op.topCounters[bookPreviewCounterIdx];
+      g[op.r][op.c] = RED;
+      g[ctr.r][ctr.c] = YELLOW;
+      yf = ctr.f;
+      activeCoord = { r: ctr.r, c: ctr.c };
+      if (ctr.redReply) {
+        g[ctr.redReply.r][ctr.redReply.c] = RED;
+        rf = ctr.redReply.f;
+        activeCoord = { r: ctr.redReply.r, c: ctr.redReply.c };
+        stepDesc = `Counter: Y f=${ctr.f}→[${ctr.r + 1},${ctr.c + 1}] · Best R: f=${ctr.redReply.f}→[${ctr.redReply.r + 1},${ctr.redReply.c + 1}]`;
+      } else {
+        stepDesc = `Counter: Y f=${ctr.f}→[${ctr.r + 1},${ctr.c + 1}](${ctr.prod})`;
+      }
+    } else {
+      for (let i = 0; i <= bookMainlineStep && i < op.mainline.length; i++) {
+        const mv = op.mainline[i];
+        g[mv.r][mv.c] = mv.player;
+        rf = mv.rf;
+        yf = mv.yf;
+        activeCoord = { r: mv.r, c: mv.c };
+        stepDesc = `Turn ${mv.turn} / ${op.mainline.length} · ${mv.player === RED ? 'Red' : 'Yellow'} f=${mv.f}→[${mv.r + 1},${mv.c + 1}](${mv.prod})`;
+      }
+    }
+
+    document.getElementById('book-step-label').textContent = stepDesc;
+    document.getElementById('book-factors-status').textContent = `Red: ${rf} × Yellow: ${yf} = ${rf * yf}`;
+
+    document.querySelectorAll('#book-grid-container .review-cell').forEach(cell => {
+      const r = parseInt(cell.dataset.row, 10);
+      const c = parseInt(cell.dataset.col, 10);
+      const p = g[r][c];
+      let cls = 'review-cell';
+      if (p === RED) cls += ' is-red';
+      else if (p === YELLOW) cls += ' is-yellow';
+      if (activeCoord && activeCoord.r === r && activeCoord.c === c) cls += ' is-active';
+      cell.className = cls;
+    });
+
+    document.querySelectorAll('#book-factor-track .review-factor-btn').forEach(btn => {
+      const f = parseInt(btn.dataset.factor, 10);
+      const slot = btn.querySelector('.pawn-slot');
+      slot.innerHTML = '';
+      if (rf === f) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;"></span>';
+      if (yf === f) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;"></span>';
+    });
+
+    document.getElementById('book-counters-row').innerHTML = op.topCounters.map((ctr, ci) => `
+      <button class="counter-chip ${bookPreviewCounterIdx === ci ? 'active' : ''}" onclick="previewBookCounter(${ci})">
+        #${ci + 1} Y f=${ctr.f}→[${ctr.r + 1},${ctr.c + 1}](${ctr.prod})
+      </button>
+    `).join('');
+  }
+
+  // Launch a live practice match vs Apex Bot starting right after Turn 1 of the chosen opening!
+  function practiceOpeningVsApex(humanColor) {
+    const op = window.LRPOpeningBook.openings[bookSelectedIdx];
+    if (!op) return;
+    closeOpeningBookModal();
+
+    gameMode = 'ai';
+    document.getElementById('btn-mode-ai').classList.add('active');
+    document.getElementById('btn-mode-pvp').classList.remove('active');
+
+    restartGame();
+    isGameStarted = true;
+    document.getElementById('start-overlay').classList.add('hidden');
+    aiStartedAsRed = (humanColor === 'yellow');
+    updatePlayerLabels();
+
+    // Apply Turn 1 of the opening onto the live board
+    redFactor = op.f1;
+    yellowFactor = op.f2;
+    grid[op.r][op.c] = RED;
+    redMarksLeft = 15;
+    lastMoveCoord = { r: op.r, c: op.c };
+    pendingFirstTurnStage = 'place_mark';
+    logMove(RED, op.r, op.c, op.prod);
+
+    // Advance straight to Turn 2 (Yellow's turn)
+    turnCount = 2;
+    currentPlayer = YELLOW;
+    targetProduct = null;
+    pawnMovedThisTurn = false;
+    updateUI();
+    showToast(`Practicing ${op.name} as ${humanColor === 'red' ? 'Red' : 'Yellow'} vs Apex Bot.`);
+    startTurnClock();
+  }
+
   // ── Keyboard Shortcuts (Live Play + Review + Modals) ──────────────────────
   document.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+    const bookModal = document.getElementById('opening-book-modal');
+    if (bookModal && !bookModal.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeOpeningBookModal();
+      else if (e.key === 'ArrowRight') stepBookMainline(1);
+      else if (e.key === 'ArrowLeft') stepBookMainline(-1);
+      return;
+    }
 
     const reviewModal = document.getElementById('game-review-modal');
     if (reviewModal && !reviewModal.classList.contains('hidden')) {
@@ -2875,7 +3292,6 @@
       return;
     }
 
-    // Live gameplay keyboard controls
     if (isGameStarted && !isGameOver) {
       if (e.key >= '1' && e.key <= '9') {
         onFactorClicked(parseInt(e.key, 10));
@@ -2961,7 +3377,14 @@
     showPuzzleHint,
     revealPuzzleSolution,
     resetCurrentPuzzle,
-    stepPuzzle
+    stepPuzzle,
+    openOpeningBookModal,
+    closeOpeningBookModal,
+    setOpeningModalTab,
+    selectBookOpening,
+    stepBookMainline,
+    previewBookCounter,
+    practiceOpeningVsApex
   });
 
   window.addEventListener('DOMContentLoaded', () => {

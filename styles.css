@@ -1939,3 +1939,310 @@ button:disabled {
   border-color: var(--danger-border);
   color: var(--danger);
 }
+
+/* Puzzle Active Pawn Clarity & Refutation Highlights */
+.puzzle-turn-banner {
+  width: 100%;
+  max-width: 440px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.puzzle-turn-banner.turn-red {
+  background: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red-deep);
+}
+
+.puzzle-turn-banner.turn-yellow {
+  background: var(--yellow-soft);
+  border-color: var(--yellow-deep);
+  color: #7c5209;
+}
+
+.puzzle-turn-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.puzzle-eq-preview {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.review-factor-btn.is-moving-origin {
+  border: 1.5px dashed var(--ink);
+  background: var(--bg-subtle);
+  position: relative;
+}
+
+.review-factor-btn.is-locked-anchor {
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  position: relative;
+}
+
+.factor-micro-tag {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+  margin-top: 1px;
+}
+
+.review-cell.is-wrong-attempt {
+  background: var(--danger-soft);
+  border: 2px solid var(--danger);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.review-cell.is-refutation {
+  outline: 2px solid var(--danger);
+  outline-offset: -2px;
+  background: #fee2e2;
+  color: var(--danger);
+  font-weight: 800;
+  z-index: 6;
+}
+
+.review-cell.is-refutation::after {
+  content: 'REFUTES';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  font-size: 6px;
+  font-weight: 800;
+  background: var(--danger);
+  color: #ffffff;
+  padding: 1px 2.5px;
+  border-radius: 3px;
+  line-height: 1;
+}
+
+/* Opening Book & Strategy Guide Modal */
+.book-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 880px) {
+  .book-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.opening-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.opening-row {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+.opening-row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-muted);
+}
+
+.opening-row.active {
+  border-color: var(--ink);
+  background: var(--bg-subtle);
+}
+
+.opening-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.opening-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-muted);
+  gap: 8px;
+}
+
+.tier-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.tier-S { background: var(--accent); color: #ffffff; }
+.tier-A { background: var(--ink); color: #ffffff; }
+.tier-B { background: var(--bg-recess); color: var(--ink); border: 1px solid var(--border-strong); }
+.tier-C { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+
+.book-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.book-stat-box {
+  padding: 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  text-align: center;
+}
+
+.counter-chip {
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+.counter-chip:hover, .counter-chip.active {
+  border-color: var(--ink);
+  background: var(--bg-subtle);
+}
+
+.guide-routine {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--surface);
+  margin-bottom: 16px;
+}
+
+.guide-routine-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+
+@media (max-width: 760px) {
+  .guide-routine-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.routine-step {
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #e7e5e4;
+}
+
+.routine-step strong {
+  display: block;
+  color: #ffffff;
+  margin-bottom: 3px;
+  font-size: 12px;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 780px) {
+  .guide-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.guide-card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guide-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.guide-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.guide-takeaway {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.guide-body {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.guide-rule {
+  margin-top: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  font-size: 11.5px;
+  color: var(--accent);
+  line-height: 1.45;
+}
