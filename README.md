@@ -2,7 +2,7 @@
 
 Aplikasi web permainan papan **Rumah Perkalian** mengikuti aturan resmi turnamen **FMIPA UNESA 2026**, lengkap dengan mesin bot tunggal **Apex Engine v2**, Review Pertandingan mendalam, 8 Puzzle Taktik terverifikasi mesin, Buku Pembukaan hasil uji tanding 320 gim, serta Panduan Strategi.
 
-Semua berjalan lokal di browser tanpa server eksternal, tanpa unduhan font dari internet, dan ringan untuk ponsel maupun perangkat spesifikasi rendah.
+Semua perhitungan mesin berjalan lokal di browser pemain (client-side Web Worker) tanpa memakan CPU server, dan ringan untuk ponsel maupun perangkat spesifikasi rendah.
 
 ## Fitur Utama
 
@@ -18,7 +18,7 @@ Semua berjalan lokal di browser tanpa server eksternal, tanpa unduhan font dari 
 - Papan resmi 9x9 FMIPA UNESA, jalur faktor 1 sampai 9, aturan sekali geser pion per giliran, dan sistem pelanggaran Bobot 1 sampai 3 (termasuk opsi taktis diam di tempat dengan risiko +2 bobot dan -1 tanda).
 - Mode waktu turnamen **23 detik berpikir + 7 detik gerak** (dilengkapi sinyal audio Web Audio) atau mode **Tanpa Waktu** untuk latihan santai.
 - Kontrol papan cepat: cukup klik langsung kotak angka bertitik yang bisa dijangkau di papan agar pion faktor bergeser otomatis, atau pakai tombol keyboard `1`-`9` untuk menggeser faktor, `Spasi` untuk Siap Gerak, dan `P` untuk jeda.
-- Dioptimalkan untuk ponsel: tanpa efek blur GPU (`backdrop-filter`), tanpa font eksternal, CSS `contain: layout style paint` pada sel papan, dan referensi DOM di-cache sekali saat muat.
+- Dioptimalkan untuk ponsel: tanpa efek blur GPU (`backdrop-filter`), pemuatan font non-blocking (`display=swap`), CSS `contain: layout style paint` pada sel papan, dan referensi DOM di-cache sekali saat muat.
 
 ### Review Pertandingan & Simulasi Instan
 - Begitu pertandingan selesai, mode Review langsung terbuka di tampilan langkah demi langkah dengan sorotan langkah terbaik di papan tanpa perlu klik tambahan.
