@@ -212,22 +212,41 @@
   const Z_OT_HI = rng();
   const Z_OT_LO = rng();
 
-  // L3-resident Transposition Table: 262,144 entries (2^18)
-  const TT_BITS = 18;
-  const TT_SIZE = 1 << TT_BITS;
-  const TT_MASK = TT_SIZE - 1;
+  // Lazy adaptive Transposition Table (0 bytes until first search; 65k entries ~1.1MB on low-end/mobile, 262k ~4.5MB on desktop)
+  let TT_BITS = 18;
+  let TT_SIZE = 1 << TT_BITS;
+  let TT_MASK = TT_SIZE - 1;
   const TT_EXACT = 1;
   const TT_LOWER = 2;
   const TT_UPPER = 3;
 
-  const ttKeyHi = new Int32Array(TT_SIZE);
-  const ttKeyLo = new Int32Array(TT_SIZE);
-  const ttScore = new Int32Array(TT_SIZE);
-  const ttMove = new Uint16Array(TT_SIZE);
-  const ttDepth = new Int8Array(TT_SIZE);
-  const ttFlag = new Int8Array(TT_SIZE);
-  const ttGen = new Uint8Array(TT_SIZE);
+  let ttKeyHi = null;
+  let ttKeyLo = null;
+  let ttScore = null;
+  let ttMove = null;
+  let ttDepth = null;
+  let ttFlag = null;
+  let ttGen = null;
   let searchGen = 1;
+
+  function configureMemory(lowMemoryMode) {
+    const targetBits = lowMemoryMode ? 16 : 18;
+    if (ttKeyHi !== null && targetBits === TT_BITS) return;
+    TT_BITS = targetBits;
+    TT_SIZE = 1 << TT_BITS;
+    TT_MASK = TT_SIZE - 1;
+    ttKeyHi = new Int32Array(TT_SIZE);
+    ttKeyLo = new Int32Array(TT_SIZE);
+    ttScore = new Int32Array(TT_SIZE);
+    ttMove = new Uint16Array(TT_SIZE);
+    ttDepth = new Int8Array(TT_SIZE);
+    ttFlag = new Int8Array(TT_SIZE);
+    ttGen = new Uint8Array(TT_SIZE);
+  }
+
+  function ensureTT() {
+    if (ttKeyHi === null) configureMemory(false);
+  }
 
   // Killers, History, and per-ply move buffers (zero GC churn)
   const MAX_PLY = 36;
@@ -1068,6 +1087,7 @@
       };
     }
 
+    ensureTT();
     searchGen = (searchGen + 1) & 255;
     if (searchGen === 0) searchGen = 1;
     killer1.fill(0);
@@ -1283,6 +1303,7 @@
     } = params;
 
     if (curFac === null || oppFac === null) return { depth: 0, nodes: 0, completed: false };
+    ensureTT();
     const board = new EngineBoard();
     board.loadFromMatrix(grid);
     const myMarks = player === RED ? redMarksLeft : yellowMarksLeft;
@@ -1315,11 +1336,13 @@
         prod: pick[0] * pick[1],
         cell: { r: pick[2], c: pick[3] },
         score: 0,
-        depth: 7,
+        depth: 8,
         nodes: 1,
         fromBook: true
       };
     }
+
+    ensureTT();
 
     const board = new EngineBoard();
     const ctx = createSearchContext();
@@ -1399,6 +1422,7 @@
     CELL_HEAT,
     CELL_DENSITY,
     EngineBoard,
+    configureMemory,
     findBestMove,
     findBestTurn1Opening,
     ponderSlice,

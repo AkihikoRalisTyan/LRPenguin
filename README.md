@@ -1,35 +1,51 @@
-# LRPenguin — Rumah Perkalian
+# LRPenguin: Rumah Perkalian (Edisi UNESA 2026)
 
-A clean Warm Editorial Tabletop web edition of **Rumah Perkalian** (*UNESA 2026 Official Rules*), powered by **Apex Engine v2**.
+Aplikasi web permainan papan **Rumah Perkalian** mengikuti aturan resmi turnamen **FMIPA UNESA 2026**, lengkap dengan mesin bot tunggal **Apex Engine v2**, Review Pertandingan mendalam, 8 Puzzle Taktik terverifikasi mesin, Buku Pembukaan hasil uji tanding 320 gim, serta Panduan Strategi.
 
-## Features
+Semua berjalan lokal di browser tanpa server eksternal, tanpa unduhan font dari internet, dan ringan untuk ponsel maupun perangkat spesifikasi rendah.
 
-- **Apex Engine v2 (`engine.js`)**:
-  - **~1.1M+ nodes/sec** pure JavaScript TypedArray engine with O(1) incremental 2/3/4-line, exact 3-in-a-row, and threat tracking.
-  - Full-width Iterative Deepening Negamax + PVS + Aspiration Windows + 262k L3-resident Zobrist Transposition Table.
-  - **Persistent Background Pondering**: Warms the Transposition Table in non-blocking slices during the player's turn.
-  - **Depth-8 Solved Opening & Counter-Opening Book**: Offline-solved elite Turn 1 Red openings and exact refutations to all 208 possible Turn 1 Yellow replies.
-  - **Exact UNESA 2026 Horizon Solver**: Models the 7-minute regulation (Rounds 1–7) + 3-minute additional time (Rounds 8–10 / Turn 20) 3-in-a-row tiebreak, Sudden Death Overtime, and 16-mark exhaustion directly in the search tree.
-- **UNESA 2026 Tournament Tabletop (`app.js`, `index.html`, `styles.css`)**:
-  - Official FMIPA UNESA 9×9 grid, 1–9 factor track, single-pawn commitment, and Weight 1–3 penalty rules (including strategic standstill).
-  - Switchable **23s Think + 7s Move** tournament clock (with Web Audio cues) or **Untimed** practice mode.
-  - Keyboard play: `1`–`9` to shift factor pawn, `Space` for Ready to Move, `P` to pause.
-- **Instant Deep Game Review & One-Click What-If Sandbox**:
-  - Dedicated Analysis Web Worker evaluates every move to Depth 7–9+ asynchronously with Principal Variation lines and threat-line overlays.
-  - Opens directly into Move-by-Move with the best move highlighted immediately; click any dotted reachable number on the board to play a variation in one click (factor pawn shifts automatically).
-- **Engine-Verified Tactical Puzzles (`puzzles.js`)**:
-  - 8 curated puzzles covering Mate in 1, Prime Factor Disconnect defense, UNESA Turn 20 intersections, and Forced Mate in 2 — with unmistakable active/locked pawn indicators and live Apex Engine v2 refutation analysis on wrong moves.
-- **Self-Play Opening Book & Strategy Guide (`openings.js`)**:
-  - 12 openings ranked across **320 Apex Engine v2 self-play UNESA matches** (including interactive 6-ply mainlines, Yellow counter previews, and one-click practice vs Apex Bot).
-  - *How to Think Like Apex* — 6-principle mastery guide plus the 4-step 23-second turn routine.
+## Fitur Utama
 
-## Project Structure
+### Apex Engine v2 (`engine.js`)
+- Kecepatan pencarian sekitar 1,1 juta node per detik dengan TypedArray murni dan pelacakan inkremental O(1) untuk garis 2, 3, dan 4 beruntun serta ancaman aktif.
+- Algoritma Iterative Deepening Negamax, Principal Variation Search (PVS), Aspiration Windows, dan 64-bit Zobrist Transposition Table.
+- Memori adaptif untuk perangkat ringan: alokasi Transposition Table dilakukan hanya saat mesin mulai mencari (1,1 MB pada ponsel atau perangkat RAM <= 4 GB, dan 4,5 MB pada desktop).
+- Pondering adaptif saat giliran pemain berlangsung, dengan batas kedalaman 6 (potongan 90 ms) di perangkat ringan agar baterai tetap hemat dan UI tidak tersendat.
+- Buku pembukaan dan balasan yang sudah dipecahkan di kedalaman 8, termasuk bantahan untuk seluruh 208 kemungkinan pembukaan Giliran 1.
+- Perhitungan batas akhir UNESA 2026 langsung di dalam pohon pencarian: 7 menit reguler (Babak 1 sampai 7), 3 menit waktu tambahan (Babak 8 sampai 10 / Giliran 20), tiebreak 3-beruntun berpotongan, Overtime Sudden Death, dan habisnya 16 tanda.
 
-- `index.html` — GitHub Pages ready entry point
-- `styles.css` — Warm Editorial Tabletop design system
-- `engine.js` — Standalone Apex Engine v2 (Browser, Web Worker, Node.js)
-- `puzzles.js` — 8 engine-verified tactical puzzles
-- `openings.js` — 320-match Apex self-play opening book & 6-chapter mastery guide
-- `app.js` — Dual-worker controller, clock, audio cues, review, sandbox, puzzles, opening book
-- `favicon.svg` — LRPenguin geometric icon
-- `LRP_rulebook_and_specification.md` — Official UNESA 2026 rules & AI spec
+### Papan Turnamen UNESA 2026 (`index.html`, `styles.css`, `app.js`)
+- Papan resmi 9x9 FMIPA UNESA, jalur faktor 1 sampai 9, aturan sekali geser pion per giliran, dan sistem pelanggaran Bobot 1 sampai 3 (termasuk opsi taktis diam di tempat dengan risiko +2 bobot dan -1 tanda).
+- Mode waktu turnamen **23 detik berpikir + 7 detik gerak** (dilengkapi sinyal audio Web Audio) atau mode **Tanpa Waktu** untuk latihan santai.
+- Kontrol papan cepat: cukup klik langsung kotak angka bertitik yang bisa dijangkau di papan agar pion faktor bergeser otomatis, atau pakai tombol keyboard `1`-`9` untuk menggeser faktor, `Spasi` untuk Siap Gerak, dan `P` untuk jeda.
+- Dioptimalkan untuk ponsel: tanpa efek blur GPU (`backdrop-filter`), tanpa font eksternal, CSS `contain: layout style paint` pada sel papan, dan referensi DOM di-cache sekali saat muat.
+
+### Review Pertandingan & Simulasi Instan
+- Begitu pertandingan selesai, mode Review langsung terbuka di tampilan langkah demi langkah dengan sorotan langkah terbaik di papan tanpa perlu klik tambahan.
+- Worker Analisis dibuat secara malas (hanya ketika Review dibuka) lalu dimatikan otomatis 2 detik setelah Review ditutup supaya RAM perangkat langsung lega.
+- Klik angka yang bisa dijangkau langsung di papan Review untuk mencoba skenario "Bagaimana Jika" secara instan dengan perhitungan kedalaman 7 sampai 9 langkah.
+
+### 8 Puzzle Taktik (`puzzles.js`)
+- Delapan posisi yang sudah diverifikasi langsung dengan Apex Engine v2, mencakup Mat dalam 1, Pertahanan Putus Faktor Prima, Persimpangan Giliran 20 UNESA, dan Mat Paksa dalam 2.
+- Penanda pion aktif dan pion terkunci dibuat jelas di jalur faktor.
+- Saat pemain mencoba langkah salah, Apex Engine v2 langsung menjalankan bantahan nyata di papan lengkap dengan garis ancaman lawan.
+
+### Buku Pembukaan & Panduan Berpikir (`openings.js`)
+- 12 pembukaan Giliran 1 yang diperingkat dari **320 pertandingan uji tanding** Apex Engine v2 melawan dirinya sendiri (16 balasan Kuning terbaik per pembukaan).
+- Dilengkapi jalur utama 6 langkah yang bisa diputar ulang, pratinjau balasan Kuning terkuat, dan tombol sekali klik untuk langsung latihan melawan Bot Apex dari posisi tersebut.
+- Panduan *Cara Berpikir Seperti Apex* berisi 6 prinsip inti permainan dan rutinitas 4 langkah untuk jendela berpikir 23 detik.
+
+## Struktur Berkas
+
+- `index.html`: Halaman utama siap pakai lokal maupun GitHub Pages.
+- `styles.css`: Tata letak papan editorial kertas hangat yang responsif dan ringan untuk ponsel.
+- `engine.js`: Mesin Apex Engine v2 (bisa berjalan di Browser, Web Worker, atau Node.js).
+- `puzzles.js`: Data 8 puzzle taktik terverifikasi.
+- `openings.js`: Buku pembukaan hasil 320 gim dan panduan strategi 6 bab.
+- `app.js`: Pengendali utama permainan, worker adaptif, jam, audio, review, puzzle, dan buku pembukaan.
+- `favicon.svg`: Ikon geometris LRPenguin.
+- `LRP_rulebook_and_specification.md`: Buku aturan resmi UNESA 2026 dan spesifikasi teknis mesin.
+
+## Cara Menjalankan
+
+Buka langsung `index.html` di browser modern (Chrome, Edge, Safari, atau Firefox), atau jalankan server statis sederhana di folder proyek jika ingin menguji lewat alamat lokal. Tidak butuh langkah build atau instalasi paket.

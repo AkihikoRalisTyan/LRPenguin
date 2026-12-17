@@ -1,198 +1,197 @@
-# Official Game Specification & Developer Rulebook: Rumah Perkalian
+# Spesifikasi Resmi Permainan & Buku Aturan: Rumah Perkalian (UNESA 2026)
 
 ---
 
-## 1. Overview & Components
+## 1. Gambaran Umum & Komponen
 
-**Rumah Perkalian** (The Multiplication House) is a two-player, turn-based, deterministic board game of perfect information. It combines product-based movement constraints with spatial pattern-building victory conditions.
+**Rumah Perkalian** adalah permainan papan deterministik dua pemain dengan informasi penuh. Pemain bergiliran menggeser pion faktor untuk menentukan hasil perkalian, lalu meletakkan tanda di papan 9x9 guna membentuk deretan menang.
 
-### 1.1 The Primary $9 \times 9$ Board
-The playing area consists of an 81-cell grid populated with fixed, pre-assigned integers ranging from $1$ to $81$. Duplicate values appear across distinct strategic coordinates.
+### 1.1 Papan Utama $9 \times 9$
+Area bermain terdiri dari 81 kotak berisi bilangan tetap dari $1$ sampai $81$ sesuai tata letak resmi FMIPA UNESA. Beberapa nilai muncul lebih dari sekali di koordinat berbeda.
 
 ```text
-Row 0: [ 64, 24,  5, 16, 45, 18, 72, 36,  8 ]
-Row 1: [  4,  9, 18, 56, 20, 49,  2, 21, 54 ]
-Row 2: [ 63, 30,  3, 28,  6, 24, 15, 30, 24 ]
-Row 3: [ 15,  8, 42,  8, 54, 21,  9,  7, 16 ]
-Row 4: [ 12, 18, 24,  4,  1, 35,  5, 12, 81 ]
-Row 5: [ 35,  3, 10, 25, 14, 63, 42,  9, 45 ]
-Row 6: [ 16, 40,  6,  2, 27, 12, 72, 28,  4 ]
-Row 7: [  7, 32, 48,  6, 40, 36, 18, 48, 56 ]
-Row 8: [ 10,  8, 27, 14, 28,  6, 32, 54, 12 ]
+Baris 0: [ 64, 24,  5, 16, 45, 18, 72, 36,  8 ]
+Baris 1: [  4,  9, 18, 56, 20, 49,  2, 21, 54 ]
+Baris 2: [ 63, 30,  3, 28,  6, 24, 15, 30, 24 ]
+Baris 3: [ 15,  8, 42,  8, 54, 21,  9,  7, 16 ]
+Baris 4: [ 12, 18, 24,  4,  1, 35,  5, 12, 81 ]
+Baris 5: [ 35,  3, 10, 25, 14, 63, 42,  9, 45 ]
+Baris 6: [ 16, 40,  6,  2, 27, 12, 72, 28,  4 ]
+Baris 7: [  7, 32, 48,  6, 40, 36, 18, 48, 56 ]
+Baris 8: [ 10,  8, 27, 14, 28,  6, 32, 54, 12 ]
 ```
 
-### 1.2 The Factor Track
-- Located below the board, numbered $1$ through $9$ continuously.
-- Features two distinct factor pawns:
-  - 🔴 **Red Factor Pawn**: Controlled solely by Player 1 (Red).
-  - 🟡 **Yellow Factor Pawn**: Controlled solely by Player 2 (Yellow).
-- **Stacking Rule**: Both pawns may occupy the same digit concurrently (e.g., Red on $3$ and Yellow on $3$ produces $3 \times 3 = 9$).
+### 1.2 Jalur Faktor
+- Terletak di bawah papan dengan angka berurutan $1$ sampai $9$.
+- Terdapat dua pion faktor terpisah:
+  - **Pion Faktor Merah**: Hanya digerakkan oleh Pemain 1 (Merah).
+  - **Pion Faktor Kuning**: Hanya digerakkan oleh Pemain 2 (Kuning).
+- **Aturan Tumpuk**: Kedua pion boleh berada di angka yang sama secara bersamaan (misalnya Merah di $3$ dan Kuning di $3$ menghasilkan $3 \times 3 = 9$).
 
-### 1.3 Player Marker Inventory
-- Each player begins with exactly **16 colored markers**.
-- Placed markers remain fixed on the board permanently; they cannot be removed, shifted, or replaced by either player.
-
----
-
-## 2. Turn Mechanics & Sequence of Play
-
-### 2.1 Turn 1: Opening Setup (Player 1 / Red)
-1. Player 1 chooses the initial positions for **both** the Red and Yellow pawns on the $1 \dots 9$ factor track.
-2. The initial product is calculated:
-   $$\text{Target Product} = \text{Factor}_{\text{Red}} \times \text{Factor}_{\text{Yellow}}$$
-3. **Commitment Lock**: Once both factors are chosen and the product is computed, the factor positions are locked for Turn 1.
-4. Player 1 selects any single unoccupied cell on the $9 \times 9$ board displaying that exact product and places a Red marker on it.
-
-### 2.2 Standard Turns (Turn 2 Onward)
-1. The active player may move **only their designated factor pawn**.
-2. **Mandatory Displacement**: The pawn must move to a *different* number on the $1 \dots 9$ track. Leaving the pawn on its current number is illegal.
-3. **Touch-Move / Single-Move Commitment**:
-   - The active player has the right to move their factor pawn **only once** per turn.
-   - Once a factor pawn is placed on a valid number, its position is committed and **locked** for the rest of that turn.
-   - The player cannot shift it to a second or third number. They must immediately proceed to place their marker on the board.
-4. The opponent's factor pawn remains frozen on its existing digit.
-5. The resulting product of the moved pawn and the stationary pawn dictates the available target cells:
-   $$\text{Target Product} = \text{Factor}_{\text{Active}} \times \text{Factor}_{\text{Opponent}}$$
-6. The player places one marker on any open cell displaying the product.
-
-### 2.3 Duplicate Cell Resolution
-When a product appears multiple times on the board (e.g., $12$ appears at coordinates `(4,0)`, `(4,7)`, `(6,5)`, and `(8,8)`), the player may select **any one** unoccupied instance.
-
-### 2.4 Product Exhaustion & Illegal Choices
-- If every board cell containing a given product is already occupied by a marker, that factor option becomes an **exhausted move**.
-- Selecting an exhausted product is strictly prohibited. In competitive tournament play, selecting or leaving a pawn on an exhausted product is an illegal action.
+### 1.3 Persediaan Tanda Pemain
+- Setiap pemain memulai pertandingan dengan tepat **16 tanda warna**.
+- Tanda yang sudah diletakkan di papan bersifat permanen. Tidak ada tanda yang bisa dihapus, dipindah, atau ditimpa.
 
 ---
 
-## 3. Clock & Turn Structure (Two-Phase System)
+## 2. Mekanisme Giliran & Alur Permainan
 
-Each turn lasts a maximum of **30 seconds**, broken down into two distinct phases:
+### 2.1 Giliran 1: Penentuan Pembukaan (Pemain 1 / Merah)
+1. Pemain 1 meletakkan **kedua** pion (Merah dan Kuning) di angka mana pun pada jalur faktor $1 \dots 9$.
+2. Hasil kali awal dihitung:
+   $$\text{Target Hasil Kali} = \text{Faktor}_{\text{Merah}} \times \text{Faktor}_{\text{Kuning}}$$
+3. **Kunci Komitmen**: Begitu kedua pion ditempatkan, posisi faktor terkunci untuk Giliran 1.
+4. Pemain 1 memilih satu kotak kosong di papan $9 \times 9$ yang menampilkan hasil kali tersebut dan menaruh tanda Merah di sana.
+
+### 2.2 Giliran Standar (Giliran 2 dan Seterusnya)
+1. Pemain aktif hanya boleh menggeser **pion faktor miliknya sendiri**.
+2. **Wajib Bergeser**: Pion harus dipindahkan ke angka *berbeda* pada jalur $1 \dots 9$. Membiarkan pion tetap di angka yang sama dianggap pelanggaran Bobot 2 (lihat Bagian 4).
+3. **Aturan Sekali Geser (Touch-Move)**:
+   - Pemain aktif hanya memiliki satu kali hak menggeser pion faktor tiap giliran.
+   - Setelah pion diletakkan di angka baru yang sah, posisi tersebut terkunci untuk sisa giliran itu.
+   - Pemain langsung meletakkan satu tanda di papan pada kotak hasil kali yang sesuai.
+4. Pion faktor lawan tetap diam di angkanya.
+5. Target kotak dihitung dari perkalian faktor pion aktif dengan pion lawan:
+   $$\text{Target Hasil Kali} = \text{Faktor}_{\text{Aktif}} \times \text{Faktor}_{\text{Lawan}}$$
+6. Pemain meletakkan satu tanda di salah satu kotak kosong yang bernilai sama dengan hasil kali tersebut.
+
+### 2.3 Pilihan Kotak Ganda
+Jika suatu hasil kali muncul di beberapa koordinat (contohnya $12$ ada di `(4,0)`, `(4,7)`, `(6,5)`, dan `(8,8)`), pemain bebas memilih **salah satu** kotak yang masih kosong.
+
+### 2.4 Hasil Kali Habis & Pilihan Tidak Sah
+- Apabila seluruh kotak untuk sebuah hasil kali sudah terisi tanda, pilihan faktor tersebut berstatus **habis (exhausted)**.
+- Memilih angka faktor yang semua kotaknya sudah penuh tidak sah dalam permainan reguler.
+
+---
+
+## 3. Struktur Waktu & Giliran (Sistem Dua Fase)
+
+Setiap giliran dibatasi maksimal **30 detik**, terbagi menjadi dua fase:
 
 ```text
-|<------------------------- 30 Seconds Total ------------------------->|
-|    Phase 1: Thinking Time (23s)    |    Phase 2: Moving Window (7s)   |
-|         [Board Locked]             |         [Action Active]          |
-|    (Skippable by Human Player)     |      (Strictly Unskippable)      |
+|<------------------------- Total 30 Detik ------------------------->|
+|   Fase 1: Waktu Berpikir (23 dtk)  |  Fase 2: Jendela Gerak (7 dtk) |
+|          [Papan Terkunci]          |          [Aksi Aktif]          |
+|    (Bisa dilewati pemain manusia)  |      (Tidak bisa dilewati)     |
 ```
 
-### 3.1 Phase 1: Thinking Time ($23\text{ seconds}$)
-- The board and factor controls are locked.
-- Players plan calculations, calculate multi-ply threat trees, and evaluate line defenses.
-- **Early Skip**: If a human player determines their move before the 23 seconds elapse, they can trigger the "Ready to Move" action to immediately enter Phase 2.
-- **AI Turn Pacing**: The human player may skip the AI's 23-second thinking phase, but the AI itself cannot skip time autonomously.
+### 3.1 Fase 1: Waktu Berpikir ($23\text{ detik}$)
+- Papan dan jalur faktor terkunci.
+- Pemain menghitung variasi, mengecek ancaman 3-beruntun, dan merencanakan jalur faktor berikutnya.
+- **Lompat Awal**: Pemain manusia yang sudah menentukan langkah sebelum 23 detik habis dapat menekan tombol "Siap Gerak" (atau `Spasi`) untuk langsung masuk ke Fase 2.
+- **Ritme Giliran Bot**: Pemain manusia boleh mempercepat fase berpikir bot, tetapi bot tidak mempercepat waktunya sendiri.
 
-### 3.2 Phase 2: Moving Window ($7\text{ seconds}$)
-- The factor track and board cells unlock.
-- The player must move their factor pawn to a new digit and place their marker on an illuminated target cell before the countdown reaches zero.
-- **Unskippable Window**: The 7-second moving window cannot be skipped by either player or the AI engine. In bot matches, the AI executes its physical pawn shift and marker placement randomly between **$4\text{s}$ and $6\text{s}$** remaining, maintaining natural human cadence.
+### 3.2 Fase 2: Jendela Gerak ($7\text{ detik}$)
+- Jalur faktor dan kotak papan terbuka.
+- Pemain harus menggeser pion faktor dan menaruh tanda sebelum hitungan mundur mencapai nol.
+- **Jendela Tetap**: Jendela 7 detik tidak bisa dilewati. Dalam laga melawan bot, bot mengeksekusi pergeseran pion dan peletakan tanda saat waktu tersisa antara **$4\text{ detik}$ sampai $6\text{ detik}$** agar ritmenya terasa alami.
 
 ---
 
-## 4. Tournament Warning System & Foul Penalties
+## 4. Sistem Pelanggaran Turnamen (Bobot 1 sampai 3)
 
-Competitive play enforces a strict **Warning System (Max 3 Warnings)** to prevent delay of game, accidental stalls, or tactical evasion:
+Aturan resmi UNESA 2026 memakai sistem **Bobot Pelanggaran (maksimal 3 bobot)**. Akumulasi **3 bobot** langsung mengakibatkan kekalahan (diskualifikasi).
 
 ```text
-Turn 7s Window Expiration:
- ├── Case A: Factor pawn NOT moved               ──> +2 Warnings & −1 Marker Forfeit
- └── Case B: Pawn moved, but marker NOT placed   ──> +2 Warnings & −1 Marker Forfeit & Pawn Reverts
+Rincian Bobot Pelanggaran:
+ ├── Bobot 1 : Melanggar garis / timing kecil / salah sentuh pion
+ ├── Bobot 2 : Tidak menggeser pion (diam di tempat), waktu 7 detik habis,
+ │             atau salah hasil perkalian  ──>  +2 Bobot & -1 Tanda Hangus
+ └── Bobot 3 : Kalah langsung (akumulasi >= 3 bobot)
 ```
 
-### 4.1 Warning & Forfeiture Rules
-1. **Three Warnings = Disqualification / Forfeit**:
-   - Any player who accumulates **3 warnings** immediately forfeits the match. The opponent is awarded an immediate victory.
-2. **Failure to Complete Move (+2 Warnings & −1 Marker)**:
-   - **Case A (Pawn Not Moved)**: If the 7-second window expires without moving the factor pawn, the active player incurs **+2 warnings** and **forfeits 1 marker** from their remaining piece inventory (the marker is burned and permanently removed from play).
-   - **Case B (Pawn Moved, Mark Not Placed)**: If the player moved their factor pawn but failed to click and claim a board cell before zero, the player incurs **+2 warnings** and **forfeits 1 marker**.
-3. **Pawn Reversion Rule**:
-   - In Case B, the hastily moved factor pawn is **reverted back to its original pre-move position**. It does *not* remain on the shifted number. The turn immediately passes to the opponent.
-4. **Non-Stacking Rule**:
-   - Failure to complete a turn yields exactly **+2 warnings**; penalties do not stack beyond +2 on any single turn.
+### 4.1 Aturan Hukuman & Strategi Diam di Tempat
+1. **Batas 3 Bobot**: Pemain yang mencapai total **3 bobot** langsung dinyatakan kalah.
+2. **Gagal Menyelesaikan Langkah (+2 Bobot & -1 Tanda)**:
+   - **Kasus A (Pion Tidak Digeser / Diam di Tempat)**: Jika waktu 7 detik habis tanpa menggeser pion faktor, pemain menerima **+2 bobot** dan **kehilangan 1 tanda** dari persediaan (tanda hangus permanen). Posisi kedua pion tetap sama, lalu giliran berpindah ke lawan. Secara taktis, langkah ini tetap sah dipakai sekali dalam situasi darurat (misalnya ketika semua langkah legal justru membuka kemenangan lawan) selama pemain masih memiliki 0 bobot pelanggaran.
+   - **Kasus B (Pion Sudah Digeser, Tanda Belum Diletakkan)**: Pemain menerima **+2 bobot** dan **kehilangan 1 tanda**.
+3. **Pengembalian Pion**: Pada Kasus B, pion yang sempat digeser dikembalikan ke posisi awalnya sebelum giliran berpindah.
+4. **Tanpa Penumpukan di Satu Giliran**: Kegagalan dalam satu giliran hanya dihitung tepat **+2 bobot**, tidak menumpuk lebih dari itu.
 
 ---
 
-## 5. Victory Conditions & Tiebreaker Hierarchy
+## 5. Syarat Kemenangan & Urutan Penentuan Pemenang
 
-Matches resolve according to three hierarchical conditions:
+Pertandingan berakhir berdasarkan tiga syarat berurutan berikut:
 
-### Condition A: Direct Win (4-in-a-Row)
-The first player to align **4 consecutive markers of their own color** wins immediately. Alignment can be:
-- **Horizontal**: 4 adjacent cells along a single row.
-- **Vertical**: 4 adjacent cells along a single column.
-- **Diagonal**: 4 adjacent cells along a positive or negative slope.
+### Syarat A: Menang Langsung (4-Beruntun)
+Pemain pertama yang menyusun **4 tanda warnanya secara berurutan tanpa putus** langsung menang. Arah yang sah meliputi:
+- **Mendatar (Horizontal)**: 4 kotak bersebelahan dalam satu baris.
+- **Tegak (Vertikal)**: 4 kotak bersebelahan dalam satu kolom.
+- **Diagonal**: 4 kotak bersebelahan miring ke kanan bawah atau kiri bawah.
 
-### Condition B: UNESA 2026 Regulation & Additional Time Cap
-1. **Regulation Time (7 Minutes)**: Standard play runs for **14 total turns (7 rounds / 7 moves per player)** at 30 seconds per turn.
-2. **Additional Time / Injury Time (+3 Minutes)**: If no 4-in-a-row occurs after 7 minutes, an additional **3 minutes (6 turns / 3 moves per player)** is granted — bringing the total cap to **10 minutes (20 turns / 10 rounds)**.
-3. **3-in-a-Row Tiebreaker**: If no 4-in-a-row occurs after Additional Time ends (Turn 20), the victor is decided by the **exact consecutive 3-in-a-Row count**:
-   - The player with the highest number of completed 3-in-a-row lines wins.
-   - **Multi-Line Intersections**: Intersecting shapes (`+`, `T`, `V`, `X`) sharing a vertex count as **separate lines** (e.g., a vertical 3-in-a-row and a diagonal 3-in-a-row sharing one corner score **2**). A completed 4-in-a-row contains two overlapping 3-in-a-row segments.
-   - If tied at Turn 20, **Sudden Death Overtime** continues until a 4-in-a-row occurs or all 16 markers are exhausted.
+### Syarat B: Batas Waktu Reguler & Waktu Tambahan UNESA 2026
+1. **Waktu Reguler (7 Menit)**: Permainan berjalan selama **14 giliran total (Babak 1 sampai 7, 7 langkah per pemain)** dengan patokan 30 detik per giliran.
+2. **Waktu Tambahan / Injury Time (+3 Menit)**: Jika belum ada 4-beruntun setelah 7 menit, diberikan tambahan **3 menit (Babak 8 sampai 10, 3 langkah per pemain)** sehingga batas total menjadi **10 menit (20 giliran / 10 babak)**.
+3. **Tiebreak 3-Beruntun**: Apabila hingga akhir Giliran 20 belum tercipta 4-beruntun, pemenang ditentukan dari **jumlah garis 3-beruntun berdekatan terbanyak**:
+   - Pemain dengan total garis 3-beruntun lebih banyak langsung menang.
+   - **Persimpangan Dihitung Terpisah**: Bentuk berpotongan (`+`, `T`, `V`, `X`) yang berbagi satu titik sudut dihitung sebagai **garis terpisah**. Misalnya satu garis vertikal 3-beruntun dan satu garis diagonal 3-beruntun yang bertemu di satu sudut bernilai **2**. Satu deretan 4-beruntun sendiri memuat dua segmen 3-beruntun yang tumpang tindih.
+   - Jika skor 3-beruntun masih imbang pada akhir Giliran 20, pertandingan masuk **Overtime Sudden Death** hingga tercipta 4-beruntun atau seluruh 16 tanda habis.
 
-### Condition C: Inventory Depletion (Stalemate Tiebreaker)
-If both players exhaust all 16 available markers (including any markers burned via fouls or time penalties) without reaching Condition A:
-1. The player with the higher count of completed 3-in-a-row lines is awarded the win.
-2. If the 3-in-a-row counts are identical, the match resolves as a draw.
-
----
-
-## 6. Strategic Theory & Tournament Playbook
-
-Mastery of *Rumah Perkalian* requires balancing arithmetic factor mechanics with spatial two-dimensional board geometry.
-
-### 6.1 Uncorrelated Factor Synergy (Composite + Prime Hubs)
-A common beginner weakness is clustering factor pawns on correlated composites (e.g., focusing only on $2, 4, 8$). High-level strategy pairs **composite hubs** with **prime hubs**:
-- **Composite Hub (e.g., 24)**: Factors $\{3, 4, 6, 8\}$ provide dense local connectivity and high factor multiplicity.
-- **Prime Hub (e.g., 35)**: Factors $\{5, 7\}$ access completely independent board sectors.
-- **Omni-Coverage Structure**: Anchoring a 3-mark structure containing both 24 and 35 spans **6 distinct factors** ($\{3, 4, 5, 6, 7, 8\}$). This eliminates factor blind spots, guaranteeing that no matter where the opponent shifts their pawn, the active player maintains an open response cell.
-
-### 6.2 Geometric Line Density & Board Topology
-The physical $9 \times 9$ board has non-uniform victory potential:
-- **Central Cells** (e.g., `(4,4)` value 1, `(4,5)` value 35, `(4,2)` value 24): Intersect with **up to 16 distinct 4-in-a-row segments** across horizontal, vertical, and both diagonal axes.
-- **Corner Cells** (e.g., `(0,0)` value 64): Intersect with only **3 lines**.
-- Competitive opening books prioritize colonizing cells where **Factor Multiplicity** $\times$ **Geometric Line Density** is maximized.
-
-### 6.3 Multidirectional Mark-Efficiency Patterns (`+`, `T`, `L`, `X`)
-With only 16 markers available, placing isolated markers in single linear tracks burns piece inventory rapidly. Master play focuses on **multidirectional intersection hubs**:
-- **`+` / `T` Orthogonal Crossings**: A single central marker anchors both a horizontal and a vertical line simultaneously. In late-game tiebreakers, this single marker awards two separate 3-in-a-row counts.
-- **`X` Diagonal Crossings**: A pivot cell sharing both diagonal slopes.
-- **`L` / Star Junctions**: Merging orthogonal and diagonal vectors to present the opponent with branching, irreconcilable defensive dilemmas.
-
-### 6.4 Opponent Mobility Starvation (Zugzwang / Factor Lock)
-Because shifting your factor pawn establishes one operand of the opponent's next product:
-$$\text{Opponent Targets} = \text{Factor}_{\text{YourPawn}} \times \{1 \dots 9 \setminus \text{Factor}_{\text{OppPawn}}\}$$
-- **Factor Locking**: Shifting to a prime factor ($5$ or $7$) when board multiples of those primes are already claimed or obstructed severely restricts the opponent's options.
-- **Terminal Zugzwang**: Forcing the opponent into a factor state with $\le 2$ legal moves often compels them to play into dead squares or hand over an unstoppable counter-attack.
-
-### 6.5 Threat Cascades & Deep Forcing Sequences (4-Ply Lookahead)
-When a player creates an open 3-in-a-row threat, the opponent is under **forced defense** (they must block the winning cell or move the factor to disconnect the product).
-- Because forced defense collapses the opponent's legal moves to $1$ or $2$, search depth can extend **4 plies deep**:
-  $$\text{Turn 1: Create Threat } A \longrightarrow \text{Opponent Forced Block } A \longrightarrow \text{Turn 2: Create Fork } (B + C) \longrightarrow \textbf{Unstoppable Win!}$$
-
-### 6.6 Dynamic Endgame Pivot ($\le 4$ Marks Remaining)
-When each player has $\le 4$ markers remaining in their inventory:
-- Direct 4-in-a-row alignments become mathematically improbable against sound defense.
-- Strategic evaluation pivots:
-  1. Actively completing 3-in-a-row runs ($+1600$).
-  2. Severing and blocking opponent 3-in-a-row segments ($-1900$).
-  3. Securing intersecting `+` or `T` patterns that count double on the Condition B & C tiebreaker count.
+### Syarat C: Habisnya Persediaan 16 Tanda
+Jika kedua pemain menghabiskan seluruh 16 tanda (termasuk tanda hangus akibat pelanggaran) tanpa mencapai Syarat A:
+1. Pemain dengan jumlah garis 3-beruntun terbanyak dinyatakan menang.
+2. Jika jumlah 3-beruntun tetap sama, hasil akhir dinyatakan seri.
 
 ---
 
-## 7. Strategic AI Architecture Reference (Apex Engine v2)
+## 6. Teori Strategi & Hasil Uji Tanding Apex
 
-The web app features a single unified tournament engine (**Apex Engine v2**, implemented in `engine.js`) with no weakened difficulty tiers:
+Bermain Rumah Perkalian di level turnamen menuntut keseimbangan antara kendali faktor perkalian dan geometri papan 9x9.
+
+### 6.1 Pelajaran dari 320 Pertandingan Uji Tanding Mesin
+Dalam uji tanding 320 gim Apex Engine v2 melawan dirinya sendiri di aturan UNESA 2026, sekitar **86%** partai berlevel tinggi berakhir di perhitungan tiebreak 3-beruntun pada Giliran 20. Pembukaan klasik yang populer seperti `35 (5x7)` ternyata hanya meraih **31,3%** kemenangan saat menghadapi pertahanan dalam karena mudah diisolasi.
+
+Lima pembukaan terbaik hasil uji tanding:
+1. **`4 (4x1)` di `[5,4]`** (menang 93,8%, 15-1): Menempatkan pion Kuning di angka `1` yang memaksa Kuning mengungsi di Giliran 2 sementara Merah langsung menguasai poros tengah baris 5 dan kolom 4.
+2. **`42 (7x6)` di `[6,7]`** (menang 87,5%, 14-2): Menggabungkan faktor prima `7` dan komposit kaya `6` di persimpangan bawah kanan.
+3. **`25 (5x5)` di `[6,4]`** (menang 81,3%, 13-3): Menumpuk kedua pion di angka `5` sehingga Merah bisa membangun persimpangan tengah secara fleksibel.
+4. **`54 (9x6)` di `[4,5]`** (menang 75,0%, 12-4): Memegang nilai evaluasi kedalaman 8 tertinggi (+1463) sekaligus rasio kemenangan langsung 4-beruntun tertinggi (7 dari 16 gim).
+5. **`10 (5x2)` di `[6,3]`** (menang 75,0%, 12-4): Paling ketat mencekik mobilitas Giliran 2 Kuning (hanya menyisakan 14 langkah sah).
+
+### 6.2 Sinergi Faktor Komposit dan Prima
+Pemain pemula sering menumpuk pion di angka komposit yang saling berkorelasi (seperti `2, 4, 8`). Struktur tangguh menggabungkan **poros komposit** (misalnya `24` dengan faktor $\{3, 4, 6, 8\}$) dengan **poros prima** (misalnya `42` atau `35` dengan faktor `7` dan `5`). Kombinasi keduanya memperluas jangkauan faktor sehingga lawan sulit memutus ancaman Anda lewat pergeseran faktor semata.
+
+### 6.3 Kepadatan Garis Geometri Papan
+Nilai taktis setiap kotak di papan $9 \times 9$ tidak seragam:
+- **Kotak Tengah** (seperti baris 3 sampai 5, kolom 3 sampai 5) dilalui hingga **16 segmen 4-beruntun** di empat arah.
+- **Kotak Sudut** (seperti `(0,0)` bernilai `64`) hanya dilalui **3 segmen**.
+
+### 6.4 Efisiensi Persimpangan (`+`, `T`, `V`, `X`)
+Dengan modal 16 tanda, menyusun garis tunggal yang terpisah membuat persediaan cepat habis. Menempatkan tanda di titik temu dua arah (`+`, `T`, `V`, atau `X`) menggandakan ancaman 4-beruntun sekaligus menyumbang dua skor 3-beruntun sekaligus saat tiebreak Giliran 20.
+
+### 6.5 Memutus Faktor Lawan (Prime Disconnect & Zugzwang)
+Setiap kali Anda menggeser pion faktor, Anda ikut menetapkan salah satu angka pengali giliran lawan berikutnya:
+$$\text{Target Lawan} = \text{Faktor}_{\text{PionAnda}} \times \{1 \dots 9 \setminus \text{Faktor}_{\text{PionLawan}}\}$$
+Saat lawan punya ancaman 3-beruntun di angka seperti `24`, Anda tidak selalu wajib menutup kotaknya secara fisik. Menggeser pion Anda ke `5` atau `7` memutus akses perkalian ke `24` (karena `24` tidak habis dibagi `5` maupun `7`), sehingga Anda tetap bisa menyerang di sektor lain.
+
+### 6.6 Peralihan Akhir Permainan (Babak 7 sampai 10)
+Memasuki 4 giliran terakhir menjelang batas Giliran 20, mengejar 4-beruntun murni melawan pemain teliti sangat jarang berhasil. Prioritas bergeser ke:
+1. Menyelesaikan garis 3-beruntun bersih yang tidak mudah dipotong.
+2. Memutus potensi 3-beruntun lawan yang berbagi titik sudut.
+3. Membangun bentuk `T` atau `V` agar satu langkah terakhir memicu dua skor 3-beruntun sekaligus.
+
+---
+
+## 7. Arsitektur Mesin AI (Apex Engine v2)
+
+Aplikasi web ini memakai satu mesin turnamen tunggal (**Apex Engine v2** di `engine.js`) tanpa tingkat kesulitan yang dilemahkan:
 
 ```text
-Game Node (Turn t)
- ├── O(1) Incremental Board: Incremental 2/3/4-line, exact 3-in-a-row, near-3, and active-threat counters (~1.1M+ NPS)
- ├── Search Core: Iterative Deepening Negamax + Principal Variation Search (PVS) + Aspiration Windows
- ├── Transposition Table: 262,144-entry L3-resident 64-bit Zobrist table (persistent across pondering)
- ├── Horizon Forcing Extensions: +1 ply selective extension at the horizon when creating active 3-in-a-row threats
- ├── Tactical Leaf Guard: Immediate 1-ply win check at every leaf (eliminating 1-ply horizon blunders)
- ├── Deep Opening Book: Offline depth-8 solved Turn 1 Red openings & all 208 Turn 1 Yellow counter-refutations
- ├── Exact Horizon Solver: Zero-LMR exact solving in the final 4 plies before the Turn-20 cap & Overtime exhaustion
- └── Persistent Pondering: Warms the TT in non-blocking 140ms slices during the opponent's turn
+Node Permainan (Giliran t)
+ ├── Papan Inkremental O(1): Pelacakan cepat garis 2/3/4, 3-beruntun eksak,
+ │   dan ancaman aktif (~1,1 juta node/detik)
+ ├── Inti Pencarian: Iterative Deepening Negamax + PVS + Aspiration Windows
+ ├── Transposition Table 64-bit Zobrist Adaptif:
+ │   ├── Perangkat ringan / ponsel (RAM <= 4 GB): 65.536 entri (~1,1 MB, alokasi malas)
+ │   └── Desktop: 262.144 entri (~4,5 MB, alokasi malas)
+ ├── Ekstensi Ancaman Horizon: Perpanjangan selektif +1 ply saat muncul ancaman 3-beruntun
+ ├── Penjaga Daun Taktis: Cek menang 1-ply di setiap daun untuk mencegah blunder horizon
+ ├── Buku Pembukaan Kedalaman 8: Pembukaan Merah hasil 320 gim & 208 balasan Kuning
+ ├── Pemecah Batas Akhir Eksak: Pencarian tanpa LMR pada 4 ply terakhir menjelang
+ │   Giliran 20 dan Overtime
+ └── Pondering Latar Adaptif: Memanaskan TT saat giliran pemain (maks Kedalaman 6 /
+     potongan 90 ms di ponsel, Kedalaman 9 / potongan 140 ms di desktop)
 ```
 
-In browser play, Apex Engine v2 runs in dual isolated Web Workers: one for live gameplay & pondering (reaching Depth 8–11+ with zero frame drops) and a second dedicated worker for deep Depth 7–9+ post-match Game Review and What-If analysis.
+Di browser, Apex Engine v2 berjalan lewat dua Web Worker terpisah. Worker pertama menangani permainan langsung dan pondering tanpa membekukan tampilan. Worker kedua hanya dinyalakan saat pemain membuka Review Pertandingan (untuk analisis kedalaman 7 sampai 9+), lalu otomatis dimatikan 2 detik setelah Review ditutup agar penggunaan memori tetap rendah di perangkat mobile.
