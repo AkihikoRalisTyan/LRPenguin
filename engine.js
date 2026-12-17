@@ -299,18 +299,19 @@
     else if (e >= 1600) tier = 'Semifinalis UNESA';
     else if (e >= 1200) tier = 'Pemain Klub';
 
-    let depth = 2;
-    if (e >= 2400) depth = 7;
-    else if (e >= 2200) depth = 6;
-    else if (e >= 1900) depth = 5;
-    else if (e >= 1500) depth = 4;
-    else if (e >= 1100) depth = 3;
+    let depth = 1;
+    if (e >= 2500) depth = 7;
+    else if (e >= 2300) depth = 5;
+    else if (e >= 2100) depth = 4;
+    else if (e >= 1600) depth = 3;
+    else if (e >= 1100) depth = 2;
 
-    // Smoothly decaying human-like evaluation noise
-    const noise = Math.round(2500 * Math.pow(1 - t, 2.25) + 35);
-    const bookChance = e >= 2300 ? 0.88 : (e >= 2000 ? 0.65 : (e >= 1700 ? 0.35 : 0));
-    const allowInstantBlunder = e >= 1300 ? 0 : (e >= 1100 ? 0.11 : (e >= 900 ? 0.20 : 0.28));
-    const missWinChance = e <= 900 ? 0.10 : 0;
+    // Evaluation scale: 2-line ~350, 3-in-a-row ~1600, fork ~4000+.
+    // Calibrated so 2000 plays like a real UNESA Finalist (~70-75% acc) and 2600 dominates 2000 (~90%+).
+    const noise = Math.round(6200 * Math.pow(1 - t, 1.55) + 120);
+    const bookChance = e >= 2400 ? 0.90 : (e >= 2200 ? 0.60 : (e >= 1900 ? 0.30 : 0));
+    const allowInstantBlunder = e >= 1500 ? 0 : (e >= 1300 ? 0.08 : (e >= 1100 ? 0.16 : (e >= 900 ? 0.26 : 0.34)));
+    const missWinChance = e <= 900 ? 0.12 : 0;
     const openingPool = e >= 2400 ? 'apex' : (e >= 1800 ? 'tournament' : (e >= 1200 ? 'creative' : 'wild'));
 
     return {
@@ -1518,7 +1519,7 @@
       const c = pool[i];
       const triNoise = (Math.random() - Math.random()) * prof.noise * earlyCreativeBoost;
       // Preserve forced wins cleanly when found by 1600+
-      const effNoise = (c.val >= WIN_SCORE - 500 && prof.elo >= 1400) ? 0 : triNoise;
+      const effNoise = (c.val >= WIN_SCORE - 500 && prof.elo >= 1600) ? 0 : triNoise;
       const noisy = c.val + effNoise;
       if (noisy > bestNoisy) {
         bestNoisy = noisy;
