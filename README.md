@@ -23,7 +23,7 @@ Semua perhitungan mesin berjalan lokal di browser pemain (client-side Web Worker
 
 ### Review Pertandingan, Arsip Lomba UNESA & Simulasi Instan
 - Begitu pertandingan selesai, mode Review langsung terbuka di tampilan langkah demi langkah dengan sorotan langkah terbaik di papan tanpa perlu klik tambahan.
-- **Arsip Laga Lomba UNESA 2025-2026**: Di dalam menu **Arsip Laga**, tersedia pertandingan asli Semifinal dan Final UNESA (2025 dan 2026) yang sudah ditranskripsi dan diverifikasi mesin. Setiap laga langsung terbuka di Papan Analisis Apex lengkap dengan grafik keunggulan, saran langkah terbaik, simulasi What-If, dan tautan timestamp video YouTube aslinya.
+- **Arsip Laga Lomba UNESA 2025-2026**: Di dalam menu **Arsip Laga**, tersedia **13 pertandingan asli** Semifinal dan Final UNESA (2025 dan 2026) yang sudah ditranskripsi dan diverifikasi legalitas serta evaluasinya oleh mesin, lengkap dengan ringkasan meta turnamen, filter tahun/babak/hasil, filter pembukaan populer, dan pencarian. Setiap laga langsung terbuka di Papan Analisis Apex lengkap dengan grafik keunggulan, saran langkah terbaik, simulasi What-If, dan tautan timestamp video YouTube aslinya.
 - Worker Analisis dibuat secara malas (hanya ketika Review dibuka) lalu dimatikan otomatis 2 detik setelah Review ditutup supaya RAM perangkat langsung lega.
 - Klik angka yang bisa dijangkau langsung di papan Review untuk mencoba skenario "Bagaimana Jika" secara instan dengan perhitungan kedalaman 7 sampai 9 langkah.
 
@@ -45,6 +45,7 @@ Semua perhitungan mesin berjalan lokal di browser pemain (client-side Web Worker
 - `engine.js`: Mesin Apex Engine v2 (bisa berjalan di Browser, Web Worker, atau Node.js).
 - `puzzles.js`: Data 8 puzzle taktik terverifikasi.
 - `openings.js`: Buku pembukaan hasil 320 gim dan panduan strategi 6 bab.
+- `olympiads.js`: Arsip 13 laga resmi Semifinal dan Final UNESA 2025-2026 terverifikasi mesin.
 - `app.js`: Pengendali utama permainan, worker adaptif, jam, audio, review, puzzle, dan buku pembukaan.
 - `favicon.svg`: Ikon geometris LRPenguin.
 - `LRP_rulebook_and_specification.md`: Buku aturan resmi UNESA 2026 dan spesifikasi teknis mesin.

@@ -2330,6 +2330,18 @@
   }
 
   // ── Arsip Laga Lomba UNESA & Modal Riwayat ───────────────────────────────
+  let olympiadFilter = 'all';
+  let olympiadOpeningFilter = null;
+  let olympiadSearchQuery = '';
+
+  function normalizeOpeningKey(g) {
+    if (g.rawMoves && g.rawMoves.length > 0) {
+      const [, rf, yf, r, c] = g.rawMoves[0];
+      return `${rf * yf} di [${r + 1},${c + 1}]`;
+    }
+    return g.openingLabel || '';
+  }
+
   function getOlympiadMatches() {
     if (hydratedOlympiadCache) return hydratedOlympiadCache;
     const rawList = window.LRPOlympiadGames || [];
@@ -2364,7 +2376,9 @@
         dateStr: `${g.dateStr} · ${g.stage}`,
         customTitle: g.title,
         openingLabel: g.openingLabel,
+        openingKey: normalizeOpeningKey(g),
         resultLabel: g.resultLabel,
+        endType: g.endType || (g.resultLabel && g.resultLabel.toLowerCase().includes('deret 4') ? '4inarow' : 'tiebreak'),
         gameMode: 'pvp',
         winner: g.winner,
         winnerName: g.winnerName,
@@ -2384,11 +2398,104 @@
     return hydratedOlympiadCache;
   }
 
+  function renderOlympiadMetaBar(all) {
+    const bar = document.getElementById('olympiad-meta-bar');
+    if (!bar) return;
+    const total = all.length;
+    if (!total) { bar.innerHTML = ''; return; }
+    let d4 = 0, tb = 0, dr = 0, p1w = 0, p2w = 0;
+    const openCounts = new Map();
+    for (const m of all) {
+      if (m.endType === '4inarow') d4++;
+      else if (m.endType === 'draw' || m.winner === 0) dr++;
+      else tb++;
+      if (m.winner === RED) p1w++;
+      else if (m.winner === YELLOW) p2w++;
+      openCounts.set(m.openingKey, (openCounts.get(m.openingKey) || 0) + 1);
+    }
+    const d4Pct = Math.round((d4 / total) * 100);
+    const tbPct = Math.round(((tb + dr) / total) * 100);
+    const topOpenings = Array.from(openCounts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 4);
+
+    bar.innerHTML = `
+      <div class="olympiad-meta-stats">
+        <div class="olympiad-meta-item">
+          <span class="olympiad-meta-val">${total}</span>
+          <span class="olympiad-meta-lbl">Laga terverifikasi</span>
+        </div>
+        <div class="olympiad-meta-item">
+          <span class="olympiad-meta-val">${d4} (${d4Pct}%)</span>
+          <span class="olympiad-meta-lbl">Menang Deret 4</span>
+        </div>
+        <div class="olympiad-meta-item">
+          <span class="olympiad-meta-val">${tb + dr} (${tbPct}%)</span>
+          <span class="olympiad-meta-lbl">Tiebreak / Imbang</span>
+        </div>
+        <div class="olympiad-meta-item">
+          <span class="olympiad-meta-val">${p1w} - ${p2w}${dr ? ` (${dr} imbang)` : ''}</span>
+          <span class="olympiad-meta-lbl">Skor P1 vs P2</span>
+        </div>
+      </div>
+      <div class="olympiad-opening-row">
+        <span class="olympiad-opening-label">Pembukaan populer:</span>
+        ${topOpenings.map(([key, cnt]) => {
+          const active = olympiadOpeningFilter === key ? ' active' : '';
+          return `<button type="button" class="olympiad-chip mono${active}" onclick="filterOlympiadByOpening('${escapeHtml(key)}')">${escapeHtml(key)} (${cnt})</button>`;
+        }).join('')}
+        ${olympiadOpeningFilter ? `<button type="button" class="olympiad-chip" onclick="filterOlympiadByOpening(null)">Reset</button>` : ''}
+      </div>
+    `;
+  }
+
+  function setOlympiadFilter(filter) {
+    olympiadFilter = filter || 'all';
+    document.querySelectorAll('#olympiad-toolbar .olympiad-chip').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.of === olympiadFilter);
+    });
+    renderOlympiadList();
+  }
+
+  function filterOlympiadByOpening(openingKey) {
+    olympiadOpeningFilter = (olympiadOpeningFilter === openingKey) ? null : openingKey;
+    renderOlympiadList();
+  }
+
   function renderOlympiadList() {
     const box = document.getElementById('olympiad-list-container');
     if (!box) return;
-    const list = getOlympiadMatches();
-    box.innerHTML = list.map(m => `
+    const all = getOlympiadMatches();
+    renderOlympiadMetaBar(all);
+    const q = (olympiadSearchQuery || '').trim().toLowerCase();
+    const list = all.filter(m => {
+      if (olympiadFilter === '2026' && m.year !== 2026) return false;
+      if (olympiadFilter === '2025' && m.year !== 2025) return false;
+      if (olympiadFilter === 'final' && !m.stage.toLowerCase().includes('final ·') && m.stage.toLowerCase().includes('semifinal')) return false;
+      if (olympiadFilter === 'semi' && !m.stage.toLowerCase().includes('semifinal')) return false;
+      if (olympiadFilter === '4inarow' && m.endType !== '4inarow') return false;
+      if (olympiadFilter === 'tiebreak' && m.endType === '4inarow') return false;
+      if (olympiadOpeningFilter && m.openingKey !== olympiadOpeningFilter) return false;
+      if (q) {
+        const hay = `${m.year} ${m.stage} ${m.customTitle} ${m.openingLabel} ${m.resultLabel} ${m.takeaway}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const sub = document.getElementById('history-stats-subtitle');
+    if (sub && activeHistoryTab === 'olympiad') {
+      sub.textContent = list.length === all.length
+        ? `${all.length} laga resmi UNESA 2025-2026 siap dianalisis`
+        : `Menampilkan ${list.length} dari ${all.length} laga resmi UNESA`;
+    }
+    if (!list.length) {
+      box.innerHTML = `<div class="olympiad-empty">Tidak ada laga yang cocok dengan filter saat ini.</div>`;
+      return;
+    }
+    box.innerHTML = list.map(m => {
+      const chipCls = m.winner === RED ? 'red' : (m.winner === YELLOW ? 'yellow' : '');
+      const chipStyle = m.winner === 0 ? 'padding:2px 8px;background:var(--surface-muted);color:var(--ink-secondary);border:1px solid var(--border);' : 'padding:2px 8px;';
+      return `
       <article class="olympiad-card">
         <div class="olympiad-card-head">
           <div class="olympiad-badges">
@@ -2396,7 +2503,7 @@
             <span class="player-tag">${escapeHtml(m.stage)}</span>
             <span class="player-tag mono">${escapeHtml(m.openingLabel)}</span>
           </div>
-          <span class="result-chip ${m.winner === RED ? 'red' : 'yellow'}" style="padding:2px 8px;">${escapeHtml(m.resultLabel)}</span>
+          <span class="result-chip ${chipCls}" style="${chipStyle}">${escapeHtml(m.resultLabel)}</span>
         </div>
         <div class="olympiad-title">${escapeHtml(m.customTitle)}</div>
         <p class="olympiad-takeaway">${escapeHtml(m.takeaway)}</p>
@@ -2406,7 +2513,8 @@
           <a class="btn btn-outline" href="${escapeHtml(m.youtubeUrl)}" target="_blank" rel="noopener noreferrer">Tonton di YouTube</a>
         </div>
       </article>
-    `).join('');
+    `;
+    }).join('');
   }
 
   function setHistoryModalTab(tab) {
@@ -4635,6 +4743,8 @@
     openGameReview,
     closeGameReview,
     openHistoryFromReview,
+    setOlympiadFilter,
+    filterOlympiadByOpening,
     toggleCurrentReviewStar,
     showReviewSummary,
     startMoveReview,
@@ -4680,5 +4790,12 @@
     initBoardDOM();
     setBotElo(loadSavedBotElo(), true);
     setupImportDropzone();
+    const olySearch = document.getElementById('olympiad-search');
+    if (olySearch) {
+      olySearch.addEventListener('input', e => {
+        olympiadSearchQuery = e.target.value || '';
+        renderOlympiadList();
+      });
+    }
   });
 })();

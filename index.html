@@ -428,6 +428,19 @@
           <div class="olympiad-intro">
             Pertandingan asli Semifinal dan Final LRP UNESA 2025-2026 yang sudah diverifikasi langkah demi langkah. Klik <strong>Buka di Papan Analisis</strong> untuk memeriksa akurasi, saran terbaik Apex, dan mencoba variasi sendiri.
           </div>
+          <div id="olympiad-meta-bar" class="olympiad-meta-bar"></div>
+          <div id="olympiad-toolbar" class="olympiad-toolbar">
+            <input id="olympiad-search" type="search" class="olympiad-search" placeholder="Cari babak, pembukaan, atau tahun..." autocomplete="off">
+            <div class="olympiad-filter-chips" role="group" aria-label="Filter laga lomba">
+              <button type="button" class="olympiad-chip active" data-of="all" onclick="setOlympiadFilter('all')">Semua</button>
+              <button type="button" class="olympiad-chip" data-of="2026" onclick="setOlympiadFilter('2026')">2026</button>
+              <button type="button" class="olympiad-chip" data-of="2025" onclick="setOlympiadFilter('2025')">2025</button>
+              <button type="button" class="olympiad-chip" data-of="final" onclick="setOlympiadFilter('final')">Final</button>
+              <button type="button" class="olympiad-chip" data-of="semi" onclick="setOlympiadFilter('semi')">Semifinal</button>
+              <button type="button" class="olympiad-chip" data-of="4inarow" onclick="setOlympiadFilter('4inarow')">Deret 4</button>
+              <button type="button" class="olympiad-chip" data-of="tiebreak" onclick="setOlympiadFilter('tiebreak')">Tiebreak</button>
+            </div>
+          </div>
           <div id="olympiad-list-container" class="olympiad-list"></div>
         </div>
         <div id="history-list-container" class="history-list hidden"></div>
@@ -1148,6 +1161,7 @@
   <script src="engine.js"></script>
   <script src="puzzles.js"></script>
   <script src="openings.js"></script>
+  <script src="olympiads.js"></script>
   <script src="app.js"></script>
 </body>
 
