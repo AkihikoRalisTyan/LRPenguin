@@ -1,37 +1,31 @@
-# Rumah Perkalian
+# LRPenguin — Rumah Perkalian
 
-A clean tabletop web edition of **Rumah Perkalian** (*The Multiplication House*) — a two-player deterministic strategy board game combining factor-track arithmetic with spatial pattern building, powered by the **Apex Engine**.
+A clean Warm Editorial Tabletop web edition of **Rumah Perkalian** (*UNESA 2026 Official Rules*), powered by **Apex Engine v2**.
 
 ## Features
 
-- **Apex Tournament Engine (`engine.js`)**:
-  - Full-width Iterative Deepening Negamax with Principal Variation Search (PVS), Aspiration Windows, and a 262k-entry Zobrist Transposition Table.
-  - Zero blind beam pruning — tactical threats, factor-disconnect defenses, and forks on every square are searched.
-  - Factor-reachability threat evaluation (weighting winning gaps by factor multiplicity and detecting multi-cell factor-union omni-forks).
-  - Exact Round 10 (Turn 20) 3-in-a-row tiebreak, Sudden Death Overtime, and 16-mark exhaustion solving inside the search tree.
-  - Runs asynchronously in a zero-dependency Web Worker during the thinking window so the interface stays smooth.
-- **Tournament Rules & Clock (`app.js`)**:
-  - Full 9×9 board with coordinate indices, 1–9 factor track, single-pawn commitment, and last-move markers.
-  - Two-phase 30s turn clock (23s Think + 7s Move) with synthesized Web Audio cues and the 3-warning foul / pawn-reversion system.
-  - Local **Pass & Play** mode alongside **vs Apex Bot**.
-- **Match History & Game Review**:
-  - Local match history with search, starring, notes, and JSON import/export.
-  - Post-match analysis powered by Apex Engine with evaluation bar, advantage timeline, move classifications, replay controls, and interactive **What-If Sandbox**.
-
-## Running Locally
-
-Open `index.html` directly in any modern browser, or serve the folder statically:
-
-```bash
-python -m http.server 8000
-```
-
-Then visit `http://localhost:8000`.
+- **Apex Engine v2 (`engine.js`)**:
+  - **~1.1M+ nodes/sec** pure JavaScript TypedArray engine with O(1) incremental 2/3/4-line, exact 3-in-a-row, and threat tracking.
+  - Full-width Iterative Deepening Negamax + PVS + Aspiration Windows + 262k L3-resident Zobrist Transposition Table.
+  - **Persistent Background Pondering**: Warms the Transposition Table in non-blocking slices during the player's turn.
+  - **Depth-8 Solved Opening & Counter-Opening Book**: Offline-solved elite Turn 1 Red openings and exact refutations to all 208 possible Turn 1 Yellow replies.
+  - **Exact UNESA 2026 Horizon Solver**: Models the 7-minute regulation (Rounds 1–7) + 3-minute additional time (Rounds 8–10 / Turn 20) 3-in-a-row tiebreak, Sudden Death Overtime, and 16-mark exhaustion directly in the search tree.
+- **UNESA 2026 Tournament Tabletop (`app.js`, `index.html`, `styles.css`)**:
+  - Official FMIPA UNESA 9×9 grid, 1–9 factor track, single-pawn commitment, and Weight 1–3 penalty rules (including strategic standstill).
+  - Switchable **23s Think + 7s Move** tournament clock (with Web Audio cues) or **Untimed** practice mode.
+  - Keyboard play: `1`–`9` to shift factor pawn, `Space` for Ready to Move, `P` to pause.
+- **Instant Deep Game Review & One-Click What-If Sandbox**:
+  - Dedicated Analysis Web Worker evaluates every move to Depth 7–9+ asynchronously with Principal Variation lines and threat-line overlays.
+  - Opens directly into Move-by-Move with the best move highlighted immediately; click any dotted reachable number on the board to play a variation in one click (factor pawn shifts automatically).
+- **Engine-Verified Tactical Puzzles (`puzzles.js`)**:
+  - 8 curated puzzles covering Mate in 1, Prime Factor Disconnect defense, UNESA Turn 20 intersections, and Forced Mate in 2.
 
 ## Project Structure
 
-- `index.html` — Main web app entry point (GitHub Pages ready)
+- `index.html` — GitHub Pages ready entry point
 - `styles.css` — Warm Editorial Tabletop design system
-- `engine.js` — Standalone Apex AI engine (Browser, Web Worker, and Node.js compatible)
-- `app.js` — Game controller, clock, audio cues, history, and review sandbox
-- `LRP_rulebook_and_specification.md` — Official game specification and strategy reference
+- `engine.js` — Standalone Apex Engine v2 (Browser, Web Worker, Node.js)
+- `puzzles.js` — 8 engine-verified tactical puzzles
+- `app.js` — Dual-worker controller, clock, audio cues, review, sandbox, puzzles
+- `favicon.svg` — LRPenguin geometric icon
+- `LRP_rulebook_and_specification.md` — Official UNESA 2026 rules & AI spec

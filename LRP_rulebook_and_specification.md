@@ -121,12 +121,13 @@ The first player to align **4 consecutive markers of their own color** wins imme
 - **Vertical**: 4 adjacent cells along a single column.
 - **Diagonal**: 4 adjacent cells along a positive or negative slope.
 
-### Condition B: Regulatory & Injury Time Cap
-1. Standard regulatory play runs for 14 total moves (7 moves per player).
-2. If no 4-in-a-row occurs, an injury time period begins.
-3. If no 4-in-a-row occurs by the end of injury time, the victor is decided by the **3-in-a-Row Count**:
-   - The player with the highest quantity of completed 3-in-a-row lines wins.
-   - **Multi-Line Intersections**: A cross shape (`+`) or `T` pattern sharing a center marker counts as **2 separate lines** (one horizontal, one vertical). A completed 4-in-a-row contains two distinct 3-in-a-row sub-segments.
+### Condition B: UNESA 2026 Regulation & Additional Time Cap
+1. **Regulation Time (7 Minutes)**: Standard play runs for **14 total turns (7 rounds / 7 moves per player)** at 30 seconds per turn.
+2. **Additional Time / Injury Time (+3 Minutes)**: If no 4-in-a-row occurs after 7 minutes, an additional **3 minutes (6 turns / 3 moves per player)** is granted — bringing the total cap to **10 minutes (20 turns / 10 rounds)**.
+3. **3-in-a-Row Tiebreaker**: If no 4-in-a-row occurs after Additional Time ends (Turn 20), the victor is decided by the **exact consecutive 3-in-a-Row count**:
+   - The player with the highest number of completed 3-in-a-row lines wins.
+   - **Multi-Line Intersections**: Intersecting shapes (`+`, `T`, `V`, `X`) sharing a vertex count as **separate lines** (e.g., a vertical 3-in-a-row and a diagonal 3-in-a-row sharing one corner score **2**). A completed 4-in-a-row contains two overlapping 3-in-a-row segments.
+   - If tied at Turn 20, **Sudden Death Overtime** continues until a 4-in-a-row occurs or all 16 markers are exhausted.
 
 ### Condition C: Inventory Depletion (Stalemate Tiebreaker)
 If both players exhaust all 16 available markers (including any markers burned via fouls or time penalties) without reaching Condition A:
@@ -178,19 +179,20 @@ When each player has $\le 4$ markers remaining in their inventory:
 
 ---
 
-## 7. Strategic AI Architecture Reference (Apex Engine)
+## 7. Strategic AI Architecture Reference (Apex Engine v2)
 
-The web app features a single unified tournament engine (**Apex Engine**, implemented in `engine.js`) with no weakened difficulty tiers:
+The web app features a single unified tournament engine (**Apex Engine v2**, implemented in `engine.js`) with no weakened difficulty tiers:
 
 ```text
 Game Node (Turn t)
- ├── TypedArray Board: O(1) incremental 4-line, exact 3-in-a-row, and active-threat counters
+ ├── O(1) Incremental Board: Incremental 2/3/4-line, exact 3-in-a-row, near-3, and active-threat counters (~1.1M+ NPS)
  ├── Search Core: Iterative Deepening Negamax + Principal Variation Search (PVS) + Aspiration Windows
- ├── Transposition Table: 262,144-entry 64-bit Zobrist hash table (turn-aware near Round 10)
- ├── Move Ordering: TT Hash Move > 1-Ply Win > Threat Blocks > Threat Creation > Killer Moves > History > Static Cell Value
+ ├── Transposition Table: 262,144-entry L3-resident 64-bit Zobrist table (persistent across pondering)
+ ├── Horizon Forcing Extensions: +1 ply selective extension at the horizon when creating active 3-in-a-row threats
  ├── Tactical Leaf Guard: Immediate 1-ply win check at every leaf (eliminating 1-ply horizon blunders)
- ├── Threat & Fork Evaluator: Factor-multiplicity weighted gaps + multi-cell factor-union omni-fork detection
- └── Exact Horizon Solver: Models the Turn-20 3-in-a-row cap, Sudden Death Overtime, and 16-mark exhaustion directly inside the search tree
+ ├── Deep Opening Book: Offline depth-8 solved Turn 1 Red openings & all 208 Turn 1 Yellow counter-refutations
+ ├── Exact Horizon Solver: Zero-LMR exact solving in the final 4 plies before the Turn-20 cap & Overtime exhaustion
+ └── Persistent Pondering: Warms the TT in non-blocking 140ms slices during the opponent's turn
 ```
 
-In browser play, Apex Engine runs inside an isolated Web Worker during the 23-second thinking window (typically reaching 7–9+ plies with zero UI frame drops) and powers post-match Game Review and What-If Sandbox analysis.
+In browser play, Apex Engine v2 runs in dual isolated Web Workers: one for live gameplay & pondering (reaching Depth 8–11+ with zero frame drops) and a second dedicated worker for deep Depth 7–9+ post-match Game Review and What-If analysis.

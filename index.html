@@ -4,8 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Rumah Perkalian — Tournament Strategy Board</title>
-  <meta name="description" content="Rumah Perkalian: two-player deterministic multiplication board game featuring the Apex tournament search engine.">
+  <title>LRPenguin — Rumah Perkalian</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="description" content="LRPenguin: Rumah Perkalian UNESA 2026 tournament board game powered by the Apex Engine.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,10 +18,12 @@
   <header class="site-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">×</div>
+        <div class="brand-mark" aria-hidden="true">
+          <img src="favicon.svg" alt="" width="34" height="34" style="border-radius:6px; display:block;">
+        </div>
         <div>
-          <h1 class="brand-title">Rumah Perkalian</h1>
-          <div class="brand-sub">Tournament Rules · 23s Think + 7s Move</div>
+          <h1 class="brand-title">LRPenguin</h1>
+          <div class="brand-sub">Rumah Perkalian · UNESA 2026 Rules</div>
         </div>
       </div>
 
@@ -29,6 +32,13 @@
           <button id="btn-mode-ai" class="seg-btn active" onclick="setGameMode('ai')">vs Apex Bot</button>
           <button id="btn-mode-pvp" class="seg-btn" onclick="setGameMode('pvp')">Pass &amp; Play</button>
         </div>
+
+        <button class="btn btn-outline" onclick="openPuzzlesModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          Puzzles
+        </button>
 
         <button class="btn btn-outline" onclick="openHistoryModal()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -127,6 +137,9 @@
             <button class="factor-btn" data-factor="8" onclick="onFactorClicked(8)"><span>8</span><div class="pawn-slot"></div></button>
             <button class="factor-btn" data-factor="9" onclick="onFactorClicked(9)"><span>9</span><div class="pawn-slot"></div></button>
           </div>
+          <div class="kbd-hints">
+            <span><span class="kbd">1</span>–<span class="kbd">9</span> shift pawn · <span class="kbd">Space</span> ready · <span class="kbd">P</span> pause</span>
+          </div>
         </div>
       </div>
     </section>
@@ -197,7 +210,11 @@
       <div class="card clock-card">
         <div class="clock-head">
           <div class="clock-title-group">
-            <span class="clock-title">Turn Clock</span>
+            <span class="clock-title">Clock</span>
+            <div class="clock-mode-toggle" role="group" aria-label="Clock mode">
+              <button id="btn-clock-timed" class="clock-mode-btn active" onclick="setClockMode('timed')">23+7s</button>
+              <button id="btn-clock-untimed" class="clock-mode-btn" onclick="setClockMode('untimed')">Untimed</button>
+            </div>
             <button id="btn-toggle-audio" class="btn-icon" onclick="toggleAudioSound()" title="Toggle sound cues" aria-label="Toggle sound cues">
               <svg id="sound-icon-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -214,7 +231,7 @@
           <span id="current-phase-pill" class="phase-badge">Think · 23s</span>
         </div>
 
-        <div class="timers-grid">
+        <div class="timers-grid" id="timers-grid-row">
           <div id="think-phase-box" class="timer-box active-think">
             <span class="timer-label">1. Think</span>
             <span id="think-timer-val" class="timer-digits">23</span>
@@ -227,7 +244,7 @@
           </div>
         </div>
 
-        <div class="progress-track">
+        <div class="progress-track" id="progress-track-row">
           <div id="phase-progress-bar" class="progress-fill" style="width: 100%;"></div>
         </div>
 
@@ -265,8 +282,8 @@
         <div class="rules-body">
           <div><strong>Objective:</strong> Connect 4 consecutive markers horizontally, vertically, or diagonally.</div>
           <div><strong>Single Pawn Commitment:</strong> Move only your pawn to a different number once per turn; claim any open cell matching the product.</div>
-          <div><strong>Warnings (Max 3):</strong> Failing to complete a move inside the 7s window incurs +2 warnings and burns 1 marker (reverts pawn if moved without placing). 3 warnings = immediate forfeit.</div>
-          <div><strong>10-Round Limit &amp; Overtime:</strong> After Round 10 (Turn 20), highest 3-in-a-row count wins. If tied, Sudden Death Overtime continues until a 4-in-a-row or all 16 markers are exhausted.</div>
+          <div><strong>UNESA 2026 Penalties (Max 3 Weight):</strong> Failing to move a pawn (including strategic standstill) or missing placement inside the 7s window incurs +2 penalty weight and burns 1 unused marker. Reaching 3 penalty weight = immediate loss.</div>
+          <div><strong>UNESA 2026 Time Cap:</strong> 7 minutes regulation (Rounds 1–7, 14 turns) plus 3 minutes additional time (Rounds 8–10, 6 turns) if no 4-in-a-row occurs. After Turn 20, highest exact 3-in-a-row count wins (intersecting lines count separately). Ties enter Sudden Death Overtime until 4-in-a-row or all 16 markers are exhausted.</div>
         </div>
       </details>
     </aside>
@@ -433,8 +450,13 @@
           <!-- Right Review Panel -->
           <div class="review-side-col">
             <div class="segmented" style="width:100%;">
-              <button id="tab-review-summary" class="seg-btn active" style="flex:1;" onclick="showReviewSummary()">Match Overview</button>
-              <button id="tab-review-stepper" class="seg-btn" style="flex:1;" onclick="startMoveReview()">Move-by-Move</button>
+              <button id="tab-review-stepper" class="seg-btn active" style="flex:1;" onclick="startMoveReview()">Move-by-Move</button>
+              <button id="tab-review-summary" class="seg-btn" style="flex:1;" onclick="showReviewSummary()">Match Summary</button>
+            </div>
+
+            <div id="analysis-progress-bar" class="analysis-progress hidden">
+              <span id="analysis-progress-text">Deep Apex Analysis...</span>
+              <span id="analysis-depth-badge" class="mono" style="font-weight:700; color:var(--accent);">Depth 8</span>
             </div>
 
             <div class="review-box">
@@ -446,7 +468,7 @@
             </div>
 
             <!-- Overview Tab -->
-            <div id="review-summary-view" style="display:flex; flex-direction:column; gap:12px;">
+            <div id="review-summary-view" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
               <div class="review-box">
                 <div class="review-box-title"><span>Match Summary</span></div>
                 <p id="coach-summary-msg" style="font-size:12.5px; color:var(--ink-secondary);"></p>
@@ -489,7 +511,7 @@
             </div>
 
             <!-- Move-by-Move Tab -->
-            <div id="review-stepper-view" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+            <div id="review-stepper-view" style="display:flex; flex-direction:column; gap:12px;">
               <div class="review-box">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
                   <span id="stepper-badge" class="badge-pill" style="background:var(--accent-soft); color:var(--accent);">Best Move</span>
@@ -497,12 +519,19 @@
                 </div>
                 <p id="stepper-commentary" style="font-size:12.5px; color:var(--ink-secondary);"></p>
 
-                <div id="stepper-best-move-box" style="margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm); background:var(--accent-soft); border:1px solid var(--accent-border); display:flex; align-items:center; justify-content:space-between; font-size:11.5px;">
-                  <span><strong>Apex Best:</strong> <span id="stepper-best-move-text" class="mono">—</span></span>
-                  <span id="stepper-best-tag" style="font-size:10px; font-weight:700; color:var(--accent);">BEST</span>
+                <div id="stepper-best-move-box" style="margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm); background:var(--accent-soft); border:1px solid var(--accent-border); font-size:11.5px;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span><strong>Apex Best:</strong> <span id="stepper-best-move-text" class="mono">—</span></span>
+                    <span id="stepper-best-tag" class="mono" style="font-size:10px; font-weight:700; color:var(--accent);">Depth —</span>
+                  </div>
+                  <div id="stepper-pv-line" class="pv-line"></div>
                 </div>
 
-                <div style="display:flex; gap:8px; margin-top:10px;">
+                <div style="font-size:11px; color:var(--ink-muted); margin-top:8px;">
+                  Click any dotted number on the board to play a variation directly (pawn shifts automatically).
+                </div>
+
+                <div style="display:flex; gap:8px; margin-top:8px;">
                   <button id="btn-try-engine-move" class="btn btn-accent" style="flex:1;" onclick="tryEngineMoveInWhatIf()">Try Apex Line</button>
                   <button id="btn-start-whatif" class="btn btn-outline" onclick="toggleWhatIfMode()">
                     <span id="whatif-toggle-label">What-If Sandbox</span>
@@ -652,12 +681,79 @@
     </div>
   </div>
 
+  <!-- Tactical Puzzles Modal -->
+  <div id="puzzles-modal" class="modal-backdrop hidden">
+    <div class="modal-panel modal-xl">
+      <div class="modal-header">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="modal-title">Tactical Puzzles</h2>
+            <span id="puzzle-progress-pill" class="result-chip" style="padding:2px 8px;">0 / 8 Solved</span>
+          </div>
+          <div class="modal-sub">Engine-verified UNESA 2026 tactics · Click any reachable cell directly to solve</div>
+        </div>
+        <button class="btn-icon" onclick="closePuzzlesModal()" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="review-layout">
+          <div class="review-board-col">
+            <div class="review-player-strip">
+              <div class="player-identity">
+                <span id="puzzle-turn-swatch" class="player-swatch red"></span>
+                <span id="puzzle-header-title">Diagonal Closer</span>
+              </div>
+              <span id="puzzle-category-badge" class="player-tag">Mate in 1</span>
+            </div>
+
+            <div class="review-board-row" style="max-width:440px;">
+              <div id="puzzle-grid-container" class="review-grid"></div>
+            </div>
+
+            <div class="review-factor-box" style="max-width:440px;">
+              <div class="review-factor-head">
+                <span>FACTOR TRACK (AUTO-SHIFTS ON BOARD CLICK)</span>
+                <span id="puzzle-factors-status" class="mono">Red: 3 × Yellow: 7</span>
+              </div>
+              <div id="puzzle-factor-track" class="review-factor-track"></div>
+            </div>
+          </div>
+
+          <div class="review-side-col">
+            <div class="review-box">
+              <div class="review-box-title">
+                <span id="puzzle-turn-meta">Turn 9 · Red to Move</span>
+                <span id="puzzle-index-label" class="mono">1 / 8</span>
+              </div>
+              <p id="puzzle-prompt-text" style="font-size:13px; color:var(--ink); font-weight:500;"></p>
+              <div id="puzzle-feedback-box" class="puzzle-feedback hidden" style="margin-top:10px;"></div>
+              <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+                <button class="btn btn-outline" onclick="showPuzzleHint()">Hint</button>
+                <button class="btn btn-outline" onclick="revealPuzzleSolution()">Show Solution</button>
+                <button class="btn btn-outline" onclick="resetCurrentPuzzle()">Retry</button>
+                <button class="btn btn-accent" style="margin-left:auto;" onclick="stepPuzzle(1)">Next Puzzle</button>
+              </div>
+            </div>
+
+            <div class="review-box">
+              <div class="review-box-title"><span>All Puzzles</span></div>
+              <div id="puzzle-list-container" class="puzzle-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite">
     <span id="toast-msg"></span>
   </div>
 
   <script src="engine.js"></script>
+  <script src="puzzles.js"></script>
   <script src="app.js"></script>
 </body>
 
