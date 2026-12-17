@@ -25,7 +25,8 @@
     getThreatLines,
     evaluatePositionForReview,
     getCounterAnalysis,
-    checkMoveSafety
+    checkMoveSafety,
+    getEloProfile
   } = window.LRPEngine;
 
   // Deteksi perangkat seluler atau RAM/CPU terbatas agar tetap lancar 60fps
@@ -58,6 +59,8 @@
   let aiStarter = 'player';  // 'player' | 'bot' | 'random'
   let aiStartedAsRed = false;
   let aiStandingUsed = false;
+  const BOT_ELO_STORAGE_KEY = 'lrp_bot_elo_v1';
+  let botElo = 1600;
 
   let pendingFirstTurnStage = 'red_factor';
   let targetProduct = null;
@@ -286,15 +289,20 @@
 
         if (msg.type === 'turn1') {
           activeMoveToken++;
-          const result = LRPEngine.findBestTurn1Opening(msg.params.timeLimitMs, msg.params.searchDepth);
+          const result = LRPEngine.findBestTurn1Opening(
+            msg.params.timeLimitMs,
+            msg.params.searchDepth,
+            msg.params.targetElo || 2600
+          );
           self.postMessage({ type: 'result', id: msg.id, result });
         } else if (msg.type === 'move') {
           activeMoveToken++;
           const myToken = activeMoveToken;
           const totalBudget = msg.params.timeLimitMs || 1500;
           const targetMaxDepth = msg.params.maxDepth || 11;
+          const reqElo = msg.params.targetElo || 2600;
 
-          if (totalBudget <= 1300 || targetMaxDepth <= 8) {
+          if (reqElo < 2600 || totalBudget <= 1300 || targetMaxDepth <= 8) {
             const result = LRPEngine.findBestMove(msg.params);
             self.postMessage({ type: 'result', id: msg.id, result });
             return;
@@ -501,6 +509,7 @@
 
   function startBackgroundPondering() {
     if (!isGameStarted || isGameOver || gameMode !== 'ai' || isAITurn()) return;
+    if (botElo < 2400) return;
     if (redFactor === null || yellowFactor === null) return;
     const w = ensureGameWorker();
     if (!w) return;
@@ -723,23 +732,86 @@
     document.getElementById('btn-start-random').classList.toggle('active', choice === 'random');
   }
 
+  function loadSavedBotElo() {
+    try {
+      const v = parseInt(localStorage.getItem(BOT_ELO_STORAGE_KEY), 10);
+      if (v >= 800 && v <= 2600) return Math.round(v / 100) * 100;
+    } catch (e) { /* noop */ }
+    return 1600;
+  }
+
+  function getEloDescription(elo) {
+    if (elo >= 2600) return 'Apex Penuh (Maksimal). Pencarian Kedalaman 11-12, buku pembukaan S-tier, dan taktik diam darurat.';
+    if (elo >= 2400) return 'Level Grandmaster Apex. Buku pembukaan elit dan kalkulasi dalam dengan kesalahan sangat minim.';
+    if (elo >= 2000) return 'Setara Finalis UNESA. Pembukaan turnamen tajam, jarang blunder, dan kuat menghitung deret tiga Giliran 20.';
+    if (elo >= 1600) return 'Setara Semifinalis UNESA. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.';
+    if (elo >= 1200) return 'Pembukaan kreatif dan bervariasi ala klub. Menutup ancaman 1 langkah, tapi masih bisa dijebak garpu dan putus faktor prima.';
+    return 'Pembukaan sangat kreatif dan acak di seluruh papan. Sering lengah pada faktor pembagi; cocok untuk melatih adik mencari celah.';
+  }
+
+  function getBotShortName() {
+    return botElo >= 2600 ? 'Bot Apex' : `Bot ${botElo}`;
+  }
+
+  function setBotElo(val, silent = false) {
+    const prof = getEloProfile(parseInt(val, 10) || 1600);
+    botElo = prof.elo;
+    try { localStorage.setItem(BOT_ELO_STORAGE_KEY, String(botElo)); } catch (e) { /* noop */ }
+
+    const sSlider = document.getElementById('start-elo-slider');
+    const sideSlider = document.getElementById('side-elo-slider');
+    if (sSlider) sSlider.value = String(botElo);
+    if (sideSlider) sideSlider.value = String(botElo);
+
+    const badgeTxt = `${botElo} · ${prof.tier}`;
+    const sBadge = document.getElementById('start-elo-badge');
+    if (sBadge) {
+      sBadge.textContent = badgeTxt;
+      sBadge.classList.toggle('is-max', botElo >= 2600);
+    }
+    const sideBadge = document.getElementById('side-elo-badge');
+    if (sideBadge) sideBadge.textContent = badgeTxt;
+
+    const desc = document.getElementById('start-elo-desc');
+    if (desc) desc.textContent = getEloDescription(botElo);
+
+    const presetBtns = document.querySelectorAll('.elo-preset-btn');
+    presetBtns.forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.elo, 10) === botElo);
+    });
+
+    const startBotBtn = document.getElementById('btn-start-bot');
+    if (startBotBtn) startBotBtn.textContent = getBotShortName();
+
+    updatePlayerLabels();
+    if (!silent && isGameStarted && !isGameOver && gameMode === 'ai') {
+      showToast(`Rating bot diubah ke ${botElo} (${prof.tier}).`);
+    }
+  }
+
   function showStartOverlay() {
     const overlay = document.getElementById('start-overlay');
     const kicker = document.getElementById('start-kicker');
     const label = document.getElementById('start-mode-label');
     const desc = document.getElementById('start-mode-desc');
     const whoRow = document.getElementById('who-starts-row');
+    const eloGroup = document.getElementById('elo-picker-group');
+    const sideEloRow = document.getElementById('side-elo-row');
 
     if (gameMode === 'ai') {
       kicker.textContent = 'Mesin Apex v2';
-      label.textContent = 'Main Lawan Apex';
-      desc.textContent = 'Mesin pencari penuh dengan pembukaan teruji, taktik kunci faktor, dan hitungan tepat sampai Giliran 20.';
+      label.textContent = 'Main Lawan Bot';
+      desc.textContent = 'Geser rating ELO sesuai level latihanmu, dari pembukaan kreatif pemula sampai kekuatan penuh Apex.';
       whoRow.style.display = 'flex';
+      if (eloGroup) eloGroup.style.display = 'flex';
+      if (sideEloRow) sideEloRow.style.display = 'flex';
     } else {
       kicker.textContent = 'Papan Lokal';
       label.textContent = 'Main 2 Pemain';
       desc.textContent = 'Dua pemain bergantian di satu layar memakai aturan resmi UNESA 2026 (7 menit + 3 menit tambahan).';
       whoRow.style.display = 'none';
+      if (eloGroup) eloGroup.style.display = 'none';
+      if (sideEloRow) sideEloRow.style.display = 'none';
     }
     overlay.classList.remove('hidden');
   }
@@ -757,7 +829,7 @@
     aiStartedAsRed = (gameMode === 'ai' && goFirst === 'bot');
     currentPlayer = RED;
 
-    const starterName = aiStartedAsRed ? 'Bot Apex' : 'Pemain 1';
+    const starterName = aiStartedAsRed ? getBotShortName() : 'Pemain 1';
     playBeep(660, 0.12, 'triangle');
     showToast(`Laga dimulai. ${starterName} jalan duluan sebagai Merah.`);
 
@@ -835,11 +907,15 @@
       p1Label.textContent = 'Pemain 1 (Merah)'; p1Badge.textContent = 'Pemain'; p1Badge.className = 'player-tag';
       p2Label.textContent = 'Pemain 2 (Kuning)'; p2Badge.textContent = 'Pemain'; p2Badge.className = 'player-tag';
     } else if (aiStartedAsRed) {
-      p1Label.textContent = 'Bot Apex (Merah)'; p1Badge.textContent = 'Apex'; p1Badge.className = 'player-tag bot-tag';
+      const bName = getBotShortName();
+      const bTag = botElo >= 2600 ? 'Apex 2600' : `ELO ${botElo}`;
+      p1Label.textContent = `${bName} (Merah)`; p1Badge.textContent = bTag; p1Badge.className = 'player-tag bot-tag';
       p2Label.textContent = 'Kamu (Kuning)'; p2Badge.textContent = 'Pemain'; p2Badge.className = 'player-tag';
     } else {
+      const bName = getBotShortName();
+      const bTag = botElo >= 2600 ? 'Apex 2600' : `ELO ${botElo}`;
       p1Label.textContent = 'Kamu (Merah)'; p1Badge.textContent = 'Pemain'; p1Badge.className = 'player-tag';
-      p2Label.textContent = 'Bot Apex (Kuning)'; p2Badge.textContent = 'Apex'; p2Badge.className = 'player-tag bot-tag';
+      p2Label.textContent = `${bName} (Kuning)`; p2Badge.textContent = bTag; p2Badge.className = 'player-tag bot-tag';
     }
   }
 
@@ -1002,14 +1078,17 @@
     const aiWarns = aiPlayer === RED ? redWarnings : yellowWarnings;
 
     const isTurn1Red = (turnCount === 1 && aiStartedAsRed);
+    const eloProf = getEloProfile(botElo);
     const budgetMs = urgentSync
       ? (IS_LOW_END ? 260 : 380)
-      : (IS_LOW_END
-          ? (clockMode === 'untimed' ? 700 : 900)
-          : (clockMode === 'untimed' ? 1200 : 5500));
+      : (!eloProf.isFullApex
+          ? (eloProf.elo >= 2200 ? 750 : (eloProf.elo >= 1600 ? 420 : 220))
+          : (IS_LOW_END
+              ? (clockMode === 'untimed' ? 700 : 900)
+              : (clockMode === 'untimed' ? 1200 : 5500)));
 
     const params = isTurn1Red
-      ? { timeLimitMs: urgentSync ? 300 : 800, searchDepth: 7 }
+      ? { timeLimitMs: urgentSync ? 300 : 800, searchDepth: 7, targetElo: botElo }
       : {
           grid: cloneGrid(grid),
           player: aiPlayer,
@@ -1020,17 +1099,18 @@
           yellowMarksLeft,
           isOvertime,
           timeLimitMs: budgetMs,
-          maxDepth: IS_LOW_END ? 9 : (clockMode === 'timed' ? 12 : 11),
-          canStandingExploit: (!aiStandingUsed && aiWarns === 0),
-          useBook: true
+          maxDepth: !eloProf.isFullApex ? eloProf.depth : (IS_LOW_END ? 9 : (clockMode === 'timed' ? 12 : 11)),
+          canStandingExploit: (eloProf.allowStanding && !aiStandingUsed && aiWarns === 0),
+          useBook: true,
+          targetElo: botElo
         };
 
     const w = urgentSync ? null : ensureGameWorker();
     if (!w) {
       configureMemory(IS_LOW_END);
-      setEngineTelemetry(true, 'Apex menghitung...', '...');
+      setEngineTelemetry(true, `${getBotShortName()} menghitung...`, '...');
       const result = isTurn1Red
-        ? findBestTurn1Opening(params.timeLimitMs, params.searchDepth)
+        ? findBestTurn1Opening(params.timeLimitMs, params.searchDepth, params.targetElo)
         : findBestMove(params);
       aiPendingMove = result;
       aiSearchInFlight = false;
@@ -1901,12 +1981,14 @@
   }
 
   function finalizeAndSaveCurrentMatch(winner, winnerName, reason) {
-    const p1Title = gameMode === 'ai' ? (aiStartedAsRed ? 'Bot Apex (Merah)' : 'Kamu (Merah)') : 'Pemain 1 (Merah)';
-    const p2Title = gameMode === 'ai' ? (aiStartedAsRed ? 'Kamu (Kuning)' : 'Bot Apex (Kuning)') : 'Pemain 2 (Kuning)';
+    const bName = getBotShortName();
+    const p1Title = gameMode === 'ai' ? (aiStartedAsRed ? `${bName} (Merah)` : 'Kamu (Merah)') : 'Pemain 1 (Merah)';
+    const p2Title = gameMode === 'ai' ? (aiStartedAsRed ? 'Kamu (Kuning)' : `${bName} (Kuning)`) : 'Pemain 2 (Kuning)';
 
     const record = {
       id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       timestamp: Date.now(),
+      botElo: gameMode === 'ai' ? botElo : null,
       dateStr: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
       timeStr: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
       gameMode,
@@ -4510,6 +4592,7 @@
     setGameMode,
     setClockMode,
     setStarter,
+    setBotElo,
     startGame,
     restartGame,
     skipToMovingPhase,
@@ -4595,6 +4678,7 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     initBoardDOM();
+    setBotElo(loadSavedBotElo(), true);
     setupImportDropzone();
   });
 })();

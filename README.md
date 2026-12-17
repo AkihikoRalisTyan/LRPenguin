@@ -6,7 +6,8 @@ Semua perhitungan mesin berjalan lokal di browser pemain (client-side Web Worker
 
 ## Fitur Utama
 
-### Apex Engine v2 (`engine.js`)
+### Apex Engine v2 & Penggeser ELO (`engine.js`)
+- Penggeser rating ELO bergaya Chess.com (`800` sampai `2600 Apex Penuh`): di ELO rendah (`800-1500`), bot memakai pembukaan kreatif yang bervariasi untuk melatih pemain mengeksploitasi kesalahan faktor; di `1600-2300` meniru gaya Semifinalis hingga Finalis UNESA; di `2600` menjalankan kekuatan penuh Apex tanpa kompromi.
 - Kecepatan pencarian sekitar 1,1 juta node per detik dengan TypedArray murni dan pelacakan inkremental O(1) untuk garis 2, 3, dan 4 beruntun serta ancaman aktif.
 - Algoritma Iterative Deepening Negamax, Principal Variation Search (PVS), Aspiration Windows, dan 64-bit Zobrist Transposition Table.
 - Memori adaptif untuk perangkat ringan: alokasi Transposition Table dilakukan hanya saat mesin mulai mencari (1,1 MB pada ponsel atau perangkat RAM <= 4 GB, dan 4,5 MB pada desktop).

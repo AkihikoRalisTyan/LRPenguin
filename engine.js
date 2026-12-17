@@ -270,6 +270,56 @@
 
   // Precomputed Deep Opening Book (populated via offline multi-threaded solver)
   const OPENING_BOOK_RED = [[4,1,4,3],[7,6,5,6],[5,5,5,3],[9,6,3,4],[5,2,5,2]];
+  // Real UNESA 2025-2026 tournament openings for 1800-2300 ELO bots
+  const OPENING_POOL_TOURNAMENT = [
+    [4,1,4,3],[7,6,5,6],[5,5,5,3],[9,6,3,4],[5,2,5,2],
+    [7,4,2,3],[5,7,4,5],[6,4,4,2],[6,9,3,4],[6,7,3,2],[6,3,4,1],[1,4,4,3]
+  ];
+  // Creative, varied club openings (1200-1700 ELO) with exploitable factor orders
+  const OPENING_POOL_CREATIVE = [
+    [5,7,4,5],[4,6,4,2],[3,6,4,1],[6,6,7,5],[4,7,2,3],[3,4,6,5],
+    [4,5,1,4],[6,5,2,1],[3,9,6,4],[3,5,2,6],[2,7,5,4],[3,7,3,5],
+    [5,8,6,1],[7,7,1,5],[2,3,2,4],[2,4,3,3],[6,7,5,6],[4,3,4,7],
+    [6,8,7,2],[3,8,2,5],[2,9,1,2],[4,9,7,5]
+  ];
+
+  function getEloProfile(elo) {
+    const e = Math.max(800, Math.min(2600, Math.round((elo || 2600) / 100) * 100));
+    if (e >= 2600) {
+      return {
+        elo: 2600, isFullApex: true, tier: 'Apex Penuh',
+        depth: 12, noise: 0, bookChance: 1, allowStanding: true,
+        allowInstantBlunder: 0, missWinChance: 0, openingPool: 'apex'
+      };
+    }
+    const t = (e - 800) / 1700; // 0.0 at 800 -> 1.0 at 2500
+    let tier = 'Pemula';
+    if (e >= 2400) tier = 'Grandmaster';
+    else if (e >= 2000) tier = 'Finalis UNESA';
+    else if (e >= 1600) tier = 'Semifinalis UNESA';
+    else if (e >= 1200) tier = 'Pemain Klub';
+
+    let depth = 2;
+    if (e >= 2400) depth = 7;
+    else if (e >= 2200) depth = 6;
+    else if (e >= 1900) depth = 5;
+    else if (e >= 1500) depth = 4;
+    else if (e >= 1100) depth = 3;
+
+    // Smoothly decaying human-like evaluation noise
+    const noise = Math.round(2500 * Math.pow(1 - t, 2.25) + 35);
+    const bookChance = e >= 2300 ? 0.88 : (e >= 2000 ? 0.65 : (e >= 1700 ? 0.35 : 0));
+    const allowInstantBlunder = e >= 1300 ? 0 : (e >= 1100 ? 0.11 : (e >= 900 ? 0.20 : 0.28));
+    const missWinChance = e <= 900 ? 0.10 : 0;
+    const openingPool = e >= 2400 ? 'apex' : (e >= 1800 ? 'tournament' : (e >= 1200 ? 'creative' : 'wild'));
+
+    return {
+      elo: e, isFullApex: false, tier,
+      depth, noise, bookChance,
+      allowStanding: e >= 2300,
+      allowInstantBlunder, missWinChance, openingPool
+    };
+  }
   const COUNTER_BOOK_YELLOW = {"9_4_7_5":517,"2_9_7_6":201,"3_6_7_6":599,"6_3_7_6":760,"9_2_7_6":517,"6_8_7_7":760,"8_6_7_7":109,"7_8_7_8":275,"8_7_7_8":266,"2_5_8_0":616,"5_2_8_0":453,"1_8_8_1":363,"2_4_8_1":616,"4_2_8_1":120,"8_1_8_1":266,"3_9_8_2":671,"9_3_8_2":517,"2_7_8_3":201,"7_2_8_3":515,"4_7_8_4":120,"7_4_8_4":446,"1_6_8_5":678,"2_3_8_5":201,"3_2_8_5":686,"6_1_8_5":760,"4_8_8_6":120,"8_4_8_6":111,"6_9_8_7":618,"9_6_8_7":617,"2_6_8_8":354,"3_4_8_8":599,"4_3_8_8":120,"6_2_8_8":760,"8_8_0_0":111,"3_8_0_1":599,"4_6_0_1":192,"6_4_0_1":760,"8_3_0_1":111,"1_5_0_2":121,"5_1_0_2":453,"2_8_0_3":354,"4_4_0_3":120,"8_2_0_3":281,"5_9_0_4":453,"9_5_0_4":517,"2_9_0_5":201,"3_6_0_5":599,"6_3_0_5":618,"9_2_0_5":517,"8_9_0_6":111,"9_8_0_6":517,"4_9_0_7":192,"6_6_0_7":618,"9_4_0_7":517,"1_8_0_8":363,"2_4_0_8":452,"4_2_0_8":120,"8_1_0_8":281,"1_4_1_0":121,"2_2_1_0":354,"4_1_1_0":192,"1_9_1_1":363,"3_3_1_1":787,"9_1_1_1":517,"2_9_1_2":201,"3_6_1_2":787,"6_3_1_2":760,"9_2_1_2":114,"8_3_4_2":579,"1_4_4_3":762,"2_2_4_3":354,"4_1_4_3":588,"1_1_4_4":363,"5_7_4_5":453,"7_5_4_5":660,"1_5_4_6":363,"5_1_4_6":209,"2_6_4_7":354,"3_4_4_7":671,"4_3_4_7":192,"6_2_4_7":760,"9_9_4_8":517,"5_7_5_0":453,"7_5_5_0":779,"1_3_5_1":363,"3_1_5_1":599,"2_5_5_2":616,"5_2_5_2":453,"5_5_5_3":608,"2_7_5_4":201,"7_2_5_4":275,"7_9_5_5":275,"9_7_5_5":708,"6_7_5_6":221,"7_6_5_6":446,"1_9_5_7":121,"3_3_5_7":671,"9_1_5_7":708,"5_9_5_8":453,"9_5_5_8":517,"2_8_6_0":354,"4_4_6_0":120,"8_2_6_0":281,"5_8_6_1":608,"8_5_6_1":111,"1_6_6_2":363,"2_3_6_2":616,"3_2_6_2":686,"6_1_6_2":760,"1_2_6_3":363,"2_1_6_3":616,"3_9_6_4":599,"9_3_6_4":517,"2_6_6_5":354,"3_4_6_5":671,"4_3_6_5":120,"6_2_6_5":103,"8_9_6_6":111,"9_8_6_6":114,"4_7_6_7":192,"7_4_6_7":446,"1_4_6_8":121,"2_2_6_8":354,"4_1_6_8":509,"1_7_7_0":363,"7_1_7_0":446,"4_8_7_1":120,"8_4_7_1":281,"6_8_7_2":760,"8_6_7_2":109,"1_6_7_3":363,"2_3_7_3":616,"3_2_7_3":599,"6_1_7_3":760,"5_8_7_4":608,"8_5_7_4":109,"4_9_7_5":120,"6_6_7_5":618,"7_8_1_3":515,"8_7_1_3":109,"4_5_1_4":120,"5_4_1_4":453,"7_7_1_5":515,"1_2_1_6":363,"2_1_1_6":201,"3_7_1_7":671,"7_3_1_7":446,"6_9_1_8":347,"9_6_1_8":617,"7_9_2_0":515,"9_7_2_0":517,"5_6_2_1":453,"6_5_2_1":596,"1_3_2_2":447,"3_1_2_2":787,"4_7_2_3":120,"7_4_2_3":660,"1_6_2_4":121,"2_3_2_4":201,"3_2_2_4":686,"6_1_2_4":760,"3_8_2_5":599,"4_6_2_5":418,"6_4_2_5":596,"8_3_2_5":111,"3_5_2_6":671,"5_3_2_6":453,"5_6_2_7":453,"6_5_2_7":760,"3_8_2_8":599,"4_6_2_8":120,"6_4_2_8":618,"8_3_2_8":111,"3_5_3_0":671,"5_3_3_0":453,"1_8_3_1":363,"2_4_3_1":766,"4_2_3_1":120,"8_1_3_1":266,"6_7_3_2":760,"7_6_3_2":779,"1_8_3_3":363,"2_4_3_3":616,"4_2_3_3":588,"8_1_3_3":472,"6_9_3_4":618,"9_6_3_4":301,"3_7_3_5":686,"7_3_3_5":211,"1_9_3_6":363,"3_3_3_6":686,"9_1_3_6":199,"1_7_3_7":678,"7_1_3_7":446,"2_8_3_8":354,"4_4_3_8":192,"8_2_3_8":472,"2_6_4_0":354,"3_4_4_0":671,"4_3_4_0":509,"6_2_4_0":760,"2_9_4_1":616,"3_6_4_1":671,"6_3_4_1":760,"9_2_4_1":617,"3_8_4_2":599,"4_6_4_2":302,"6_4_4_2":760};
 
   class EngineBoard {
@@ -1012,8 +1062,13 @@
       useBook = true,
       startDepth = 1,
       keepGeneration = false,
-      seedScore = null
+      seedScore = null,
+      targetElo = 2600
     } = params;
+
+    if (targetElo < 2600) {
+      return findEloCalibratedMove(params);
+    }
 
     const board = new EngineBoard();
     board.loadFromMatrix(grid);
@@ -1339,7 +1394,192 @@
     };
   }
 
-  function findBestTurn1Opening(timeLimitMs = 950, searchDepth = 6) {
+  function findEloCalibratedMove(params) {
+    const {
+      grid,
+      player,
+      curFac,
+      oppFac,
+      turnCount = 2,
+      redMarksLeft = 16,
+      yellowMarksLeft = 16,
+      isOvertime = false,
+      timeLimitMs = 700,
+      useBook = true,
+      targetElo = 1600
+    } = params;
+
+    const prof = getEloProfile(targetElo);
+    const board = new EngineBoard();
+    board.loadFromMatrix(grid);
+
+    const myMarksLeft = player === RED ? redMarksLeft : yellowMarksLeft;
+    const oppMarksLeft = player === RED ? yellowMarksLeft : redMarksLeft;
+    const oppSide = player === RED ? YELLOW : RED;
+
+    // Counter-Opening Book usage scales with ELO
+    if (useBook && prof.bookChance > 0 && turnCount === 2 && player === YELLOW &&
+        board.redMarksPlaced === 1 && board.yelMarksPlaced === 0 && Math.random() < prof.bookChance) {
+      let redCi = -1;
+      for (let i = 0; i < 81; i++) {
+        if (board.grid[i] === RED) { redCi = i; break; }
+      }
+      if (redCi !== -1) {
+        const key = `${oppFac}_${curFac}_${(redCi / 9) | 0}_${redCi % 9}`;
+        const packed = COUNTER_BOOK_YELLOW[key];
+        if (packed) {
+          const bf = (packed / 81) | 0;
+          const bci = packed - bf * 81;
+          if (bf !== curFac && board.grid[bci] === EMPTY && CELL_VAL[bci] === bf * oppFac) {
+            return {
+              factor: bf, r: (bci / 9) | 0, c: bci % 9,
+              cell: { r: (bci / 9) | 0, c: bci % 9 },
+              product: bf * oppFac, score: 0, depth: prof.depth, nodes: 1,
+              fromBook: true, elo: prof.elo,
+              pv: [{ factor: bf, r: (bci / 9) | 0, c: bci % 9, product: bf * oppFac, player }]
+            };
+          }
+        }
+      }
+    }
+
+    const rootMoves = new Uint16Array(MAX_MOVES);
+    const count = board.generateMoves(curFac, oppFac, rootMoves);
+    if (count === 0) return null;
+
+    const instantWin = board.findImmediateWin(player, curFac, oppFac);
+    if (instantWin !== 0 && Math.random() >= prof.missWinChance) {
+      const f = (instantWin / 81) | 0;
+      const ci = instantWin - f * 81;
+      return {
+        factor: f, r: (ci / 9) | 0, c: ci % 9,
+        cell: { r: (ci / 9) | 0, c: ci % 9 },
+        product: f * oppFac, score: WIN_SCORE, depth: 1, nodes: 1, elo: prof.elo,
+        pv: [{ factor: f, r: (ci / 9) | 0, c: ci % 9, product: f * oppFac, player }]
+      };
+    }
+
+    ensureTT();
+    searchGen = (searchGen + 1) & 255;
+    if (searchGen === 0) searchGen = 1;
+    killer1.fill(0);
+    killer2.fill(0);
+
+    const ctx = createSearchContext();
+    ctx.startTime = Date.now();
+    const budget = Math.min(timeLimitMs, prof.elo >= 2200 ? 750 : (prof.elo >= 1600 ? 420 : 220));
+    ctx.deadline = ctx.startTime + Math.max(60, budget);
+
+    // Score every root move at calibrated shallow depth
+    const candidates = [];
+    const evalDepth = Math.max(1, prof.depth - 1);
+    for (let i = 0; i < count; i++) {
+      const mv = rootMoves[i];
+      const f = (mv / 81) | 0;
+      const ci = mv - f * 81;
+      const won = board.place(ci, player);
+      let val;
+      if (won) {
+        val = WIN_SCORE;
+      } else {
+        const oppImm = board.findImmediateWin(oppSide, oppFac, f);
+        if (oppImm !== 0) {
+          val = -WIN_SCORE + 2;
+        } else if (myMarksLeft - 1 <= 0 && oppMarksLeft <= 0) {
+          const my3 = player === RED ? board.red3Runs : board.yel3Runs;
+          const opp3 = player === RED ? board.yel3Runs : board.red3Runs;
+          val = my3 > opp3 ? TIEBREAK_WIN : (my3 < opp3 ? -TIEBREAK_WIN : 0);
+        } else if (turnCount === 20 && player === YELLOW && !isOvertime) {
+          const my3 = board.yel3Runs, opp3 = board.red3Runs;
+          val = my3 > opp3 ? TIEBREAK_WIN : (my3 < opp3 ? -TIEBREAK_WIN : 0);
+        } else if (ctx.aborted || Date.now() >= ctx.deadline) {
+          val = -board.evaluate(oppSide, oppFac, f, turnCount + 1, oppMarksLeft, myMarksLeft - 1, isOvertime);
+        } else {
+          val = -negamax(
+            board, evalDepth, -INF, INF,
+            oppSide, oppFac, f,
+            turnCount + 1, oppMarksLeft, myMarksLeft - 1,
+            isOvertime, 1, 1, ctx
+          );
+        }
+      }
+      board.unplace(ci, player);
+      candidates.push({ mv, f, ci, val, isImmediateBlunder: val <= -(WIN_SCORE - 10) });
+    }
+
+    const safe = candidates.filter(c => !c.isImmediateBlunder);
+    const pool = (safe.length > 0 && Math.random() >= prof.allowInstantBlunder) ? safe : candidates;
+
+    // Apply human-like triangular noise + slight early-game creativity on lower ELO
+    const earlyCreativeBoost = (turnCount <= 4 && prof.elo <= 1500) ? 1.35 : 1.0;
+    let chosen = pool[0];
+    let bestNoisy = -INF;
+    for (let i = 0; i < pool.length; i++) {
+      const c = pool[i];
+      const triNoise = (Math.random() - Math.random()) * prof.noise * earlyCreativeBoost;
+      // Preserve forced wins cleanly when found by 1600+
+      const effNoise = (c.val >= WIN_SCORE - 500 && prof.elo >= 1400) ? 0 : triNoise;
+      const noisy = c.val + effNoise;
+      if (noisy > bestNoisy) {
+        bestNoisy = noisy;
+        chosen = c;
+      }
+    }
+
+    const r = (chosen.ci / 9) | 0;
+    const c = chosen.ci % 9;
+    return {
+      factor: chosen.f, r, c,
+      cell: { r, c },
+      product: chosen.f * oppFac,
+      score: chosen.val,
+      depth: prof.depth,
+      nodes: ctx.nodes,
+      elo: prof.elo,
+      pv: [{ factor: chosen.f, r, c, product: chosen.f * oppFac, player }]
+    };
+  }
+
+  function findBestTurn1Opening(timeLimitMs = 950, searchDepth = 6, targetElo = 2600) {
+    const prof = getEloProfile(targetElo);
+
+    if (prof.openingPool === 'wild') {
+      // Creative playground: any legal Turn 1 opening across the board (weighted slightly toward inner 7x7)
+      const allCands = [];
+      for (let f1 = 1; f1 <= 9; f1++) {
+        for (let f2 = 1; f2 <= 9; f2++) {
+          const pts = PRODUCT_CELLS_RC[f1 * f2] || [];
+          for (let i = 0; i < pts.length; i++) {
+            const pt = pts[i];
+            const inner = (pt.r >= 1 && pt.r <= 7 && pt.c >= 1 && pt.c <= 7);
+            allCands.push([f1, f2, pt.r, pt.c]);
+            if (inner) allCands.push([f1, f2, pt.r, pt.c]); // 2x weight for playable mid-board squares
+          }
+        }
+      }
+      const pick = allCands[Math.floor(Math.random() * allCands.length)];
+      return {
+        isOpeningTurn1: true, f1: pick[0], f2: pick[1], prod: pick[0] * pick[1],
+        cell: { r: pick[2], c: pick[3] }, score: 0, depth: prof.depth, nodes: 1, fromBook: true, elo: prof.elo
+      };
+    }
+
+    if (prof.openingPool === 'creative') {
+      const pick = OPENING_POOL_CREATIVE[Math.floor(Math.random() * OPENING_POOL_CREATIVE.length)];
+      return {
+        isOpeningTurn1: true, f1: pick[0], f2: pick[1], prod: pick[0] * pick[1],
+        cell: { r: pick[2], c: pick[3] }, score: 0, depth: prof.depth, nodes: 1, fromBook: true, elo: prof.elo
+      };
+    }
+
+    if (prof.openingPool === 'tournament') {
+      const pick = OPENING_POOL_TOURNAMENT[Math.floor(Math.random() * OPENING_POOL_TOURNAMENT.length)];
+      return {
+        isOpeningTurn1: true, f1: pick[0], f2: pick[1], prod: pick[0] * pick[1],
+        cell: { r: pick[2], c: pick[3] }, score: 0, depth: prof.depth, nodes: 1, fromBook: true, elo: prof.elo
+      };
+    }
+
     if (OPENING_BOOK_RED.length > 0) {
       const pick = OPENING_BOOK_RED[Math.floor(Math.random() * OPENING_BOOK_RED.length)];
       return {
@@ -1351,7 +1591,8 @@
         score: 0,
         depth: 8,
         nodes: 1,
-        fromBook: true
+        fromBook: true,
+        elo: 2600
       };
     }
 
@@ -1667,6 +1908,7 @@
     evaluatePositionForReview,
     getCounterBookMove,
     getCounterAnalysis,
-    checkMoveSafety
+    checkMoveSafety,
+    getEloProfile
   };
 });

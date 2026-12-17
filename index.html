@@ -112,6 +112,22 @@
               <div id="start-mode-label" class="start-title">Main Lawan Apex</div>
               <p id="start-mode-desc" class="start-desc">Mesin pencari penuh dengan pembukaan teruji, taktik kunci faktor, dan hitungan tepat sampai Giliran 20.</p>
 
+              <div id="elo-picker-group" class="elo-picker">
+                <div class="elo-picker-head">
+                  <span class="starter-label" style="margin:0;">Rating Bot (ELO)</span>
+                  <span id="start-elo-badge" class="elo-badge">1600 · Semifinalis UNESA</span>
+                </div>
+                <input id="start-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
+                <div class="elo-presets">
+                  <button type="button" class="elo-preset-btn" data-elo="1000" onclick="setBotElo(1000)">1000</button>
+                  <button type="button" class="elo-preset-btn" data-elo="1400" onclick="setBotElo(1400)">1400</button>
+                  <button type="button" class="elo-preset-btn" data-elo="1800" onclick="setBotElo(1800)">1800</button>
+                  <button type="button" class="elo-preset-btn" data-elo="2100" onclick="setBotElo(2100)">2100</button>
+                  <button type="button" class="elo-preset-btn" data-elo="2600" onclick="setBotElo(2600)">2600 Apex</button>
+                </div>
+                <div id="start-elo-desc" class="elo-desc">Setara Semifinalis UNESA. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
+              </div>
+
               <div id="who-starts-row" class="starter-group">
                 <span class="starter-label">Jalan Pertama (Merah)</span>
                 <div class="segmented">
@@ -285,7 +301,7 @@
         </div>
       </div>
 
-      <!-- Mode Pelatih & Kebiasaan -->
+      <!-- Mode Pelatih & Pengatur ELO -->
       <div class="card coach-card">
         <div class="coach-card-head">
           <div>
@@ -293,6 +309,13 @@
             <div id="coach-stats-line" class="coach-card-sub">Blunder dicegah: 0 · Rata gerak: -</div>
           </div>
           <button id="btn-coach-toggle" class="coach-pill-btn" onclick="toggleCoachMode()">Mati</button>
+        </div>
+        <div id="side-elo-row" class="side-elo-row">
+          <div class="side-elo-head">
+            <span class="side-elo-label">Rating Bot</span>
+            <span id="side-elo-badge" class="mono side-elo-val">1600 · Semifinalis UNESA</span>
+          </div>
+          <input id="side-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
         </div>
       </div>
 
