@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rumah Perkalian — Tournament Strategy Board</title>
+  <meta name="description" content="Rumah Perkalian: two-player deterministic multiplication board game featuring the Apex tournament search engine.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <!-- Top Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">×</div>
+        <div>
+          <h1 class="brand-title">Rumah Perkalian</h1>
+          <div class="brand-sub">Tournament Rules · 23s Think + 7s Move</div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="segmented" role="group" aria-label="Game mode">
+          <button id="btn-mode-ai" class="seg-btn active" onclick="setGameMode('ai')">vs Apex Bot</button>
+          <button id="btn-mode-pvp" class="seg-btn" onclick="setGameMode('pvp')">Pass &amp; Play</button>
+        </div>
+
+        <button class="btn btn-outline" onclick="openHistoryModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          History
+        </button>
+
+        <button class="btn btn-primary" onclick="restartGame()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          New Game
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Column: Status Bar, 9x9 Board, Factor Track -->
+    <section class="board-column" aria-label="Game board">
+      <div class="card status-bar">
+        <div class="turn-indicator">
+          <span id="turn-dot" class="turn-dot is-red"></span>
+          <div class="turn-meta">
+            <span id="turn-text" class="turn-player">Player 1 (Red)</span>
+            <span id="turn-action-hint" class="turn-hint">Select a mode and start the match.</span>
+          </div>
+        </div>
+
+        <div class="equation-pill" aria-label="Current multiplication">
+          <span id="eq-red" class="eq-red">—</span>
+          <span class="eq-op">×</span>
+          <span id="eq-yellow" class="eq-yellow">—</span>
+          <span class="eq-op">=</span>
+          <span id="eq-result" class="eq-res">—</span>
+        </div>
+      </div>
+
+      <div class="card board-shell">
+        <div class="board-top-bar">
+          <span class="board-label">Multiplication Board · 9×9</span>
+          <span id="board-lock-status-badge" class="lock-pill">
+            <span class="lock-pill-dot"></span>
+            <span id="board-lock-text">Locked · Thinking</span>
+          </span>
+        </div>
+
+        <div class="board-wrapper">
+          <div class="board-grid-frame">
+            <div class="coord-cols" id="coord-cols" aria-hidden="true"></div>
+            <div class="coord-rows" id="coord-rows" aria-hidden="true"></div>
+            <div id="grid-container" class="board-grid" role="grid" aria-label="9 by 9 product grid"></div>
+          </div>
+
+          <!-- Start Overlay -->
+          <div id="start-overlay" class="start-overlay">
+            <div class="start-dialog">
+              <div class="start-kicker" id="start-kicker">Apex Engine</div>
+              <div id="start-mode-label" class="start-title">Play vs Apex Bot</div>
+              <p id="start-mode-desc" class="start-desc">Full-width iterative deepening engine with factor-lock tactics and exact Turn 20 tiebreak solving.</p>
+
+              <div id="who-starts-row" class="starter-group">
+                <span class="starter-label">First Move (Red)</span>
+                <div class="segmented">
+                  <button id="btn-start-player" class="seg-btn active" onclick="setStarter('player')">You</button>
+                  <button id="btn-start-bot" class="seg-btn" onclick="setStarter('bot')">Apex Bot</button>
+                  <button id="btn-start-random" class="seg-btn" onclick="setStarter('random')">Random</button>
+                </div>
+              </div>
+
+              <button class="btn btn-accent" style="width:100%; padding:10px 14px;" onclick="startGame()">
+                Start Match
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Factor Track -->
+        <div class="factor-section">
+          <div class="factor-header">
+            <span class="factor-title">Factor Track · 1 to 9</span>
+            <span id="factor-step-guide" class="factor-guide">Waiting for move window</span>
+          </div>
+          <div class="factor-track" id="factor-track">
+            <button class="factor-btn" data-factor="1" onclick="onFactorClicked(1)"><span>1</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="2" onclick="onFactorClicked(2)"><span>2</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="3" onclick="onFactorClicked(3)"><span>3</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="4" onclick="onFactorClicked(4)"><span>4</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="5" onclick="onFactorClicked(5)"><span>5</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="6" onclick="onFactorClicked(6)"><span>6</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="7" onclick="onFactorClicked(7)"><span>7</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="8" onclick="onFactorClicked(8)"><span>8</span><div class="pawn-slot"></div></button>
+            <button class="factor-btn" data-factor="9" onclick="onFactorClicked(9)"><span>9</span><div class="pawn-slot"></div></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: HUD, Clock, Log, Rules -->
+    <aside class="sidebar" aria-label="Match controls and telemetry">
+      <div class="players-stack">
+        <!-- Player 1 (Red) -->
+        <div id="card-p1" class="card player-card active-red">
+          <div class="player-card-head">
+            <div class="player-identity">
+              <span class="player-swatch red"></span>
+              <span id="p1-label" class="player-name">You (Red)</span>
+            </div>
+            <span id="p1-type-badge" class="player-tag">Human</span>
+          </div>
+          <div class="player-stats">
+            <div>
+              <div class="stat-k">Marks</div>
+              <div id="red-marks-count" class="stat-v red">16</div>
+            </div>
+            <div>
+              <div class="stat-k">Burned</div>
+              <div id="red-forfeit-count" class="stat-v">0</div>
+            </div>
+            <div>
+              <div class="stat-k">3-in-Row</div>
+              <div id="red-threes-count" class="stat-v">0</div>
+            </div>
+            <div>
+              <div class="stat-k">Warns</div>
+              <div id="red-warnings" class="stat-v warn">0/3</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Player 2 (Yellow) -->
+        <div id="card-p2" class="card player-card">
+          <div class="player-card-head">
+            <div class="player-identity">
+              <span class="player-swatch yellow"></span>
+              <span id="p2-label" class="player-name">Apex Bot (Yellow)</span>
+            </div>
+            <span id="p2-type-badge" class="player-tag bot-tag">Apex</span>
+          </div>
+          <div class="player-stats">
+            <div>
+              <div class="stat-k">Marks</div>
+              <div id="yellow-marks-count" class="stat-v yellow">16</div>
+            </div>
+            <div>
+              <div class="stat-k">Burned</div>
+              <div id="yellow-forfeit-count" class="stat-v">0</div>
+            </div>
+            <div>
+              <div class="stat-k">3-in-Row</div>
+              <div id="yellow-threes-count" class="stat-v">0</div>
+            </div>
+            <div>
+              <div class="stat-k">Warns</div>
+              <div id="yellow-warnings" class="stat-v warn">0/3</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Phase Clock -->
+      <div class="card clock-card">
+        <div class="clock-head">
+          <div class="clock-title-group">
+            <span class="clock-title">Turn Clock</span>
+            <button id="btn-toggle-audio" class="btn-icon" onclick="toggleAudioSound()" title="Toggle sound cues" aria-label="Toggle sound cues">
+              <svg id="sound-icon-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <svg id="sound-icon-off" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </button>
+          </div>
+          <span id="current-phase-pill" class="phase-badge">Think · 23s</span>
+        </div>
+
+        <div class="timers-grid">
+          <div id="think-phase-box" class="timer-box active-think">
+            <span class="timer-label">1. Think</span>
+            <span id="think-timer-val" class="timer-digits">23</span>
+            <span class="timer-sub">Board locked</span>
+          </div>
+          <div id="move-phase-box" class="timer-box">
+            <span class="timer-label">2. Move</span>
+            <span id="move-timer-val" class="timer-digits">7</span>
+            <span class="timer-sub">Action window</span>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div id="phase-progress-bar" class="progress-fill" style="width: 100%;"></div>
+        </div>
+
+        <div id="engine-telemetry" class="engine-telemetry">
+          <span><span id="engine-dot" class="engine-telemetry-dot"></span><span id="engine-status-text">Apex Engine ready</span></span>
+          <span id="engine-depth-text" class="mono">—</span>
+        </div>
+
+        <div class="clock-actions">
+          <button id="btn-skip-think" class="btn btn-accent" onclick="skipToMovingPhase()">Ready to Move</button>
+          <button id="btn-toggle-pause" class="btn btn-outline" onclick="toggleTimer()">Pause</button>
+          <button id="btn-forfeit" class="btn btn-danger-ghost" onclick="openForfeitModal()">Forfeit</button>
+        </div>
+      </div>
+
+      <!-- Match Log -->
+      <div class="card log-card">
+        <div class="log-head">
+          <span class="log-title">Match Notation</span>
+          <span id="total-turns-label" class="turn-counter">Round 1/10 · Turn 1</span>
+        </div>
+        <div id="move-log" class="log-list">
+          <div class="log-empty">Select a mode and press Start Match.</div>
+        </div>
+      </div>
+
+      <!-- Rules Reference (Clean Accordion) -->
+      <details class="card rules-card">
+        <summary class="rules-summary">
+          <span>Tournament Rules &amp; Penalties</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </summary>
+        <div class="rules-body">
+          <div><strong>Objective:</strong> Connect 4 consecutive markers horizontally, vertically, or diagonally.</div>
+          <div><strong>Single Pawn Commitment:</strong> Move only your pawn to a different number once per turn; claim any open cell matching the product.</div>
+          <div><strong>Warnings (Max 3):</strong> Failing to complete a move inside the 7s window incurs +2 warnings and burns 1 marker (reverts pawn if moved without placing). 3 warnings = immediate forfeit.</div>
+          <div><strong>10-Round Limit &amp; Overtime:</strong> After Round 10 (Turn 20), highest 3-in-a-row count wins. If tied, Sudden Death Overtime continues until a 4-in-a-row or all 16 markers are exhausted.</div>
+        </div>
+      </details>
+    </aside>
+  </main>
+
+  <!-- Game Over Modal -->
+  <div id="game-over-modal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="dialog-center">
+        <span id="modal-chip" class="result-chip red">Victory</span>
+        <div>
+          <h2 id="modal-title" class="start-title">Red Wins</h2>
+          <p id="modal-desc" class="start-desc" style="margin-top:4px;">Connected 4 markers in a line.</p>
+        </div>
+        <div class="stats-grid-2">
+          <div>Total Turns: <strong id="stat-moves">0</strong></div>
+          <div>Red 3s: <strong id="stat-red3">0</strong></div>
+          <div>Yellow 3s: <strong id="stat-yellow3">0</strong></div>
+          <div>Burned Marks: <strong id="stat-penalties">0</strong></div>
+        </div>
+        <div class="stack-actions">
+          <button class="btn btn-accent" onclick="reviewCurrentGameFromModal()">Review &amp; Analyze Match</button>
+          <button id="modal-restart-btn" class="btn btn-primary" onclick="onModalRestartClicked()">Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Forfeit Confirmation Modal -->
+  <div id="forfeit-modal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="dialog-center">
+        <span class="result-chip danger">Forfeit</span>
+        <div>
+          <h2 class="start-title">Forfeit Match?</h2>
+          <p id="forfeit-modal-desc" class="start-desc" style="margin-top:4px;">Opponent will be awarded victory.</p>
+        </div>
+        <div id="forfeit-ai-actions" class="stack-actions">
+          <button class="btn btn-danger" onclick="executeForfeit('player')">Confirm Forfeit</button>
+          <button class="btn btn-outline" onclick="closeForfeitModal()">Continue Playing</button>
+        </div>
+        <div id="forfeit-pvp-actions" class="stack-actions hidden">
+          <button class="btn btn-danger-ghost" onclick="executeForfeit(1)">Player 1 (Red) Forfeits</button>
+          <button class="btn btn-outline" onclick="executeForfeit(2)">Player 2 (Yellow) Forfeits</button>
+          <button class="btn btn-outline" onclick="closeForfeitModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Match History Modal -->
+  <div id="history-modal" class="modal-backdrop hidden">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Match History</h2>
+          <div id="history-stats-subtitle" class="modal-sub">0 matches</div>
+        </div>
+        <button class="btn-icon" onclick="closeHistoryModal()" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="toolbar">
+        <input id="history-search" class="input" type="text" placeholder="Search titles, notes, dates..." oninput="renderHistoryList()">
+        <div class="segmented">
+          <button id="btn-filter-all" class="seg-btn active" onclick="setHistoryFilter('all')">All</button>
+          <button id="btn-filter-starred" class="seg-btn" onclick="setHistoryFilter('starred')">Starred</button>
+        </div>
+        <button class="btn btn-outline" onclick="openExportModal()">Export</button>
+        <button class="btn btn-outline" onclick="openImportModal()">Import</button>
+        <button class="btn btn-danger-ghost" onclick="clearUnstarredHistory()">Purge Unstarred</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="history-list-container" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Review & What-If Sandbox Modal -->
+  <div id="game-review-modal" class="modal-backdrop hidden">
+    <div class="modal-panel modal-xl">
+      <div class="modal-header">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="modal-title">Game Review</h2>
+            <span id="review-result-badge" class="result-chip red" style="padding:2px 8px;">Red Won</span>
+            <button id="review-star-btn" class="star-btn" onclick="toggleCurrentReviewStar()" title="Star match">☆</button>
+          </div>
+          <div id="review-subtitle" class="modal-sub">vs Apex Bot · 14 Turns</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-outline" onclick="shareCurrentReviewMatch()">Share</button>
+          <button class="btn btn-danger-ghost" onclick="deleteCurrentReviewMatch()">Delete</button>
+          <button class="btn btn-outline" onclick="openHistoryFromReview()">History</button>
+          <button class="btn-icon" onclick="closeGameReview()" aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="review-layout">
+          <!-- Left Review Board -->
+          <div class="review-board-col">
+            <div id="review-whatif-banner" class="whatif-banner hidden">
+              <div>
+                <div style="font-weight:700;">What-If Sandbox · <span id="whatif-turn-badge">Red's Turn</span></div>
+                <div id="whatif-step-info" style="font-size:11px; color:#d6d3d1;">Click a factor below, then a highlighted cell.</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-accent" style="padding:5px 10px;" onclick="playWhatIfBotMove()">Apex Reply</button>
+                <button class="btn btn-outline" style="padding:5px 10px; background:transparent; color:#fff; border-color:#57534e;" onclick="exitWhatIfMode()">Exit</button>
+              </div>
+            </div>
+
+            <div class="review-player-strip">
+              <div class="player-identity">
+                <span class="player-swatch yellow"></span>
+                <span id="review-p2-name">Apex Bot (Yellow)</span>
+              </div>
+              <span id="review-p2-acc-pill" class="acc-pill yellow">0.0%</span>
+            </div>
+
+            <div class="review-board-row">
+              <div class="eval-bar" title="Engine Advantage">
+                <div id="eval-bar-yellow" class="eval-bar-yellow" style="height:50%;">
+                  <span id="eval-score-text" class="eval-score-label">0.0</span>
+                </div>
+                <div id="eval-bar-red" class="eval-bar-red"></div>
+              </div>
+              <div id="review-grid-container" class="review-grid"></div>
+            </div>
+
+            <div class="review-factor-box">
+              <div class="review-factor-head">
+                <span>FACTOR TRACK</span>
+                <span id="review-factors-status" class="mono">Red: — × Yellow: —</span>
+              </div>
+              <div id="review-factor-track" class="review-factor-track"></div>
+            </div>
+
+            <div class="playback-bar">
+              <button class="pb-btn" onclick="jumpReviewStep(-1)" title="Start">&lt;&lt;</button>
+              <button class="pb-btn" onclick="stepReview(-1)" title="Previous">&lt;</button>
+              <button id="btn-review-autoplay-board" class="pb-btn pb-play" onclick="toggleReviewAutoplay()">
+                <span id="board-play-text">Play</span>
+              </button>
+              <span id="board-step-display" class="pb-counter">0 / 0</span>
+              <button class="pb-btn" onclick="stepReview(1)" title="Next">&gt;</button>
+              <button class="pb-btn" onclick="jumpReviewStep(currentReviewMatch ? currentReviewMatch.moves.length - 1 : 0)" title="End">&gt;&gt;</button>
+            </div>
+
+            <div class="review-player-strip">
+              <div class="player-identity">
+                <span class="player-swatch red"></span>
+                <span id="review-p1-name">You (Red)</span>
+              </div>
+              <span id="review-p1-acc-pill" class="acc-pill red">0.0%</span>
+            </div>
+          </div>
+
+          <!-- Right Review Panel -->
+          <div class="review-side-col">
+            <div class="segmented" style="width:100%;">
+              <button id="tab-review-summary" class="seg-btn active" style="flex:1;" onclick="showReviewSummary()">Match Overview</button>
+              <button id="tab-review-stepper" class="seg-btn" style="flex:1;" onclick="startMoveReview()">Move-by-Move</button>
+            </div>
+
+            <div class="review-box">
+              <div class="review-box-title">
+                <span>Advantage Timeline</span>
+                <span style="font-weight:500; text-transform:none; letter-spacing:0;">Click any point</span>
+              </div>
+              <div id="review-graph-container" style="height:64px; width:100%;"></div>
+            </div>
+
+            <!-- Overview Tab -->
+            <div id="review-summary-view" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="review-box">
+                <div class="review-box-title"><span>Match Summary</span></div>
+                <p id="coach-summary-msg" style="font-size:12.5px; color:var(--ink-secondary);"></p>
+              </div>
+
+              <div class="acc-cards">
+                <div class="acc-card red">
+                  <div style="font-size:11px; font-weight:700; color:var(--red);">Red Accuracy</div>
+                  <div id="summary-p1-acc" class="acc-card-val">0.0</div>
+                </div>
+                <div class="acc-card yellow">
+                  <div style="font-size:11px; font-weight:700; color:var(--yellow-deep);">Yellow Accuracy</div>
+                  <div id="summary-p2-acc" class="acc-card-val">0.0</div>
+                </div>
+              </div>
+
+              <div class="review-box" style="padding:0; overflow:hidden;">
+                <table class="quality-table">
+                  <thead>
+                    <tr>
+                      <th style="text-align:left;">Move Quality</th>
+                      <th>Red</th>
+                      <th>Yellow</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><span class="q-dot q-brilliant"></span>Brilliant</td><td id="count-brilliant-red">0</td><td id="count-brilliant-yellow">0</td></tr>
+                    <tr><td><span class="q-dot q-great"></span>Great</td><td id="count-great-red">0</td><td id="count-great-yellow">0</td></tr>
+                    <tr><td><span class="q-dot q-best"></span>Best</td><td id="count-best-red">0</td><td id="count-best-yellow">0</td></tr>
+                    <tr><td><span class="q-dot q-excellent"></span>Excellent</td><td id="count-excellent-red">0</td><td id="count-excellent-yellow">0</td></tr>
+                    <tr><td><span class="q-dot q-good"></span>Good</td><td id="count-good-red">0</td><td id="count-good-yellow">0</td></tr>
+                    <tr><td><span class="q-dot q-inaccuracy"></span>Inaccuracy</td><td id="count-inaccuracy-red">0</td><td id="count-inaccuracy-yellow">0</td></tr>
+                    <tr><td><span class="q-dot q-blunder"></span>Blunder</td><td id="count-blunder-red">0</td><td id="count-blunder-yellow">0</td></tr>
+                    <tr><td><span class="q-dot q-pass"></span>Pass / Timeout</td><td id="count-pass-red">0</td><td id="count-pass-yellow">0</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <button class="btn btn-accent" style="width:100%; padding:10px;" onclick="startMoveReview(0)">Inspect Move by Move</button>
+            </div>
+
+            <!-- Move-by-Move Tab -->
+            <div id="review-stepper-view" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="review-box">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                  <span id="stepper-badge" class="badge-pill" style="background:var(--accent-soft); color:var(--accent);">Best Move</span>
+                  <span id="stepper-turn-title" class="mono" style="font-size:11.5px; color:var(--ink-muted);">Turn 1</span>
+                </div>
+                <p id="stepper-commentary" style="font-size:12.5px; color:var(--ink-secondary);"></p>
+
+                <div id="stepper-best-move-box" style="margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm); background:var(--accent-soft); border:1px solid var(--accent-border); display:flex; align-items:center; justify-content:space-between; font-size:11.5px;">
+                  <span><strong>Apex Best:</strong> <span id="stepper-best-move-text" class="mono">—</span></span>
+                  <span id="stepper-best-tag" style="font-size:10px; font-weight:700; color:var(--accent);">BEST</span>
+                </div>
+
+                <div style="display:flex; gap:8px; margin-top:10px;">
+                  <button id="btn-try-engine-move" class="btn btn-accent" style="flex:1;" onclick="tryEngineMoveInWhatIf()">Try Apex Line</button>
+                  <button id="btn-start-whatif" class="btn btn-outline" onclick="toggleWhatIfMode()">
+                    <span id="whatif-toggle-label">What-If Sandbox</span>
+                  </button>
+                </div>
+
+                <div id="whatif-variation-box" class="hidden" style="margin-top:10px; padding:8px 10px; background:var(--surface-muted); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:11px;">
+                  <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:4px;">
+                    <span>Variation Line</span>
+                    <div style="display:flex; gap:8px;">
+                      <button style="font-size:11px; color:var(--ink-secondary); text-decoration:underline;" onclick="undoWhatIfMove()">Undo</button>
+                      <button style="font-size:11px; color:var(--danger); text-decoration:underline;" onclick="exitWhatIfMode()">Reset</button>
+                    </div>
+                  </div>
+                  <div id="whatif-moves-trail" class="mono" style="display:flex; flex-wrap:wrap; gap:4px;"></div>
+                </div>
+              </div>
+
+              <div class="review-box" style="padding:10px 12px;">
+                <div class="review-box-title">
+                  <span>Move Sheet</span>
+                  <span id="stepper-counter-label" class="mono">Move 1</span>
+                </div>
+                <div id="review-moves-list" class="moves-sheet"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="lrp-confirm-modal" class="modal-backdrop z-high hidden">
+    <div class="modal-panel">
+      <div class="dialog-center">
+        <h3 id="confirm-modal-title" class="start-title">Confirm Action</h3>
+        <p id="confirm-modal-desc" class="start-desc"></p>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline" style="flex:1; padding:9px;" onclick="closeConfirmDialog()">Cancel</button>
+          <button id="confirm-modal-action-btn" class="btn btn-danger" style="flex:1; padding:9px;">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Match Note Modal -->
+  <div id="lrp-edit-note-modal" class="modal-backdrop z-high hidden">
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <h3 class="modal-title">Edit Match Details</h3>
+        <button class="btn-icon" onclick="closeEditNoteModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label class="field-label" for="edit-note-title-input">Match Title</label>
+          <input id="edit-note-title-input" class="input" type="text" placeholder="e.g. Tournament Practice Game">
+        </div>
+        <div>
+          <label class="field-label" for="edit-note-body-input">Notes</label>
+          <textarea id="edit-note-body-input" class="input" rows="3" placeholder="Key takeaways, tactical traps, endgame notes..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeEditNoteModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEditNoteModal()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="lrp-export-modal" class="modal-backdrop z-high hidden">
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Export Match History</h3>
+          <div id="export-modal-subtitle" class="modal-sub">Download or copy JSON backup</div>
+        </div>
+        <button class="btn-icon" onclick="closeExportModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body stack-actions">
+        <button class="btn btn-primary" onclick="exportHistoryAction('all')">Download All Matches (.json)</button>
+        <button class="btn btn-outline" onclick="exportHistoryAction('starred')">Download Starred Matches Only (.json)</button>
+        <button class="btn btn-outline" onclick="exportHistoryAction('clipboard')">Copy All to Clipboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Modal -->
+  <div id="lrp-import-modal" class="modal-backdrop z-high hidden">
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Import Match History</h3>
+          <div class="modal-sub">Load JSON file or paste match data</div>
+        </div>
+        <button class="btn-icon" onclick="closeImportModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="segmented" style="width:100%;">
+          <button id="btn-import-tab-file" class="seg-btn active" style="flex:1;" onclick="setImportTab('file')">Upload File</button>
+          <button id="btn-import-tab-text" class="seg-btn" style="flex:1;" onclick="setImportTab('text')">Paste JSON</button>
+        </div>
+
+        <div id="import-panel-file">
+          <div id="import-dropzone" class="dropzone" onclick="document.getElementById('import-file-input').click()">
+            <div style="font-weight:600; color:var(--ink);">Click to choose a .json file or drag it here</div>
+            <div style="font-size:11px; color:var(--ink-muted); margin-top:4px;">Supports single match or full history exports</div>
+            <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" onchange="handleImportFileInput(event)">
+          </div>
+        </div>
+
+        <div id="import-panel-text" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+          <textarea id="import-json-textarea" class="input mono" rows="5" placeholder="Paste exported JSON here..."></textarea>
+          <button class="btn btn-outline" onclick="handleImportTextSubmit()">Inspect JSON</button>
+        </div>
+
+        <div id="import-preview-box" class="hidden review-box" style="display:flex; flex-direction:column; gap:10px;">
+          <div id="import-preview-summary" style="font-size:12px; color:var(--ink);"></div>
+          <div class="segmented" style="width:100%;">
+            <button id="btn-strategy-merge" class="seg-btn active" style="flex:1;" onclick="setImportStrategy('merge')">Merge</button>
+            <button id="btn-strategy-replace" class="seg-btn" style="flex:1;" onclick="setImportStrategy('replace')">Replace All</button>
+          </div>
+          <button class="btn btn-accent" style="width:100%;" onclick="executePendingImport()">Import Matches</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Single Match Modal -->
+  <div id="lrp-share-modal" class="modal-backdrop z-high hidden">
+    <div class="modal-panel modal-md">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Share Match</h3>
+          <div id="share-modal-subtitle" class="modal-sub">Export single game record</div>
+        </div>
+        <button class="btn-icon" onclick="closeShareMatchModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+        <textarea id="share-json-output" class="input mono" rows="6" readonly></textarea>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline" style="flex:1;" onclick="copyShareMatchJSON()">Copy JSON</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="downloadSingleMatchFile()">Download .json</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toast-msg"></span>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
