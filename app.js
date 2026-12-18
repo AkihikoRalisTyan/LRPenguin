@@ -3933,15 +3933,15 @@
   }
 
   const QUALITY_GLYPHS = {
-    brilliant: { sym: '!!', color: '#22c7d6' },
-    great: { sym: '!', color: '#4d94f0' },
-    best: { sym: '★', color: '#6ec046' },
-    excellent: { sym: '✓', color: '#34c29e' },
-    good: { sym: '•', color: '#9ca3af' },
-    book: { sym: 'B', color: '#c49562' },
-    inaccuracy: { sym: '?!', color: '#f5a623' },
-    blunder: { sym: '??', color: '#ef4444' },
-    pass: { sym: '×', color: '#f97316' }
+    brilliant: { sym: '!!', color: '#2db8c7' },
+    great: { sym: '!', color: '#4f8ee0' },
+    best: { sym: '★', color: '#69b344' },
+    excellent: { sym: '✓', color: '#38b092' },
+    good: { sym: '•', color: '#8e959e' },
+    book: { sym: 'B', color: '#c09260' },
+    inaccuracy: { sym: '?!', color: '#e09b2d' },
+    blunder: { sym: '??', color: '#d95353' },
+    pass: { sym: '×', color: '#db7530' }
   };
   const BOOK_BADGE_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;flex-shrink:0;" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
   let lastQualityJump = { key: null, idx: -1 };
