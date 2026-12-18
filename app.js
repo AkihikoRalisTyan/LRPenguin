@@ -6353,6 +6353,522 @@
     });
   }
 
+  const ACADEMY_SRS_KEY = 'lrp_academy_srs_v1';
+  let academyCellEls = [];
+  let academyFactorBtns = [];
+  let academyMode = 'learn'; // 'learn' | 'practice' | 'srs'
+  let academyLessonId = null;
+  let academyDemoIdx = 0;
+  let academyChIdx = 0;
+  let academySRSQueue = [];
+  let academyChSolved = false;
+  let academyChHadWrong = false;
+
+  function loadAcademySRS() {
+    try { const raw = localStorage.getItem(ACADEMY_SRS_KEY); return raw ? JSON.parse(raw) : {}; }
+    catch (e) { return {}; }
+  }
+  function saveAcademySRS(map) {
+    try { localStorage.setItem(ACADEMY_SRS_KEY, JSON.stringify(map)); } catch (e) { /* noop */ }
+  }
+  function recordAcademyResult(chId, isCorrect, firstTry) {
+    const map = loadAcademySRS();
+    const prev = map[chId] || { intervalDays: 0, streak: 0, dueAt: 0, mastered: false };
+    const now = Date.now();
+    const DAY = 86400000;
+    if (isCorrect) {
+      const nextStreak = firstTry ? prev.streak + 1 : 1;
+      const ladder = [1, 3, 7, 21];
+      const nextDays = ladder[Math.min(ladder.length - 1, nextStreak - 1)];
+      map[chId] = { intervalDays: nextDays, streak: nextStreak, dueAt: now + nextDays * DAY, mastered: true };
+    } else {
+      map[chId] = { intervalDays: 1, streak: 0, dueAt: now, mastered: prev.mastered };
+    }
+    saveAcademySRS(map);
+    return map[chId];
+  }
+  function getAcademyData() {
+    return window.LRPAcademy || { modules: [], lessons: [] };
+  }
+  function getDueSRSChallenges() {
+    const { lessons } = getAcademyData();
+    const srs = loadAcademySRS();
+    const now = Date.now();
+    const due = [];
+    for (const ls of lessons) {
+      for (const ch of (ls.challenges || [])) {
+        const rec = srs[ch.id];
+        if (rec && rec.dueAt <= now) due.push({ lesson: ls, ch, dueAt: rec.dueAt });
+      }
+    }
+    due.sort((a, b) => a.dueAt - b.dueAt);
+    return due;
+  }
+  function isLessonMastered(ls, srs) {
+    const list = ls.challenges || [];
+    return list.length > 0 && list.every(ch => srs[ch.id] && srs[ch.id].mastered);
+  }
+  function initAcademyBoardDOM() {
+    const gridEl = document.getElementById('academy-grid-container');
+    if (gridEl && academyCellEls.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const d = document.createElement('div');
+          d.className = 'review-cell';
+          d.textContent = BOARD_DATA[r][c];
+          d.onclick = () => onAcademyCellClicked(r, c);
+          frag.appendChild(d);
+          academyCellEls.push(d);
+        }
+      }
+      gridEl.appendChild(frag);
+    }
+    const trackEl = document.getElementById('academy-factor-track');
+    if (trackEl && academyFactorBtns.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let f = 1; f <= 9; f++) {
+        const d = document.createElement('div');
+        d.className = 'review-factor-btn';
+        d.innerHTML = `<span>${f}</span><div class="pawn-slot" style="height:10px;"></div>`;
+        frag.appendChild(d);
+        academyFactorBtns.push(d);
+      }
+      trackEl.appendChild(frag);
+    }
+  }
+  function drawAcademyArrows(arrows = []) {
+    const svg = document.getElementById('academy-board-svg');
+    if (!svg) return;
+    if (!Array.isArray(arrows) || arrows.length === 0) { svg.innerHTML = ''; return; }
+    const colorMap = { green: ['#1f6f54', 'ac-green'], red: ['#dc2626', 'ac-red'], amber: ['#d97706', 'ac-amber'] };
+    const lines = arrows.map(ar => {
+      const a = cellCenterSVG(ar.from[0], ar.from[1]);
+      const b = cellCenterSVG(ar.to[0], ar.to[1]);
+      const [col, mid] = colorMap[ar.color] || colorMap.green;
+      return makeSvgArrow(a.x, a.y, b.x, b.y, col, mid, Boolean(ar.dashed), 9, 0.85);
+    }).filter(Boolean);
+    if (lines.length === 0) { svg.innerHTML = ''; return; }
+    svg.innerHTML = `<defs>
+      <marker id="ac-green" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1f6f54"/></marker>
+      <marker id="ac-red" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+      <marker id="ac-amber" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/></marker>
+    </defs>${lines.join('')}`;
+  }
+  function openAcademyModal() {
+    closeOpeningBookModal();
+    closePuzzlesModal();
+    initAcademyBoardDOM();
+    showAcademyRoadmap();
+    document.getElementById('academy-modal').classList.remove('hidden');
+  }
+  function closeAcademyModal() {
+    document.getElementById('academy-modal').classList.add('hidden');
+  }
+  function renderAcademyHeaderStats() {
+    const { lessons } = getAcademyData();
+    const srs = loadAcademySRS();
+    const totalCh = lessons.reduce((acc, ls) => acc + (ls.challenges || []).length, 0);
+    const doneCh = lessons.reduce((acc, ls) => acc + (ls.challenges || []).filter(c => srs[c.id] && srs[c.id].mastered).length, 0);
+    const doneLs = lessons.filter(ls => isLessonMastered(ls, srs)).length;
+    const dueCnt = getDueSRSChallenges().length;
+    const pill = document.getElementById('academy-overall-pill');
+    if (pill) pill.textContent = `${doneLs} / ${lessons.length} Bab`;
+    const xp = document.getElementById('academy-xp-text');
+    if (xp) xp.textContent = `${doneCh} / ${totalCh} latihan dikuasai`;
+    const bar = document.getElementById('academy-total-bar');
+    if (bar) bar.style.width = `${totalCh ? Math.round((doneCh / totalCh) * 100) : 0}%`;
+    const srsBtn = document.getElementById('btn-academy-srs');
+    if (srsBtn) srsBtn.textContent = `Ulangi SRS (${dueCnt})`;
+  }
+  function showAcademyRoadmap() {
+    const { modules, lessons } = getAcademyData();
+    const srs = loadAcademySRS();
+    renderAcademyHeaderStats();
+    document.getElementById('academy-roadmap-view').classList.remove('hidden');
+    document.getElementById('academy-lesson-view').classList.add('hidden');
+    const container = document.getElementById('academy-modules-container');
+    if (!container) return;
+    container.innerHTML = modules.map(mod => {
+      const mLessons = lessons.filter(l => l.moduleId === mod.id);
+      const doneCnt = mLessons.filter(l => isLessonMastered(l, srs)).length;
+      const pct = mLessons.length ? Math.round((doneCnt / mLessons.length) * 100) : 0;
+      const rows = mLessons.map(ls => {
+        const chs = ls.challenges || [];
+        const cDone = chs.filter(c => srs[c.id] && srs[c.id].mastered).length;
+        const done = chs.length > 0 && cDone === chs.length;
+        return `<button type="button" class="academy-lesson-row ${done ? 'is-done' : ''}" onclick="openAcademyLesson('${ls.id}')">
+          <span class="academy-lesson-row-title"><strong class="mono">${ls.num}.</strong> ${escapeHtml(ls.title)}</span>
+          <span class="mono" style="font-size:10.5px; color:${done ? 'var(--accent)' : 'var(--ink-muted)'}; flex-shrink:0;">${done ? '✓' : `${cDone}/${chs.length}`} · ${ls.readTime}</span>
+        </button>`;
+      }).join('');
+      return `<div class="academy-mod-card">
+        <div class="academy-mod-head">
+          <div>
+            <span class="badge-pill q-pill-good" style="margin-bottom:4px;">Modul ${mod.num} · ${escapeHtml(mod.level)} (${mod.eloRange})</span>
+            <h3 class="academy-mod-title">${escapeHtml(mod.title)}</h3>
+          </div>
+          <span class="mono" style="font-size:11px; font-weight:700; color:var(--accent);">${doneCnt}/${mLessons.length}</span>
+        </div>
+        <p class="academy-mod-desc">${escapeHtml(mod.desc)}</p>
+        <div class="progress-track" style="height:5px;"><div class="progress-fill" style="width:${pct}%; background:var(--accent);"></div></div>
+        <div class="academy-lesson-list">${rows}</div>
+      </div>`;
+    }).join('');
+  }
+  function resumeAcademyLesson() {
+    const { lessons } = getAcademyData();
+    const srs = loadAcademySRS();
+    const first = lessons.find(ls => !isLessonMastered(ls, srs)) || lessons[0];
+    if (first) openAcademyLesson(first.id);
+  }
+  function getCurrentAcademyLesson() {
+    return getAcademyData().lessons.find(l => l.id === academyLessonId) || null;
+  }
+  function openAcademyLesson(lessonId, startMode = 'learn') {
+    const ls = getAcademyData().lessons.find(l => l.id === lessonId);
+    if (!ls) return;
+    academyLessonId = lessonId;
+    academyDemoIdx = 0;
+    academyChIdx = 0;
+    academySRSQueue = [];
+    document.getElementById('academy-roadmap-view').classList.add('hidden');
+    document.getElementById('academy-lesson-view').classList.remove('hidden');
+    document.getElementById('tab-acad-learn').classList.remove('hidden');
+    setAcademyMode(startMode);
+  }
+  function startAcademySRSReview() {
+    let queue = getDueSRSChallenges();
+    if (queue.length === 0) {
+      const { lessons } = getAcademyData();
+      const srs = loadAcademySRS();
+      const practiced = [];
+      for (const ls of lessons) {
+        for (const ch of (ls.challenges || [])) {
+          if (srs[ch.id]) practiced.push({ lesson: ls, ch, dueAt: srs[ch.id].dueAt });
+        }
+      }
+      if (practiced.length === 0) {
+        showToast('Selesaikan minimal 1 latihan dulu agar SRS bisa menjadwalkan ulangan.');
+        return;
+      }
+      practiced.sort((a, b) => a.dueAt - b.dueAt);
+      queue = practiced.slice(0, 8);
+      showToast('Belum ada yang jatuh tempo. Mengulang latihan terlama.');
+    }
+    academySRSQueue = queue;
+    academyChIdx = 0;
+    academyMode = 'srs';
+    academyLessonId = queue[0].lesson.id;
+    document.getElementById('academy-roadmap-view').classList.add('hidden');
+    document.getElementById('academy-lesson-view').classList.remove('hidden');
+    document.getElementById('tab-acad-learn').classList.add('hidden');
+    document.getElementById('tab-acad-practice').classList.add('active');
+    document.getElementById('academy-learn-panel').classList.add('hidden');
+    document.getElementById('academy-practice-panel').classList.remove('hidden');
+    document.getElementById('academy-demo-bar').classList.add('hidden');
+    renderAcademyChallenge();
+  }
+  function setAcademyMode(mode) {
+    academyMode = mode;
+    const isLearn = mode === 'learn';
+    document.getElementById('tab-acad-learn').classList.toggle('active', isLearn);
+    document.getElementById('tab-acad-practice').classList.toggle('active', !isLearn);
+    document.getElementById('academy-learn-panel').classList.toggle('hidden', !isLearn);
+    document.getElementById('academy-practice-panel').classList.toggle('hidden', isLearn);
+    document.getElementById('academy-demo-bar').classList.toggle('hidden', !isLearn);
+    if (isLearn) renderAcademyLearn();
+    else renderAcademyChallenge();
+  }
+  function renderAcademyLearn() {
+    const ls = getCurrentAcademyLesson();
+    if (!ls) return;
+    const mod = getAcademyData().modules.find(m => m.id === ls.moduleId);
+    document.getElementById('academy-lesson-badge').textContent = `Modul ${mod ? mod.num : 1} · Bab ${ls.num}`;
+    document.getElementById('academy-lesson-time').textContent = ls.readTime || '3 mnt';
+    document.getElementById('academy-lesson-title').textContent = ls.title;
+    document.getElementById('academy-core-idea').textContent = ls.coreIdea;
+    document.getElementById('academy-key-points').innerHTML = (ls.keyPoints || []).map(pt => `<li>${escapeHtml(pt)}</li>`).join('');
+    document.getElementById('academy-common-mistake').textContent = ls.commonMistake || '';
+    document.getElementById('academy-takeaway').textContent = ls.takeaway || '';
+    document.getElementById('tab-acad-practice').textContent = `Praktik (${(ls.challenges || []).length})`;
+    const spBtn = document.getElementById('btn-academy-sparring-learn');
+    if (spBtn) spBtn.classList.toggle('hidden', !ls.sparring);
+    renderAcademyDemoBoard();
+  }
+  function renderAcademyDemoBoard() {
+    const ls = getCurrentAcademyLesson();
+    if (!ls || academyCellEls.length === 0) return;
+    const demos = ls.demo || [];
+    const demoBar = document.getElementById('academy-demo-bar');
+    if (demos.length === 0) {
+      if (demoBar) demoBar.classList.add('hidden');
+      drawAcademyBoardState([], [], null, null, null, [], []);
+      return;
+    }
+    if (demoBar) demoBar.classList.remove('hidden');
+    academyDemoIdx = (academyDemoIdx + demos.length) % demos.length;
+    const d = demos[academyDemoIdx];
+    document.getElementById('academy-demo-caption').textContent = d.caption || '';
+    document.getElementById('academy-demo-counter').textContent = `Demo ${academyDemoIdx + 1} / ${demos.length}`;
+    drawAcademyBoardState(d.red, d.yel, d.rf, d.yf, null, d.highlights || [], d.arrows || []);
+  }
+  function stepAcademyDemo(delta) {
+    const ls = getCurrentAcademyLesson();
+    if (!ls || !ls.demo || ls.demo.length === 0) return;
+    academyDemoIdx = (academyDemoIdx + delta + ls.demo.length) % ls.demo.length;
+    renderAcademyDemoBoard();
+  }
+  function drawAcademyBoardState(redArr, yelArr, rf, yf, activePlayer, highlights = [], arrows = [], wrongCoord = null, revealSol = null) {
+    const g = createEmptyGrid();
+    (redArr || []).forEach(([r, c]) => { g[r][c] = RED; });
+    (yelArr || []).forEach(([r, c]) => { g[r][c] = YELLOW; });
+    const hlMap = new Map();
+    highlights.forEach(h => hlMap.set(`${h.r},${h.c}`, h.kind));
+    const curFac = activePlayer ? (activePlayer === RED ? rf : yf) : null;
+    const oppFac = activePlayer ? (activePlayer === RED ? yf : rf) : null;
+    for (let i = 0; i < 81; i++) {
+      const r = (i / 9) | 0, c = i % 9;
+      const p = g[r][c];
+      const key = `${r},${c}`;
+      let cls = 'review-cell';
+      if (p === RED) cls += ' is-red';
+      else if (p === YELLOW) cls += ' is-yellow';
+      const hk = hlMap.get(key);
+      if (hk === 'good' && p === EMPTY) cls += ' is-recommended';
+      else if (hk === 'good') cls += ' is-active';
+      else if (hk === 'bad' && p === EMPTY) cls += ' is-wrong-attempt';
+      else if (hk === 'bad') cls += ' is-wrong-attempt';
+      else if (hk === 'gap' && p === EMPTY) cls += ' is-threat-gap';
+      if (activePlayer && p === EMPTY && curFac && oppFac) {
+        if (getDirectFactorForCell(r, c, g, curFac, oppFac) !== null) cls += ' is-reachable';
+      }
+      if (wrongCoord && wrongCoord.r === r && wrongCoord.c === c) cls += ' is-wrong-attempt';
+      if (revealSol && p === EMPTY && revealSol.r === r && revealSol.c === c) cls += ' is-recommended';
+      academyCellEls[i].className = cls;
+    }
+    for (let i = 0; i < 9; i++) {
+      const f = i + 1;
+      const btn = academyFactorBtns[i];
+      btn.classList.toggle('is-next-anchor', Boolean(oppFac && f === oppFac));
+      const slot = btn.querySelector('.pawn-slot');
+      slot.innerHTML = '';
+      if (rf === f) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;"></span>';
+      if (yf === f) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;"></span>';
+    }
+    document.getElementById('academy-turn-role').textContent = activePlayer
+      ? `GILIRAN ${activePlayer === RED ? 'MERAH' : 'KUNING'} · KUNCI ${oppFac}`
+      : 'DEMO PAPAN';
+    document.getElementById('academy-factors-status').textContent = (rf && yf) ? `M:${rf} × K:${yf} = ${rf * yf}` : 'Papan Bebas';
+    drawAcademyArrows(arrows);
+  }
+  function getActiveAcademyChallengeEntry() {
+    if (academyMode === 'srs') return academySRSQueue[academyChIdx] || null;
+    const ls = getCurrentAcademyLesson();
+    if (!ls || !ls.challenges || !ls.challenges[academyChIdx]) return null;
+    return { lesson: ls, ch: ls.challenges[academyChIdx] };
+  }
+  function renderAcademyChallenge() {
+    const entry = getActiveAcademyChallengeEntry();
+    if (!entry) return;
+    const { lesson, ch } = entry;
+    const total = academyMode === 'srs' ? academySRSQueue.length : (lesson.challenges || []).length;
+    academyChSolved = false;
+    academyChHadWrong = false;
+    const srs = loadAcademySRS()[ch.id];
+    document.getElementById('academy-ch-badge').textContent = academyMode === 'srs'
+      ? `Ulangi SRS · ${academyChIdx + 1} / ${total}`
+      : `Soal ${academyChIdx + 1} / ${total}`;
+    document.getElementById('academy-srs-badge').textContent = srs && srs.mastered
+      ? `Interval SRS: ${srs.intervalDays} hari`
+      : 'Belum dikuasai';
+    document.getElementById('academy-ch-heading').textContent = `Bab ${lesson.num}: ${lesson.title}`;
+    document.getElementById('academy-ch-prompt').textContent = ch.prompt;
+    document.getElementById('academy-hint-box').classList.add('hidden');
+    const fb = document.getElementById('academy-feedback');
+    fb.className = 'hidden'; fb.textContent = '';
+    document.getElementById('btn-academy-stand').classList.toggle('hidden', ch.type !== 'standstill');
+    const spBtn = document.getElementById('btn-academy-sparring-prac');
+    if (spBtn) spBtn.classList.toggle('hidden', !(lesson.sparring && academyMode !== 'srs'));
+    const nextBtn = document.getElementById('btn-academy-next-ch');
+    if (nextBtn) nextBtn.textContent = (academyChIdx >= total - 1) ? (academyMode === 'srs' ? 'Selesai SRS' : 'Bab Berikutnya →') : 'Soal Berikutnya →';
+
+    const quizEl = document.getElementById('academy-quiz-options');
+    if (ch.type === 'quiz') {
+      quizEl.classList.remove('hidden');
+      quizEl.innerHTML = (ch.options || []).map((opt, idx) =>
+        `<button type="button" class="academy-quiz-btn" onclick="answerAcademyQuiz(${idx})">${escapeHtml(opt.text)}</button>`
+      ).join('');
+      drawAcademyBoardState(ch.red, ch.yel, ch.rf, ch.yf, null);
+    } else {
+      quizEl.classList.add('hidden');
+      quizEl.innerHTML = '';
+      const activeP = (ch.type === 'move' || ch.type === 'standstill') ? ch.player : null;
+      drawAcademyBoardState(ch.red, ch.yel, ch.rf, ch.yf, activeP);
+    }
+  }
+  function onAcademyCellClicked(r, c) {
+    if (academyMode === 'learn' || academyChSolved) return;
+    const entry = getActiveAcademyChallengeEntry();
+    if (!entry || (entry.ch.type !== 'move' && entry.ch.type !== 'standstill')) return;
+    const ch = entry.ch;
+    const g = createEmptyGrid();
+    (ch.red || []).forEach(([rr, cc]) => { g[rr][cc] = RED; });
+    (ch.yel || []).forEach(([rr, cc]) => { g[rr][cc] = YELLOW; });
+    const curFac = ch.player === RED ? ch.rf : ch.yf;
+    const oppFac = ch.player === RED ? ch.yf : ch.rf;
+    const f = getDirectFactorForCell(r, c, g, curFac, oppFac);
+    if (f === null) return;
+    const fb = document.getElementById('academy-feedback');
+    if (ch.type === 'standstill') {
+      academyChHadWrong = true;
+      recordAcademyResult(ch.id, false, false);
+      playBeep(220, 0.14, 'sawtooth');
+      fb.className = 'fb-err'; fb.textContent = ch.fail;
+      drawAcademyBoardState(ch.red, ch.yel, ch.rf, ch.yf, ch.player, [], [], { r, c });
+      return;
+    }
+    const okFactor = Array.isArray(ch.acceptFactors) && ch.acceptFactors.includes(f);
+    const okCoord = Array.isArray(ch.acceptCoords) && ch.acceptCoords.some(([ar, ac]) => ar === r && ac === c);
+    const okExact = ch.solution && r === ch.solution.r && c === ch.solution.c && f === ch.solution.factor;
+    if (okFactor || okCoord || okExact) {
+      academyChSolved = true;
+      const rec = recordAcademyResult(ch.id, true, !academyChHadWrong);
+      playBeep(880, 0.14, 'triangle');
+      fb.className = 'fb-ok'; fb.textContent = `${ch.ok} (SRS: ulangi ${rec.intervalDays} hari lagi)`;
+      drawAcademyBoardState(ch.red, ch.yel, ch.rf, ch.yf, ch.player, [{ r, c, kind: 'good' }]);
+      renderAcademyHeaderStats();
+    } else {
+      academyChHadWrong = true;
+      recordAcademyResult(ch.id, false, false);
+      playBeep(220, 0.14, 'sawtooth');
+      fb.className = 'fb-err'; fb.textContent = ch.fail;
+      drawAcademyBoardState(ch.red, ch.yel, ch.rf, ch.yf, ch.player, [], [], { r, c });
+    }
+  }
+  function answerAcademyQuiz(optIdx) {
+    if (academyChSolved) return;
+    const entry = getActiveAcademyChallengeEntry();
+    if (!entry || entry.ch.type !== 'quiz') return;
+    const ch = entry.ch;
+    const opt = ch.options[optIdx];
+    const btns = document.querySelectorAll('#academy-quiz-options .academy-quiz-btn');
+    const fb = document.getElementById('academy-feedback');
+    if (opt && opt.correct) {
+      academyChSolved = true;
+      const rec = recordAcademyResult(ch.id, true, !academyChHadWrong);
+      if (btns[optIdx]) btns[optIdx].classList.add('is-correct');
+      btns.forEach(b => { b.disabled = true; });
+      playBeep(880, 0.14, 'triangle');
+      fb.className = 'fb-ok'; fb.textContent = `${ch.ok} (SRS: ulangi ${rec.intervalDays} hari lagi)`;
+      renderAcademyHeaderStats();
+    } else {
+      academyChHadWrong = true;
+      recordAcademyResult(ch.id, false, false);
+      if (btns[optIdx]) { btns[optIdx].classList.add('is-wrong'); btns[optIdx].disabled = true; }
+      playBeep(220, 0.14, 'sawtooth');
+      fb.className = 'fb-err'; fb.textContent = ch.fail;
+    }
+  }
+  function submitAcademyStandstill() {
+    const entry = getActiveAcademyChallengeEntry();
+    if (!entry || entry.ch.type !== 'standstill' || academyChSolved) return;
+    academyChSolved = true;
+    const rec = recordAcademyResult(entry.ch.id, true, !academyChHadWrong);
+    playBeep(880, 0.14, 'triangle');
+    const fb = document.getElementById('academy-feedback');
+    fb.className = 'fb-ok'; fb.textContent = `${entry.ch.ok} (SRS: ulangi ${rec.intervalDays} hari lagi)`;
+    renderAcademyHeaderStats();
+  }
+  function showAcademyHint() {
+    const entry = getActiveAcademyChallengeEntry();
+    if (!entry || !entry.ch.hint) return;
+    const box = document.getElementById('academy-hint-box');
+    box.innerHTML = `<strong>Petunjuk:</strong> ${escapeHtml(entry.ch.hint)}`;
+    box.classList.remove('hidden');
+  }
+  function revealAcademySolution() {
+    const entry = getActiveAcademyChallengeEntry();
+    if (!entry) return;
+    const ch = entry.ch;
+    academyChHadWrong = true;
+    academyChSolved = true;
+    const fb = document.getElementById('academy-feedback');
+    fb.className = 'fb-ok';
+    if (ch.type === 'quiz') {
+      const idx = (ch.options || []).findIndex(o => o.correct);
+      const btns = document.querySelectorAll('#academy-quiz-options .academy-quiz-btn');
+      if (btns[idx]) btns[idx].classList.add('is-correct');
+      btns.forEach(b => { b.disabled = true; });
+      fb.textContent = `Jawaban benar: ${ch.options[idx] ? ch.options[idx].text : '-'}. ${ch.ok}`;
+    } else if (ch.type === 'standstill') {
+      fb.textContent = `Jawaban: Pilih Diam (-1 pion). ${ch.ok}`;
+    } else if (ch.solution) {
+      fb.textContent = `Jawaban: faktor ${ch.solution.factor} ke [${ch.solution.r + 1},${ch.solution.c + 1}]. ${ch.ok}`;
+      drawAcademyBoardState(ch.red, ch.yel, ch.rf, ch.yf, ch.player, [], [], null, ch.solution);
+    }
+  }
+  function nextAcademyChallenge() {
+    if (academyMode === 'srs') {
+      if (academyChIdx + 1 < academySRSQueue.length) {
+        academyChIdx++;
+        renderAcademyChallenge();
+      } else {
+        showToast('Sesi ulangan SRS selesai! Kerja bagus.');
+        showAcademyRoadmap();
+      }
+      return;
+    }
+    const { lessons } = getAcademyData();
+    const ls = getCurrentAcademyLesson();
+    if (!ls) return;
+    if (academyChIdx + 1 < (ls.challenges || []).length) {
+      academyChIdx++;
+      renderAcademyChallenge();
+    } else {
+      const curIdx = lessons.findIndex(l => l.id === ls.id);
+      if (curIdx >= 0 && curIdx + 1 < lessons.length) {
+        openAcademyLesson(lessons[curIdx + 1].id, 'learn');
+      } else {
+        showToast('Selamat! Kamu telah mencapai akhir seluruh 20 bab Akademi LRP.');
+        showAcademyRoadmap();
+      }
+    }
+  }
+  function startAcademySparring() {
+    const ls = getCurrentAcademyLesson();
+    if (!ls || !ls.sparring) return;
+    const sp = ls.sparring;
+    const mod = getAcademyData().modules.find(m => m.id === ls.moduleId);
+    closeAcademyModal();
+    if (mod && mod.targetElo) setBotElo(mod.targetElo, true);
+    gameMode = 'ai';
+    document.getElementById('btn-mode-ai').classList.add('active');
+    document.getElementById('btn-mode-pvp').classList.remove('active');
+    restartGame();
+    ensureGameWorker();
+    isGameStarted = true;
+    document.getElementById('start-overlay').classList.add('hidden');
+    aiStartedAsRed = (sp.humanColor === 'yellow');
+    updatePlayerLabels();
+    sp.red.forEach(([r, c]) => { grid[r][c] = RED; });
+    sp.yel.forEach(([r, c]) => { grid[r][c] = YELLOW; });
+    redFactor = sp.rf; yellowFactor = sp.yf;
+    redMarksLeft = 16 - sp.red.length;
+    yellowMarksLeft = 16 - sp.yel.length;
+    turnCount = sp.turnCount;
+    isOvertime = sp.turnCount > 20;
+    currentPlayer = sp.humanColor === 'red' ? RED : YELLOW;
+    pendingFirstTurnStage = 'place_mark';
+    targetProduct = null; pawnMovedThisTurn = false;
+    const logEl = document.getElementById('move-log');
+    if (logEl) logEl.innerHTML = '';
+    logEvent(`<strong>Sparring Akademi (Bab ${ls.num}):</strong> ${escapeHtml(ls.title)}.`);
+    updateUI();
+    showToast(`Sparring Bab ${ls.num} dimulai!`);
+    startTurnClock();
+  }
+
   Object.assign(window, {
     setGameMode,
     setClockMode,
@@ -6424,6 +6940,20 @@
     submitCourseStandstill,
     revealCourseSolution,
     stepCourseLesson,
+    openAcademyModal,
+    closeAcademyModal,
+    showAcademyRoadmap,
+    resumeAcademyLesson,
+    startAcademySRSReview,
+    openAcademyLesson,
+    setAcademyMode,
+    stepAcademyDemo,
+    answerAcademyQuiz,
+    showAcademyHint,
+    revealAcademySolution,
+    submitAcademyStandstill,
+    nextAcademyChallenge,
+    startAcademySparring,
     toggleReviewAutoplay,
     toggleWhatIfMode,
     tryEngineMoveInWhatIf,
