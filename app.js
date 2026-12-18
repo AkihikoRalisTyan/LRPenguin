@@ -5227,11 +5227,16 @@
 
     let maxTourney = 1;
     let maxPairs = 1;
+    let maxFactors = 1;
     const pairCounts = new Int8Array(81);
+    const factorCounts = new Int8Array(81);
     const pairLabels = new Array(81);
     for (let ci = 0; ci < 81; ci++) {
       if (tourneyHits[ci] > maxTourney) maxTourney = tourneyHits[ci];
       const val = BOARD_DATA[(ci / 9) | 0][ci % 9];
+      const pf = PRODUCT_FACTORS[val] || [];
+      factorCounts[ci] = pf.length;
+      if (pf.length > maxFactors) maxFactors = pf.length;
       const pairs = [];
       for (let a = 1; a <= 9; a++) {
         if (val % a === 0) {
@@ -5266,9 +5271,9 @@
       const normAcc = pairCounts[ci] / maxPairs;
       const normT = Math.log1p(tCount) / Math.log1p(maxTourney);
       const priority = Math.max(1, Math.min(100, Math.round(100 * (0.52 * normDens + 0.28 * normAcc + 0.20 * normT))));
-      items.push({ ci, r, c, val, density, pairCount: pairCounts[ci], pairLabel: pairLabels[ci], dupCount, tourneyCount: tCount, priority });
+      items.push({ ci, r, c, val, density, factorCount: factorCounts[ci], pairCount: pairCounts[ci], pairLabel: pairLabels[ci], dupCount, tourneyCount: tCount, priority });
     }
-    heatmapDataCache = { items, maxTourney };
+    heatmapDataCache = { items, maxTourney, maxFactors };
     return heatmapDataCache;
   }
 
@@ -5292,7 +5297,7 @@
 
   function setHeatmapMode(mode) {
     heatmapMode = mode;
-    ['priority', 'density', 'tourney'].forEach(m => {
+    ['priority', 'density', 'factors', 'tourney'].forEach(m => {
       const b = document.getElementById(`btn-hm-${m}`);
       if (b) b.classList.toggle('active', m === mode);
     });
@@ -5304,8 +5309,9 @@
     renderHeatmapUI();
   }
 
-  function getHeatmapMetric(item, mode, maxTourney) {
+  function getHeatmapMetric(item, mode, maxTourney, maxFactors = 4) {
     if (mode === 'density') return { raw: item.density, norm: (item.density - 3) / 13, sub: `${item.density}g`, full: `${item.density} garis` };
+    if (mode === 'factors') return { raw: item.factorCount, norm: maxFactors > 1 ? ((item.factorCount - 1) / (maxFactors - 1)) : 0, sub: `${item.factorCount}f`, full: `${item.factorCount} faktor` };
     if (mode === 'tourney') return { raw: item.tourneyCount, norm: maxTourney ? (item.tourneyCount / maxTourney) : 0, sub: `${item.tourneyCount}×`, full: `${item.tourneyCount} kali` };
     return { raw: item.priority, norm: item.priority / 100, sub: String(item.priority), full: `${item.priority}/100` };
   }
@@ -5322,10 +5328,10 @@
   function renderHeatmapUI() {
     initHeatmapDOM();
     if (heatmapCellEls.length !== 81) return;
-    const { items, maxTourney } = computeHeatmapData();
+    const { items, maxTourney, maxFactors } = computeHeatmapData();
     const sorted = items.slice().sort((a, b) => {
-      const ma = getHeatmapMetric(a, heatmapMode, maxTourney).raw;
-      const mb = getHeatmapMetric(b, heatmapMode, maxTourney).raw;
+      const ma = getHeatmapMetric(a, heatmapMode, maxTourney, maxFactors).raw;
+      const mb = getHeatmapMetric(b, heatmapMode, maxTourney, maxFactors).raw;
       if (mb !== ma) return mb - ma;
       return b.priority - a.priority || b.density - a.density;
     });
@@ -5338,7 +5344,7 @@
 
     for (let ci = 0; ci < 81; ci++) {
       const it = items[ci];
-      const met = getHeatmapMetric(it, heatmapMode, maxTourney);
+      const met = getHeatmapMetric(it, heatmapMode, maxTourney, maxFactors);
       const lvl = normToHeatLevel(met.norm);
       const el = heatmapCellEls[ci];
       let cls = `hm-cell hm-lvl-${lvl}`;
@@ -5354,13 +5360,15 @@
     if (headEl) {
       headEl.textContent = heatmapMode === 'density'
         ? '10 Kotak Jalur 4 Terpadat'
-        : (heatmapMode === 'tourney' ? '10 Kotak Paling Sering Dipakai' : '10 Kotak Prioritas Tertinggi');
+        : (heatmapMode === 'factors'
+            ? '10 Kotak Faktor Terbanyak (1-9)'
+            : (heatmapMode === 'tourney' ? '10 Kotak Paling Sering Dipakai' : '10 Kotak Prioritas Tertinggi'));
     }
 
     const listEl = document.getElementById('heatmap-top-list');
     if (listEl) {
       listEl.innerHTML = sorted.slice(0, 10).map((it, idx) => {
-        const met = getHeatmapMetric(it, heatmapMode, maxTourney);
+        const met = getHeatmapMetric(it, heatmapMode, maxTourney, maxFactors);
         const lvl = normToHeatLevel(met.norm);
         const act = it.ci === heatmapSelectedCi ? 'active' : '';
         return `<div class="move-row ${act}" onclick="selectHeatmapCell(${it.ci})"><span><span class="hm-swatch hm-lvl-${lvl}"></span><strong class="mono">#${idx + 1}</strong> ${it.val} <span style="color:var(--ink-muted);">[${it.r + 1},${it.c + 1}]</span></span><span class="mono" style="color:var(--ink-secondary);">${met.full}</span></div>`;
@@ -5377,7 +5385,7 @@
       if (titleEl) titleEl.textContent = `Angka ${sel.val} · [${sel.r + 1},${sel.c + 1}]`;
       const sEl = document.getElementById('hm-sel-score'); if (sEl) sEl.textContent = `${sel.priority} / 100`;
       const lEl = document.getElementById('hm-sel-lines'); if (lEl) lEl.textContent = `${sel.density} garis`;
-      const fEl = document.getElementById('hm-sel-factors'); if (fEl) fEl.textContent = sel.pairLabel;
+      const fEl = document.getElementById('hm-sel-factors'); if (fEl) fEl.textContent = `${sel.pairLabel} (${sel.factorCount})`;
       const tEl = document.getElementById('hm-sel-tourney'); if (tEl) tEl.textContent = `${sel.tourneyCount}× (${sel.dupCount} duplikat)`;
       const tipEl = document.getElementById('hm-sel-tip');
       if (tipEl) {
