@@ -1354,20 +1354,21 @@
     <div id="pv-pop-meta" class="pv-pop-meta"></div>
   </div>
 
-  <!-- Modal Akademi LRP (5 Modul, 20 Bab, 40 Latihan + SRS) -->
+  <!-- Modal Akademi LRP (5 Modul, 20 Bab, 40 Latihan) -->
   <div id="academy-modal" class="modal-backdrop hidden">
     <div class="modal-panel modal-xl">
       <div class="modal-header review-modal-header">
         <div class="modal-header-main">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <h2 class="modal-title">Akademi LRPenguin</h2>
+            <h2 class="modal-title">Belajar LRP (Akademi)</h2>
             <span id="academy-overall-pill" class="result-chip" style="padding:2px 8px;">0 / 20 Bab</span>
           </div>
-          <div id="academy-subtitle" class="modal-sub">Kurikulum 5 modul interaktif dari Pemula hingga Finalis UNESA 2026</div>
+          <div id="academy-subtitle" class="modal-sub">Belajar pelan-pelan dari dasar sampai siap ikut lomba UNESA!</div>
         </div>
         <div class="modal-header-actions">
-          <button id="btn-academy-srs" class="btn btn-outline" onclick="startAcademySRSReview()">Ulangi SRS (0)</button>
+          <button id="btn-academy-srs" class="btn btn-outline" onclick="startAcademySRSReview()">Latihan Ulang (0)</button>
           <button id="btn-academy-resume" class="btn btn-accent" onclick="resumeAcademyLesson()">Lanjut Belajar</button>
+          <button id="btn-academy-back" class="btn btn-outline hidden" onclick="showAcademyRoadmap()">← Daftar Bab</button>
           <button class="btn-icon modal-close-btn" onclick="closeAcademyModal()" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
@@ -1375,13 +1376,13 @@
       </div>
 
       <div class="modal-body">
-        <!-- View 1: Peta Kurikulum -->
+        <!-- View 1: Peta Belajar -->
         <div id="academy-roadmap-view">
           <div class="academy-hero-bar">
             <div style="min-width:0; flex:1;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
-                <strong style="font-size:12.5px;">Kemajuan Total Kurikulum</strong>
-                <span id="academy-xp-text" class="mono" style="font-size:11.5px; color:var(--accent); font-weight:700;">0 / 40 latihan dikuasai</span>
+                <strong style="font-size:12.5px;">Progres Belajarmu</strong>
+                <span id="academy-xp-text" class="mono" style="font-size:11.5px; color:var(--accent); font-weight:700;">0 / 40 soal selesai</span>
               </div>
               <div class="progress-track" style="height:8px;">
                 <div id="academy-total-bar" class="progress-fill" style="width:0%; background:var(--accent);"></div>
@@ -1394,10 +1395,9 @@
         <!-- View 2: Ruang Belajar / Praktik -->
         <div id="academy-lesson-view" class="hidden">
           <div class="academy-lesson-bar">
-            <button class="btn btn-outline" style="padding:5px 9px; font-size:11.5px;" onclick="showAcademyRoadmap()">← Peta Kurikulum</button>
             <div class="segmented" role="tablist">
-              <button id="tab-acad-learn" class="seg-btn active" onclick="setAcademyMode('learn')">Belajar</button>
-              <button id="tab-acad-practice" class="seg-btn" onclick="setAcademyMode('practice')">Praktik</button>
+              <button id="tab-acad-learn" class="seg-btn active" onclick="setAcademyMode('learn')">Baca Materi</button>
+              <button id="tab-acad-practice" class="seg-btn" onclick="setAcademyMode('practice')">Latihan Soal</button>
             </div>
           </div>
 
@@ -1411,7 +1411,7 @@
               </div>
               <div class="review-factor-box" style="max-width:440px;">
                 <div class="review-factor-head">
-                  <span id="academy-turn-role">JALUR FAKTOR</span>
+                  <span id="academy-turn-role">JALUR ANGKA</span>
                   <span id="academy-factors-status" class="mono">-</span>
                 </div>
                 <div id="academy-factor-track" class="review-factor-track"></div>
@@ -1430,28 +1430,28 @@
               <!-- Panel Belajar -->
               <div id="academy-learn-panel" class="review-box" style="display:flex; flex-direction:column; gap:10px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                  <span id="academy-lesson-badge" class="badge-pill q-pill-best">Modul 1 · Bab 1</span>
+                  <span id="academy-lesson-badge" class="badge-pill q-pill-best">Bagian 1 · Bab 1</span>
                   <span id="academy-lesson-time" class="mono" style="font-size:11px; color:var(--ink-muted);">3 mnt</span>
                 </div>
                 <h3 id="academy-lesson-title" style="font-size:17px; font-weight:700; line-height:1.25;">-</h3>
                 <p id="academy-core-idea" style="font-size:13px; color:var(--ink-secondary); line-height:1.55;"></p>
                 <div>
-                  <div class="review-box-title" style="margin-bottom:5px;"><span>Poin Utama</span></div>
+                  <div class="review-box-title" style="margin-bottom:5px;"><span>Hal Penting</span></div>
                   <ul id="academy-key-points" class="academy-points-list"></ul>
                 </div>
                 <div class="academy-callout academy-callout-warn">
-                  <strong>Kesalahan Umum:</strong> <span id="academy-common-mistake"></span>
+                  <strong>Hati-hati!</strong> <span id="academy-common-mistake"></span>
                 </div>
                 <div class="academy-callout academy-callout-tip">
-                  <strong>Aturan Emas:</strong> <span id="academy-takeaway"></span>
+                  <strong>Ingat ya!</strong> <span id="academy-takeaway"></span>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:2px;">
-                  <button class="btn btn-accent" style="flex:1; padding:9px;" onclick="setAcademyMode('practice')">Mulai Praktik →</button>
-                  <button id="btn-academy-sparring-learn" class="btn btn-outline hidden" style="padding:9px;" onclick="startAcademySparring()">Uji di Sparring</button>
+                  <button class="btn btn-accent" style="flex:1; padding:9px;" onclick="setAcademyMode('practice')">Yuk Latihan Soal! →</button>
+                  <button id="btn-academy-sparring-learn" class="btn btn-outline hidden" style="padding:9px;" onclick="startAcademySparring()">Coba Lawan Bot</button>
                 </div>
               </div>
 
-              <!-- Panel Praktik / SRS -->
+              <!-- Panel Praktik -->
               <div id="academy-practice-panel" class="review-box hidden" style="display:flex; flex-direction:column; gap:10px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                   <span id="academy-ch-badge" class="badge-pill q-pill-best">Soal 1 / 2</span>
@@ -1464,11 +1464,11 @@
                 <div id="academy-feedback" class="hidden" style="padding:9px 11px; border-radius:6px; font-size:12px; line-height:1.45;"></div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <button id="btn-academy-stand" class="btn btn-outline hidden" style="flex:1; font-size:11.5px; border-color:var(--warn); color:var(--warn);" onclick="submitAcademyStandstill()">Pilih Diam (-1 pion)</button>
-                  <button class="btn btn-outline" style="font-size:11.5px;" onclick="showAcademyHint()">Petunjuk</button>
-                  <button class="btn btn-outline" style="font-size:11.5px;" onclick="revealAcademySolution()">Tunjukkan</button>
-                  <button id="btn-academy-next-ch" class="btn btn-accent" style="flex:1; font-size:11.5px;" onclick="nextAcademyChallenge()">Berikutnya →</button>
+                  <button class="btn btn-outline" style="font-size:11.5px;" onclick="showAcademyHint()">Bantuan</button>
+                  <button class="btn btn-outline" style="font-size:11.5px;" onclick="revealAcademySolution()">Lihat Jawaban</button>
+                  <button id="btn-academy-next-ch" class="btn btn-accent" style="flex:1; font-size:11.5px;" onclick="nextAcademyChallenge()">Lanjut →</button>
                 </div>
-                <button id="btn-academy-sparring-prac" class="btn btn-outline hidden" style="width:100%; font-size:11.5px;" onclick="startAcademySparring()">Uji Posisi Ini di Sparring Lawan Bot</button>
+                <button id="btn-academy-sparring-prac" class="btn btn-outline hidden" style="width:100%; font-size:11.5px;" onclick="startAcademySparring()">Coba Posisi Ini Lawan Bot</button>
               </div>
             </div>
           </div>

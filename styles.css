@@ -1317,7 +1317,7 @@ button:disabled {
 .modal-panel.modal-xl { max-width: 1060px; max-height: 94vh; display: flex; flex-direction: column; }
 
 .modal-header {
-  padding: 14px 18px;
+  padding: 14px 52px 14px 18px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -1326,6 +1326,13 @@ button:disabled {
   background: var(--surface-muted);
   flex-shrink: 0;
   flex-wrap: wrap;
+  position: relative;
+}
+
+.modal-header .btn-icon[aria-label="Tutup"] {
+  position: absolute;
+  top: 12px;
+  right: 12px;
 }
 
 .modal-header-main {
@@ -3670,9 +3677,14 @@ button:disabled {
   }
 
   .modal-header {
-    padding: 10px 12px;
+    padding: 10px 46px 10px 12px;
     gap: 8px;
     align-items: flex-start;
+  }
+
+  .modal-header .btn-icon[aria-label="Tutup"] {
+    top: 8px;
+    right: 8px;
   }
 
   .review-modal-header {

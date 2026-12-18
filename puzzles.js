@@ -148,20 +148,20 @@ window.LRPPuzzles = [
  */
 window.LRPScenarios = {
   yellowDefenseOpenings: [
-    { id: 'yd1', label: '35 (5×7) di [5,6]', desc: 'Pembukaan klasik paling sering dipakai lawan', f1: 5, f2: 7, r: 4, c: 5 },
-    { id: 'yd2', label: '4 (4×1) di [5,4]', desc: 'Pembukaan peringkat 1 uji tanding Apex (93,8%)', f1: 4, f2: 1, r: 4, c: 3 },
-    { id: 'yd3', label: '42 (7×6) di [6,7]', desc: 'Kunci faktor prima 7 di sayap kanan tengah', f1: 7, f2: 6, r: 5, c: 6 },
-    { id: 'yd4', label: '54 (9×6) di [4,5]', desc: 'Evaluasi awal tertinggi dengan ancaman 4 cepat', f1: 9, f2: 6, r: 3, c: 4 },
-    { id: 'yd5', label: '25 (5×5) di [6,4]', desc: 'Tumpuk faktor 5 untuk mengontrol tengah', f1: 5, f2: 5, r: 5, c: 3 },
-    { id: 'yd6', label: '24 (6×4) di [5,3]', desc: 'Poros komposit padat di baris 5', f1: 6, f2: 4, r: 4, c: 2 },
-    { id: 'yd7', label: '10 (5×2) di [6,3]', desc: 'Mempersempit gerak Kuning ke 14 kotak', f1: 5, f2: 2, r: 5, c: 2 },
-    { id: 'yd8', label: '18 (6×3) di [5,2]', desc: 'Pembukaan fleksibel dengan banyak duplikat', f1: 6, f2: 3, r: 4, c: 1 }
+    { id: 'yd1', label: '35 (5×7) di [5,6]', desc: 'Langkah pertama yang paling sering dipakai lawan', f1: 5, f2: 7, r: 4, c: 5 },
+    { id: 'yd2', label: '4 (4×1) di [5,4]', desc: 'Langkah paling kuat dan paling sering menang', f1: 4, f2: 1, r: 4, c: 3 },
+    { id: 'yd3', label: '42 (7×6) di [6,7]', desc: 'Menaruh pion di kanan tengah dengan patokan 7', f1: 7, f2: 6, r: 5, c: 6 },
+    { id: 'yd4', label: '54 (9×6) di [4,5]', desc: 'Cepat menyerang ke tengah untuk bikin 4 berbaris', f1: 9, f2: 6, r: 3, c: 4 },
+    { id: 'yd5', label: '25 (5×5) di [6,4]', desc: 'Menaruh kedua pion di angka 5 di tengah papan', f1: 5, f2: 5, r: 5, c: 3 },
+    { id: 'yd6', label: '24 (6×4) di [5,3]', desc: 'Kotak 24 di tengah, gampang bikin garis!', f1: 6, f2: 4, r: 4, c: 2 },
+    { id: 'yd7', label: '10 (5×2) di [6,3]', desc: 'Bikin pilihan kotak Kuning jadi lebih sedikit', f1: 5, f2: 2, r: 5, c: 2 },
+    { id: 'yd8', label: '18 (6×3) di [5,2]', desc: 'Angka 18 ada banyak, enak buat nyambung pion', f1: 6, f2: 3, r: 4, c: 1 }
   ],
   endgames: [
     {
       id: 'eg1',
-      title: 'Kejar Tiebreak sebagai Kuning',
-      desc: 'Giliran 16. Kamu (Kuning) tertinggal 1 lawan 2 deret tiga, tetapi memegang langkah terakhir Giliran 20.',
+      title: 'Kejar Skor sebagai Kuning',
+      desc: 'Giliran 16. Kamu (Kuning) tertinggal 1 lawan 2, tapi kamu punya langkah terakhir di Giliran 20!',
       humanColor: 'yellow',
       turnCount: 16,
       redFactor: 8,
@@ -172,7 +172,7 @@ window.LRPScenarios = {
     {
       id: 'eg2',
       title: 'Jaga Keunggulan Merah',
-      desc: 'Giliran 15. Kamu (Merah) unggul 1 lawan 0 deret tiga. Bangun persimpangan baru sebelum Kuning menyusul di Giliran 20.',
+      desc: 'Giliran 15. Kamu (Merah) sedang menang 1 lawan 0. Tambah 3 berbaris lagi sebelum Giliran 20!',
       humanColor: 'red',
       turnCount: 15,
       redFactor: 9,
@@ -182,8 +182,8 @@ window.LRPScenarios = {
     },
     {
       id: 'eg3',
-      title: 'Persimpangan Tengah Kuning',
-      desc: 'Giliran 16. Merah unggul 2 lawan 1, tetapi struktur Kuning di baris 4 sampai 7 siap membalik skor lewat pola V dan T.',
+      title: 'Balikkan Keadaan (Kuning)',
+      desc: 'Giliran 16. Merah sedang unggul 2 lawan 1. Sambungkan pion Kuning di tengah untuk berbalik unggul!',
       humanColor: 'yellow',
       turnCount: 16,
       redFactor: 6,
@@ -193,8 +193,8 @@ window.LRPScenarios = {
     },
     {
       id: 'eg4',
-      title: 'Kunci Faktor Babak Akhir',
-      desc: 'Giliran 15. Kamu (Merah) memimpin 1 lawan 0 dengan faktor 5 dan 6. Putus potensi deret tiga Kuning sambil tambah poin.',
+      title: 'Jaga Patokan di Akhir Laga',
+      desc: 'Giliran 15. Kamu (Merah) unggul 1 lawan 0. Halangi Kuning bikin 3 berbaris sambil tambah poinmu.',
       humanColor: 'red',
       turnCount: 15,
       redFactor: 5,
@@ -204,8 +204,8 @@ window.LRPScenarios = {
     },
     {
       id: 'eg5',
-      title: 'Skor Imbang 1-1 Menuju Giliran 20',
-      desc: 'Giliran 16. Skor imbang 1 lawan 1 dengan papan penuh. Satu persimpangan bersih akan menentukan pemenang.',
+      title: 'Skor Seri 1-1 Menuju Giliran 20',
+      desc: 'Giliran 16. Skor masih seri 1 lawan 1! Satu garis 3 berbaris lagi bisa bikin kamu menang.',
       humanColor: 'yellow',
       turnCount: 16,
       redFactor: 9,
