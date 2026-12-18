@@ -1095,6 +1095,8 @@
       useBook = true,
       startDepth = 1,
       keepGeneration = false,
+      clearTT = false,
+      exactDepth = false,
       seedScore = null,
       targetElo = 2600,
       excludeMoves = null
@@ -1188,7 +1190,14 @@
     }
 
     ensureTT();
-    if (!keepGeneration) {
+    if (clearTT) {
+      ttFlag.fill(0);
+      killer1.fill(0);
+      killer2.fill(0);
+      historyRed.fill(0);
+      historyYel.fill(0);
+      searchGen = 1;
+    } else if (!keepGeneration) {
       searchGen = (searchGen + 1) & 255;
       if (searchGen === 0) searchGen = 1;
       killer1.fill(0);
@@ -1351,28 +1360,43 @@
       }
 
       if (bestScore >= WIN_SCORE - 100) break;
-      if (depth >= 4 && depth < maxDepth && (Date.now() - ctx.startTime) > timeLimitMs * 0.56) break;
+      if (!exactDepth && depth >= 4 && depth < maxDepth && (Date.now() - ctx.startTime) > timeLimitMs * 0.56) break;
     }
 
-    // Strategic Standstill check (UNESA 2026 Weight-2 penalty: +2 warns, -1 mark, pawn stays)
+    // Strategic Standstill check (Weight-2 penalty: +2 warns, -1 mark, pawn stays)
     if (canStandingExploit && bestScore <= -(TIEBREAK_WIN - 50000) && myMarksLeft > 1) {
       const oppWinIfStand = board.findImmediateWin(oppSide, oppFac, curFac);
-      if (oppWinIfStand === 0) {
+      const nextMyMarks = myMarksLeft - 1;
+      let standVal = null;
+      let standAborted = false;
+      const my3R = player === RED ? board.red3Runs : board.yel3Runs;
+      const opp3R = player === RED ? board.yel3Runs : board.red3Runs;
+
+      if (nextMyMarks <= 0 && oppMarksLeft <= 0) {
+        standVal = scoreTiebreak(my3R, opp3R, 0);
+      } else if (turnCount === 20 && player === YELLOW && !isOvertime && my3R !== opp3R) {
+        standVal = scoreTiebreak(my3R, opp3R, 0);
+      } else if (oppWinIfStand === 0) {
+        const nextOT = isOvertime || (turnCount === 20 && player === YELLOW);
         const standDepth = Math.max(1, completedDepth - 1);
         const standCtx = createSearchContext();
         standCtx.startTime = Date.now();
         standCtx.deadline = standCtx.startTime + Math.max(450, Math.min(2500, Math.round(timeLimitMs * 0.45)));
-        const standVal = -negamax(
+        standVal = -negamax(
           board, standDepth, -INF, INF,
           oppSide, oppFac, curFac,
-          turnCount + 1, oppMarksLeft, myMarksLeft - 1,
-          isOvertime, 1, 1, standCtx
+          turnCount + 1, oppMarksLeft, nextMyMarks,
+          nextOT, 1, 1, standCtx
         );
+        standAborted = standCtx.aborted;
+      }
+
+      if (standVal !== null && !standAborted) {
         const isMate4Loss = bestScore <= -(WIN_SCORE - 50000);
         const standSaves = isMate4Loss
           ? (standVal > -(WIN_SCORE - 50000))
           : (standVal > -(TIEBREAK_WIN - 50000));
-        if (!standCtx.aborted && standSaves) {
+        if (standSaves) {
           return {
             isStandingExploit: true,
             score: standVal,

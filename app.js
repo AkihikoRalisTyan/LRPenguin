@@ -946,9 +946,11 @@
             redMarksLeft: p.redLeft,
             yellowMarksLeft: p.yelLeft,
             isOvertime: p.isOT,
-            timeLimitMs: p.timeLimitMs || 160,
-            maxDepth: p.maxDepth || 8,
+            timeLimitMs: p.timeLimitMs || 1500,
+            maxDepth: p.maxDepth || 7,
             canStandingExploit: Boolean(p.canStandBefore),
+            clearTT: true,
+            exactDepth: true,
             useBook: false
           });
           let evalPlayed = 0;
@@ -983,9 +985,11 @@
                 redMarksLeft: p.nextRedLeft,
                 yellowMarksLeft: p.nextYelLeft,
                 isOvertime: nextOT,
-                timeLimitMs: p.maxDepth <= 6 ? 50 : Math.max(70, Math.round((p.timeLimitMs || 160) * 0.6)),
-                maxDepth: Math.max(5, (p.maxDepth || 8) - 1),
+                timeLimitMs: p.maxDepth <= 6 ? 400 : 1200,
+                maxDepth: Math.max(1, ((best && best.depth) || p.maxDepth || 7) - 1),
                 canStandingExploit: Boolean(p.canStandNext),
+                keepGeneration: true,
+                exactDepth: true,
                 useBook: false
               });
               const matchedBest = Boolean(best && (
@@ -1007,9 +1011,10 @@
               redMarksLeft: p.redLeft,
               yellowMarksLeft: p.yelLeft,
               isOvertime: p.isOT,
-              timeLimitMs: p.maxDepth <= 6 ? 40 : Math.max(55, Math.round((p.timeLimitMs || 160) * 0.48)),
-              maxDepth: p.maxDepth <= 6 ? 5 : Math.max(6, best.depth || p.maxDepth || 8),
+              timeLimitMs: p.maxDepth <= 6 ? 400 : 1200,
+              maxDepth: Math.max(1, (best && best.depth) || p.maxDepth || 7),
               keepGeneration: true,
+              exactDepth: true,
               excludeMoves: excl,
               useBook: false
             });
@@ -2984,8 +2989,8 @@
     const moves = match.moves;
     let redLeft = 16, yelLeft = 16;
     const jobs = [];
-    const perMoveMs = IS_LOW_END ? 80 : 200;
-    const targetD = IS_LOW_END ? 6 : 8;
+    const perMoveMs = IS_LOW_END ? 550 : 1500;
+    const targetD = IS_LOW_END ? 6 : 7;
     clearTimeout(batchPumpTimer);
     batchPumpTimer = null;
     batchJobQueue = [];
@@ -3086,7 +3091,7 @@
         const best = findBestMove({
           grid: p.gridBefore, player: p.player, curFac: p.curFacBefore, oppFac: p.oppFacBefore,
           turnCount: p.turn, redMarksLeft: p.redLeft, yellowMarksLeft: p.yelLeft, isOvertime: p.isOT,
-          timeLimitMs: 70, maxDepth: 6, canStandingExploit: Boolean(p.canStandBefore), useBook: false
+          timeLimitMs: 450, maxDepth: 6, canStandingExploit: Boolean(p.canStandBefore), clearTT: true, exactDepth: true, useBook: false
         });
         let evalPlayed = p.playedWon ? 1000000 : 0;
         let reply = null;
@@ -3108,7 +3113,7 @@
               grid: p.gridAfter, player: p.player === RED ? YELLOW : RED,
               curFac: p.oppFacBefore, oppFac: oppAnchorAfter, turnCount: p.turn + 1,
               redMarksLeft: p.nextRedLeft, yellowMarksLeft: p.nextYelLeft, isOvertime: nextOT,
-              timeLimitMs: 50, maxDepth: 5, canStandingExploit: Boolean(p.canStandNext), useBook: false
+              timeLimitMs: 300, maxDepth: Math.max(1, ((best && best.depth) || 6) - 1), canStandingExploit: Boolean(p.canStandNext), keepGeneration: true, exactDepth: true, useBook: false
             });
             const matched = Boolean(best && (
               (best.isStandingExploit && p.isPass) ||
@@ -3246,7 +3251,7 @@
       cls = 'blunder'; lbl = 'Diam (Kalah Bobot)'; acc = 0;
     } else if (!isPass && afterWin && afterWin.winner === player) {
       cls = 'brilliant'; lbl = 'Langkah Menang'; acc = 100;
-    } else if (isPass && matchedBest) {
+    } else if (isPass && matchedBest && evalBest > -750000) {
       cls = 'brilliant'; lbl = 'Taktik Diam'; acc = 100;
     } else if (isOnlyGoodMove) {
       cls = 'great'; lbl = 'Tajam'; acc = 100;
@@ -3256,15 +3261,21 @@
       cls = 'best'; lbl = 'Terbaik'; acc = 99;
     } else if (effectiveEvalPlayed <= -900000 && evalBest > -900000) {
       cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 8);
-    } else if (effectiveEvalPlayed <= -750000 && evalBest > -50000) {
-      cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 10);
-    } else if (evalBest >= 750000 && effectiveEvalPlayed < 50000) {
-      cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 15);
+    } else if (effectiveEvalPlayed <= -750000 && evalBest > -8000 && wpLoss >= 0.14) {
+      cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 12);
+    } else if (evalBest >= 750000 && effectiveEvalPlayed < 50000 && wpLoss >= 0.14) {
+      cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 18);
     } else if (evalBest >= 750000 && effectiveEvalPlayed >= 750000) {
-      if (diff <= 100) { cls = 'excellent'; lbl = 'Bagus'; acc = Math.min(acc, 95); }
-      else { cls = 'good'; lbl = 'Wajar'; acc = Math.min(acc, 86); }
+      if (diff <= 100) { cls = 'excellent'; lbl = 'Bagus'; acc = Math.min(acc, 97); }
+      else { cls = 'good'; lbl = 'Wajar'; acc = Math.min(acc, 88); }
     } else if (evalBest <= -750000) {
-      cls = 'good'; lbl = 'Wajar'; acc = Math.min(acc, 82);
+      if (effectiveEvalPlayed <= -750000 && diff <= 20) {
+        cls = diff <= 4 ? 'excellent' : 'good';
+        lbl = diff <= 4 ? 'Bagus' : 'Wajar';
+        acc = Math.min(acc, diff <= 4 ? 97 : 92);
+      } else {
+        cls = 'good'; lbl = 'Wajar'; acc = Math.min(acc, 85);
+      }
     } else if (wpLoss <= 0.025 && diff <= 500) {
       cls = 'excellent'; lbl = 'Bagus'; acc = Math.min(acc, 96);
     } else if (wpLoss <= 0.08) {
@@ -3395,7 +3406,7 @@
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
     const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
-      version: isFinal ? 10 : 2,
+      version: isFinal ? 11 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
@@ -3496,7 +3507,7 @@
     if (!active) { bar.classList.add('hidden'); return; }
     bar.classList.remove('hidden');
     txt.textContent = `Analisis Apex · Langkah ${done}/${total}`;
-    badge.textContent = IS_LOW_END ? 'D6' : 'D8';
+    badge.textContent = IS_LOW_END ? 'D6' : 'D7';
   }
 
   function triggerLiveBoardEval(gridMat, player, curFac, oppFac, turnEst) {
@@ -4654,7 +4665,7 @@
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
 
-    if (!match.analysis || match.analysis.version !== 10) {
+    if (!match.analysis || match.analysis.version !== 11) {
       startDeepMatchAnalysis(match);
     } else {
       updateAnalysisProgressUI(0, 0, false);
