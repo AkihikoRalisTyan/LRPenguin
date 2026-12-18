@@ -89,6 +89,13 @@
   let analysisCleanupTimer = null;
   let batchAnalysisId = 0;
   let liveEvalReqId = 0;
+  let batchJobQueue = [];
+  let batchPumpTimer = null;
+  let batchJobInFlight = false;
+  let pendingLiveEval = null;
+  let liveEvalDebounceTimer = null;
+  let sfxBoardPrev = null;
+  let sfxBoardCur = null;
 
   // Cache elemen DOM papan agar render super cepat di HP murah
   let boardCellElements = [];
@@ -976,8 +983,8 @@
                 redMarksLeft: p.nextRedLeft,
                 yellowMarksLeft: p.nextYelLeft,
                 isOvertime: nextOT,
-                timeLimitMs: Math.max(70, Math.round((p.timeLimitMs || 160) * 0.6)),
-                maxDepth: Math.max(6, (p.maxDepth || 8) - 1),
+                timeLimitMs: p.maxDepth <= 6 ? 50 : Math.max(70, Math.round((p.timeLimitMs || 160) * 0.6)),
+                maxDepth: Math.max(5, (p.maxDepth || 8) - 1),
                 canStandingExploit: Boolean(p.canStandNext),
                 useBook: false
               });
@@ -1000,8 +1007,8 @@
               redMarksLeft: p.redLeft,
               yellowMarksLeft: p.yelLeft,
               isOvertime: p.isOT,
-              timeLimitMs: Math.max(55, Math.round((p.timeLimitMs || 160) * 0.48)),
-              maxDepth: Math.max(6, best.depth || p.maxDepth || 8),
+              timeLimitMs: p.maxDepth <= 6 ? 40 : Math.max(55, Math.round((p.timeLimitMs || 160) * 0.48)),
+              maxDepth: p.maxDepth <= 6 ? 5 : Math.max(6, best.depth || p.maxDepth || 8),
               keepGeneration: true,
               excludeMoves: excl,
               useBook: false
@@ -1023,8 +1030,8 @@
           const fast = LRPEngine.findBestMove(Object.assign({}, p, { timeLimitMs: 32, maxDepth: 6, useBook: false }));
           self.postMessage({ type: 'liveEvalResult', id: msg.id, target, stage: 1, result: fast, topLines: fast && fast.cell ? [fast] : [] });
           const deep = LRPEngine.findBestMove(Object.assign({}, p, {
-            timeLimitMs: p.lowMemory ? 220 : 420,
-            maxDepth: p.lowMemory ? 8 : 9,
+            timeLimitMs: p.lowMemory ? 140 : 420,
+            maxDepth: p.lowMemory ? 7 : 9,
             useBook: false
           }));
           const topLines = [];
@@ -1032,10 +1039,11 @@
           if (deep && deep.cell) {
             topLines.push(deep);
             if (target === 'review') {
+              const altCount = p.lowMemory ? 1 : 2;
               excluded.push(deep.factor * 81 + deep.r * 9 + deep.c);
-              for (let k = 0; k < 2; k++) {
+              for (let k = 0; k < altCount; k++) {
                 const alt = LRPEngine.findBestMove(Object.assign({}, p, {
-                  timeLimitMs: p.lowMemory ? 60 : 105,
+                  timeLimitMs: p.lowMemory ? 40 : 105,
                   maxDepth: p.lowMemory ? 6 : 7,
                   useBook: false,
                   keepGeneration: true,
@@ -1083,7 +1091,7 @@
     try {
       analysisWorker = new Worker(url);
       analysisWorker.onmessage = handleAnalysisWorkerMessage;
-      analysisWorker.onerror = () => { analysisWorker = null; };
+      analysisWorker.onerror = () => { analysisWorker = null; batchJobInFlight = false; };
       analysisWorker.postMessage({ type: 'init', lowMemory: IS_LOW_END });
       return analysisWorker;
     } catch (e) {
@@ -1092,14 +1100,17 @@
     }
   }
 
-  function releaseAnalysisWorkerSoon() {
+  function releaseAnalysisWorkerSoon(immediate = false) {
     clearTimeout(analysisCleanupTimer);
-    analysisCleanupTimer = setTimeout(() => {
+    const kill = () => {
+      batchJobInFlight = false;
       if (analysisWorker) {
         analysisWorker.terminate();
         analysisWorker = null;
       }
-    }, 2000);
+    };
+    if (immediate) { kill(); return; }
+    analysisCleanupTimer = setTimeout(kill, 2000);
   }
 
   function handleGameWorkerMessage(e) {
@@ -1365,9 +1376,15 @@
       return;
     }
     if (m.gridAfter && stepIdx > 0 && currentReviewMatch.moves[stepIdx - 1]?.gridAfter) {
-      const ebPrev = new EngineBoard(); ebPrev.loadFromMatrix(currentReviewMatch.moves[stepIdx - 1].gridAfter);
-      const ebCur = new EngineBoard(); ebCur.loadFromMatrix(m.gridAfter);
-      const gained3 = m.player === RED ? (ebCur.red3Runs > ebPrev.red3Runs) : (ebCur.yel3Runs > ebPrev.yel3Runs);
+      let gained3 = m._gained3;
+      if (typeof gained3 !== 'boolean') {
+        if (!sfxBoardPrev) sfxBoardPrev = new EngineBoard();
+        if (!sfxBoardCur) sfxBoardCur = new EngineBoard();
+        sfxBoardPrev.loadFromMatrix(currentReviewMatch.moves[stepIdx - 1].gridAfter);
+        sfxBoardCur.loadFromMatrix(m.gridAfter);
+        gained3 = m.player === RED ? (sfxBoardCur.red3Runs > sfxBoardPrev.red3Runs) : (sfxBoardCur.yel3Runs > sfxBoardPrev.yel3Runs);
+        m._gained3 = gained3;
+      }
       if (gained3) { playMoveSfx('threat', throttled); return; }
     }
     playMoveSfx('move', throttled);
@@ -2967,8 +2984,11 @@
     const moves = match.moves;
     let redLeft = 16, yelLeft = 16;
     const jobs = [];
-    const perMoveMs = IS_LOW_END ? 120 : 200;
-    const targetD = IS_LOW_END ? 7 : 8;
+    const perMoveMs = IS_LOW_END ? 80 : 200;
+    const targetD = IS_LOW_END ? 6 : 8;
+    clearTimeout(batchPumpTimer);
+    batchPumpTimer = null;
+    batchJobQueue = [];
 
     for (let i = 0; i < moves.length; i++) {
       const m = moves[i];
@@ -3046,26 +3066,41 @@
 
     if (!w) {
       configureMemory(IS_LOW_END);
-      for (const job of jobs) {
+      let idx = 0;
+      const runFallbackSlice = () => {
+        if (myBatchId !== batchAnalysisId) return;
+        const job = jobs[idx++];
+        if (!job) {
+          recomputeMatchSummaryStats(match, true);
+          updateAnalysisProgressUI(batchTotalCount, batchTotalCount, false);
+          if (currentReviewMatch && currentReviewMatch.id === match.id) {
+            populateReviewMovesList();
+            if (!isWhatIfMode) {
+              syncMomentumGraph(currentReviewMatch.moves, currentReviewStep, true);
+              renderReviewStep(currentReviewStep, false);
+            }
+          }
+          return;
+        }
         const p = job.params;
         const best = findBestMove({
           grid: p.gridBefore, player: p.player, curFac: p.curFacBefore, oppFac: p.oppFacBefore,
           turnCount: p.turn, redMarksLeft: p.redLeft, yellowMarksLeft: p.yelLeft, isOvertime: p.isOT,
-          timeLimitMs: 90, maxDepth: 6, canStandingExploit: Boolean(p.canStandBefore), useBook: false
+          timeLimitMs: 70, maxDepth: 6, canStandingExploit: Boolean(p.canStandBefore), useBook: false
         });
         let evalPlayed = p.playedWon ? 1000000 : 0;
         let reply = null;
         if (p.isPass && p.warningsAfter >= 3) {
           evalPlayed = -1000000;
         } else if (!p.playedWon) {
-          const eb = new EngineBoard();
-          eb.loadFromMatrix(p.gridAfter);
+          if (!sfxBoardCur) sfxBoardCur = new EngineBoard();
+          sfxBoardCur.loadFromMatrix(p.gridAfter);
           if (p.nextRedLeft <= 0 && p.nextYelLeft <= 0) {
-            const my3 = p.player === RED ? eb.red3Runs : eb.yel3Runs;
-            const opp3 = p.player === RED ? eb.yel3Runs : eb.red3Runs;
+            const my3 = p.player === RED ? sfxBoardCur.red3Runs : sfxBoardCur.yel3Runs;
+            const opp3 = p.player === RED ? sfxBoardCur.yel3Runs : sfxBoardCur.red3Runs;
             evalPlayed = my3 > opp3 ? 850000 : (my3 < opp3 ? -850000 : 0);
-          } else if (p.turn === 20 && p.player === YELLOW && !p.isOT && eb.yel3Runs !== eb.red3Runs) {
-            evalPlayed = eb.yel3Runs > eb.red3Runs ? 850000 : -850000;
+          } else if (p.turn === 20 && p.player === YELLOW && !p.isOT && sfxBoardCur.yel3Runs !== sfxBoardCur.red3Runs) {
+            evalPlayed = sfxBoardCur.yel3Runs > sfxBoardCur.red3Runs ? 850000 : -850000;
           } else {
             const nextOT = p.isOT || (p.turn === 20 && p.player === YELLOW);
             const oppAnchorAfter = p.isPass ? p.curFacBefore : p.playedFactor;
@@ -3073,7 +3108,7 @@
               grid: p.gridAfter, player: p.player === RED ? YELLOW : RED,
               curFac: p.oppFacBefore, oppFac: oppAnchorAfter, turnCount: p.turn + 1,
               redMarksLeft: p.nextRedLeft, yellowMarksLeft: p.nextYelLeft, isOvertime: nextOT,
-              timeLimitMs: 65, maxDepth: 5, canStandingExploit: Boolean(p.canStandNext), useBook: false
+              timeLimitMs: 50, maxDepth: 5, canStandingExploit: Boolean(p.canStandNext), useBook: false
             });
             const matched = Boolean(best && (
               (best.isStandingExploit && p.isPass) ||
@@ -3087,19 +3122,24 @@
           const sb = findBestMove({
             grid: p.gridBefore, player: p.player, curFac: p.curFacBefore, oppFac: p.oppFacBefore,
             turnCount: p.turn, redMarksLeft: p.redLeft, yellowMarksLeft: p.yelLeft, isOvertime: p.isOT,
-            timeLimitMs: 45, maxDepth: Math.max(5, best.depth || 6),
+            timeLimitMs: 35, maxDepth: 5,
             keepGeneration: true, excludeMoves: [best.factor * 81 + best.r * 9 + best.c], useBook: false
           });
           if (sb && sb.cell) secondBest = sb;
         }
         applyAnalyzedStepToMatch(match, job.moveIndex, best, evalPlayed, reply, secondBest);
-      }
-      recomputeMatchSummaryStats(match, true);
-      updateAnalysisProgressUI(batchTotalCount, batchTotalCount, false);
-      if (currentReviewMatch && currentReviewMatch.id === match.id) {
-        populateReviewMovesList();
-        if (!isWhatIfMode) renderReviewStep(currentReviewStep, false);
-      }
+        batchPendingCount = jobs.length - idx;
+        updateAnalysisProgressUI(idx, batchTotalCount, true);
+        if (currentReviewMatch && currentReviewMatch.id === match.id && !isWhatIfMode) {
+          if (job.moveIndex === currentReviewStep || idx % 3 === 0) {
+            renderReviewMoveStrip(true);
+            syncMomentumGraph(currentReviewMatch.moves, currentReviewStep, true);
+            if (job.moveIndex === currentReviewStep) renderReviewStep(currentReviewStep, false);
+          }
+        }
+        batchPumpTimer = setTimeout(runFallbackSlice, 16);
+      };
+      runFallbackSlice();
       return;
     }
 
@@ -3112,14 +3152,35 @@
       return da - db;
     });
 
-    for (const job of jobs) {
-      w.postMessage({
-        type: 'analyzeStep',
-        batchId: myBatchId,
-        moveIndex: job.moveIndex,
-        params: job.params
-      });
+    batchJobQueue = jobs.map(job => ({
+      type: 'analyzeStep',
+      batchId: myBatchId,
+      moveIndex: job.moveIndex,
+      params: job.params
+    }));
+    pumpAnalysisWorker();
+  }
+
+  function pumpAnalysisWorker() {
+    if (batchJobInFlight) return;
+    if (pendingLiveEval) {
+      const req = pendingLiveEval;
+      pendingLiveEval = null;
+      const w = ensureAnalysisWorker();
+      if (!w) return;
+      batchJobInFlight = true;
+      w.postMessage({ type: 'liveEval', id: req.id, params: req.params });
+      return;
     }
+    while (batchJobQueue.length > 0 && batchJobQueue[0].batchId !== batchAnalysisId) {
+      batchJobQueue.shift();
+    }
+    if (batchJobQueue.length === 0) return;
+    const w = ensureAnalysisWorker();
+    if (!w) return;
+    const nextJob = batchJobQueue.shift();
+    batchJobInFlight = true;
+    w.postMessage(nextJob);
   }
 
   function applyAnalyzedStepToMatch(match, moveIndex, bestRes, evalPlayed, nextBestRes = null, secondBestRes = null) {
@@ -3370,24 +3431,46 @@
   function handleAnalysisWorkerMessage(e) {
     const msg = e.data;
     if (msg.type === 'analyzeStepResult') {
-      if (msg.batchId !== batchAnalysisId || !currentReviewMatch) return;
+      batchJobInFlight = false;
+      if (msg.batchId !== batchAnalysisId || !currentReviewMatch) {
+        pumpAnalysisWorker();
+        return;
+      }
       applyAnalyzedStepToMatch(currentReviewMatch, msg.moveIndex, msg.best, msg.evalPlayed, msg.nextBest || null, msg.secondBest || null);
-      batchPendingCount--;
+      batchPendingCount = Math.max(0, batchPendingCount - 1);
       const done = batchTotalCount - batchPendingCount;
       const isDone = batchPendingCount <= 0;
       updateAnalysisProgressUI(done, batchTotalCount, !isDone);
-      recomputeMatchSummaryStats(currentReviewMatch, isDone);
-      populateReviewMovesList();
+      const summaryEl = document.getElementById('review-summary-view');
+      const summaryVisible = Boolean(summaryEl && !summaryEl.classList.contains('hidden'));
+      const statsStride = IS_LOW_END ? 4 : 2;
+      if (isDone || summaryVisible || done % statsStride === 0) {
+        recomputeMatchSummaryStats(currentReviewMatch, isDone);
+      }
+      if (isDone) populateReviewMovesList();
+      else renderReviewMoveStrip(true);
       if (!isWhatIfMode) {
-        document.getElementById('review-graph-container').innerHTML = renderMomentumGraphSVG(currentReviewMatch.moves, currentReviewStep);
+        const graphStride = IS_LOW_END ? 2 : 1;
+        if (isDone || done === 1 || done % graphStride === 0) {
+          syncMomentumGraph(currentReviewMatch.moves, currentReviewStep, true);
+        }
         if (msg.moveIndex === currentReviewStep || (msg.moveIndex === 1 && currentReviewStep === 0) || isDone) {
           renderReviewStep(currentReviewStep, false);
         }
+      }
+      if (!isDone || pendingLiveEval) {
+        clearTimeout(batchPumpTimer);
+        batchPumpTimer = setTimeout(pumpAnalysisWorker, pendingLiveEval ? 0 : (IS_LOW_END ? 20 : 4));
       }
       return;
     }
 
     if (msg.type === 'liveEvalResult') {
+      if (msg.stage === 2 && msg.target !== 'main') {
+        batchJobInFlight = false;
+        clearTimeout(batchPumpTimer);
+        batchPumpTimer = setTimeout(pumpAnalysisWorker, IS_LOW_END ? 12 : 4);
+      }
       if (msg.target === 'main') {
         if (msg.id !== mainLiveEvalReqId || !mainLiveEvalEnabled) return;
         const res = msg.result;
@@ -3413,14 +3496,14 @@
     if (!active) { bar.classList.add('hidden'); return; }
     bar.classList.remove('hidden');
     txt.textContent = `Analisis Apex · Langkah ${done}/${total}`;
-    badge.textContent = IS_LOW_END ? 'D7' : 'D8';
+    badge.textContent = IS_LOW_END ? 'D6' : 'D8';
   }
 
   function triggerLiveBoardEval(gridMat, player, curFac, oppFac, turnEst) {
     if (!curFac || !oppFac || check4InARow(gridMat)) return;
-    const w = ensureAnalysisWorker();
     liveEvalReqId++;
     const myId = liveEvalReqId;
+    clearTimeout(liveEvalDebounceTimer);
     const params = {
       grid: cloneGrid(gridMat),
       player,
@@ -3435,14 +3518,21 @@
         : false,
       lowMemory: IS_LOW_END
     };
-    if (!w) {
-      configureMemory(IS_LOW_END);
-      const res = findBestMove(Object.assign({}, params, { timeLimitMs: 100, maxDepth: 7, useBook: false }));
-      if (res) applyLiveBestToBoardAndPanel(res, true);
-      return;
-    }
-    document.getElementById('stepper-best-tag').textContent = 'Menghitung...';
-    w.postMessage({ type: 'liveEval', id: myId, params });
+    const tagEl = document.getElementById('stepper-best-tag');
+    if (tagEl) tagEl.textContent = 'Menghitung...';
+    const dispatch = () => {
+      if (myId !== liveEvalReqId) return;
+      const w = ensureAnalysisWorker();
+      if (!w) {
+        configureMemory(IS_LOW_END);
+        const res = findBestMove(Object.assign({}, params, { timeLimitMs: IS_LOW_END ? 70 : 100, maxDepth: IS_LOW_END ? 6 : 7, useBook: false }));
+        if (res) applyLiveBestToBoardAndPanel(res, true);
+        return;
+      }
+      pendingLiveEval = { id: myId, params };
+      pumpAnalysisWorker();
+    };
+    liveEvalDebounceTimer = setTimeout(dispatch, IS_LOW_END ? 150 : 60);
   }
 
   function applyLiveBestToBoardAndPanel(res, isFinalStage, rawTopLines = []) {
@@ -4202,10 +4292,13 @@
     const box = document.getElementById('review-graph-container');
     if (!box) return;
     graphScrubberBound = true;
+    let cachedRect = null;
+    let scrubRafId = 0;
+    let pendingClientX = 0;
 
     const scrubAt = (clientX) => {
       if (!currentReviewMatch || !Array.isArray(currentReviewMatch.moves) || currentReviewMatch.moves.length === 0) return;
-      const rect = box.getBoundingClientRect();
+      const rect = cachedRect || box.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const svgW = 360, svgH = 94, padX = 12;
       const scale = Math.min(rect.width / svgW, rect.height / svgH);
@@ -4225,6 +4318,7 @@
     box.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       isGraphScrubbing = true;
+      cachedRect = box.getBoundingClientRect();
       if (typeof box.setPointerCapture === 'function') {
         try { box.setPointerCapture(e.pointerId); } catch (err) {}
       }
@@ -4232,11 +4326,23 @@
     });
     box.addEventListener('pointermove', (e) => {
       if (!isGraphScrubbing) return;
-      scrubAt(e.clientX);
+      pendingClientX = e.clientX;
+      if (scrubRafId) return;
+      const run = () => {
+        scrubRafId = 0;
+        if (isGraphScrubbing) scrubAt(pendingClientX);
+      };
+      if (typeof requestAnimationFrame === 'function') scrubRafId = requestAnimationFrame(run);
+      else run();
     });
     const endScrub = () => {
       if (!isGraphScrubbing) return;
       isGraphScrubbing = false;
+      cachedRect = null;
+      if (scrubRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(scrubRafId);
+        scrubRafId = 0;
+      }
       if (currentReviewMatch) renderReviewStep(currentReviewStep, true);
     };
     box.addEventListener('pointerup', endScrub);
@@ -4249,7 +4355,9 @@
     }, { passive: false });
   }
 
-  function renderReviewMoveStrip() {
+  let lastStripSig = '';
+
+  function renderReviewMoveStrip(forceRebuild = false) {
     const track = document.getElementById('review-move-strip-track');
     const bar = document.getElementById('review-move-strip-bar');
     const backPill = document.getElementById('btn-strip-back-to-game');
@@ -4260,6 +4368,26 @@
     if (backPill) backPill.classList.toggle('hidden', !isBranch);
 
     const maxMain = isBranch ? Math.min(whatIfBaseStep, moves.length - 1) : moves.length - 1;
+    const sig = isBranch
+      ? ''
+      : `${currentReviewMatch.id}|${moves.length}|${moves.map(m => m.classification || '').join(',')}`;
+
+    if (!forceRebuild && !isBranch && sig === lastStripSig && typeof track.querySelectorAll === 'function') {
+      const chips = track.querySelectorAll('.strip-chip');
+      if (chips.length === moves.length) {
+        let actEl = null;
+        for (let i = 0; i < chips.length; i++) {
+          const isAct = i === currentReviewStep;
+          chips[i].classList.toggle('is-active', isAct);
+          if (isAct) actEl = chips[i];
+        }
+        if (actEl && track.clientWidth > 0) {
+          track.scrollLeft = Math.max(0, actEl.offsetLeft - track.clientWidth / 2 + actEl.offsetWidth / 2);
+        }
+        return;
+      }
+    }
+    lastStripSig = sig;
     let html = '';
     for (let i = 0; i <= maxMain; i++) {
       const m = moves[i];
@@ -4469,9 +4597,16 @@
   }
 
   function openGameReview(matchId) {
+    stopBackgroundPondering();
     closeHistoryModal();
     clearInterval(reviewAutoplayTimer);
     reviewAutoplayTimer = null;
+    clearTimeout(batchPumpTimer);
+    clearTimeout(liveEvalDebounceTimer);
+    batchJobQueue = [];
+    pendingLiveEval = null;
+    lastGraphSig = '';
+    lastStripSig = '';
 
     const matches = getStoredMatches();
     const match = matches.find(m => m.id === matchId) || getOlympiadMatches().find(m => m.id === matchId);
@@ -4531,10 +4666,21 @@
     exitWhatIfMode(false);
     clearInterval(reviewAutoplayTimer);
     reviewAutoplayTimer = null;
+    clearTimeout(batchPumpTimer);
+    clearTimeout(liveEvalDebounceTimer);
+    batchPumpTimer = null;
+    liveEvalDebounceTimer = null;
+    batchJobQueue = [];
+    pendingLiveEval = null;
+    const hadActiveWork = batchJobInFlight || batchPendingCount > 0;
+    batchPendingCount = 0;
     batchAnalysisId++;
     liveEvalReqId++;
     document.getElementById('game-review-modal').classList.add('hidden');
-    releaseAnalysisWorkerSoon();
+    releaseAnalysisWorkerSoon(hadActiveWork);
+    if (isGameStarted && !isGameOver && gameMode === 'ai' && !isAITurn()) {
+      startBackgroundPondering();
+    }
   }
 
   function toggleCurrentReviewStar() { if (currentReviewMatch) toggleMatchStar(currentReviewMatch.id); }
@@ -4579,8 +4725,8 @@
       : '';
     const activePt = pts.find(p => p.i === activeIndex);
     const activeLine = activePt
-      ? `<line x1="${activePt.x.toFixed(1)}" y1="2" x2="${activePt.x.toFixed(1)}" y2="${h - 2}" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="2.5,2.5" opacity="0.6"/>`
-      : '';
+      ? `<line class="mg-cursor-line" x1="${activePt.x.toFixed(1)}" y1="2" x2="${activePt.x.toFixed(1)}" y2="${h - 2}" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="2.5,2.5" opacity="0.6"/>`
+      : `<line class="mg-cursor-line" x1="-10" y1="2" x2="-10" y2="${h - 2}" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="2.5,2.5" opacity="0"/>`;
     const dots = pts.map((p, idx) => {
       const active = p.i === activeIndex;
       const cls = p.m.classification || 'good';
@@ -4631,6 +4777,32 @@
       <path d="${lineD}" fill="none" stroke="var(--ink-secondary)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
     </svg>`;
+  }
+
+  let lastGraphSig = '';
+
+  function syncMomentumGraph(moves, activeIndex, forceRebuild = false) {
+    const box = document.getElementById('review-graph-container');
+    if (!box) return;
+    if (!moves || moves.length === 0) {
+      box.innerHTML = '';
+      lastGraphSig = '';
+      return;
+    }
+    const sig = `${currentReviewMatch ? currentReviewMatch.id : ''}|${moves.length}|${moves.map(m => `${Math.round((m.evalAfter || 0) / 100)}:${m.classification || ''}`).join(',')}`;
+    if (!forceRebuild && sig === lastGraphSig && isGraphScrubbing) {
+      const line = typeof box.querySelector === 'function' ? box.querySelector('.mg-cursor-line') : null;
+      if (line && typeof line.setAttribute === 'function') {
+        const w = 360, padX = 12;
+        const x = moves.length === 1 ? w / 2 : (Math.max(0, activeIndex) / (moves.length - 1)) * (w - padX * 2) + padX;
+        line.setAttribute('x1', x.toFixed(1));
+        line.setAttribute('x2', x.toFixed(1));
+        line.setAttribute('opacity', activeIndex >= 0 ? '0.6' : '0');
+        return;
+      }
+    }
+    lastGraphSig = sig;
+    box.innerHTML = renderMomentumGraphSVG(moves, activeIndex);
   }
 
   function populateReviewMovesList() {
@@ -4887,7 +5059,8 @@
           document.getElementById('stepper-best-intent').textContent = '';
           document.getElementById('stepper-pv-line').innerHTML = '';
         }
-        if (runLiveEval && (!nextBest || nextBest.depth < (IS_LOW_END ? 6 : 7) || !Array.isArray(move.topLines) || move.topLines.length <= 1)) {
+        const needsAltLines = !IS_LOW_END && (!Array.isArray(move.topLines) || move.topLines.length <= 1);
+        if (runLiveEval && (!nextBest || nextBest.depth < (IS_LOW_END ? 6 : 7) || needsAltLines)) {
           triggerLiveBoardEval(gridToShow, nextPlayer, nextCurFac, nextOppFac, turnNum + 1);
         }
       } else {
@@ -4903,10 +5076,7 @@
     }
 
     drawReviewBoardOverlay(overlayOpts);
-    document.getElementById('review-graph-container').innerHTML = renderMomentumGraphSVG(moves, currentReviewStep);
-    document.querySelectorAll('#review-moves-list .move-row').forEach(row => {
-      row.classList.toggle('active', parseInt(row.dataset.step, 10) === currentReviewStep);
-    });
+    syncMomentumGraph(moves, currentReviewStep, false);
     renderReviewMoveStrip();
   }
 
