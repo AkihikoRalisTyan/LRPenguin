@@ -5900,8 +5900,17 @@ a.btn {
   opacity: 0.85;
 }
 
+.review-side-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+}
+
 .review-side-playback {
   margin-top: auto;
+  flex-shrink: 0;
   width: 100%;
   max-width: none;
   display: flex;
@@ -5909,6 +5918,51 @@ a.btn {
   justify-content: space-between;
   gap: 6px;
   padding: 6px 8px;
+}
+
+@media (min-width: 881px) {
+  #game-review-modal .modal-panel.modal-xl {
+    height: min(94vh, 880px);
+  }
+  #game-review-modal .modal-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  #game-review-modal .review-layout {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    align-items: stretch;
+  }
+  #game-review-modal .review-board-col {
+    overflow-y: auto;
+    min-height: 0;
+    scrollbar-width: thin;
+  }
+  #game-review-modal .review-side-col {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    gap: 10px;
+  }
+  #game-review-modal .review-side-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 2px 2px 0;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 880px) {
+  #game-review-modal .review-side-playback {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    box-shadow: 0 12px 0 0 var(--surface), 0 -4px 10px rgba(0, 0, 0, 0.08);
+  }
 }
 
 .review-side-playback .pb-btn {

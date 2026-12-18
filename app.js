@@ -1262,12 +1262,12 @@
 
   function getSfxNoiseBuffer() {
     if (sfxNoiseBuffer || !audioCtx) return sfxNoiseBuffer;
-    const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.032));
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.022));
     const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
     const data = buf.getChannelData(0);
-    // Sharp cubic-exponential transient for crisp hardwood chess-piece snap
+    // Tight bright transient for light crisp maple-wood piece tap
     for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.6);
     }
     sfxNoiseBuffer = buf;
     return buf;
@@ -1317,29 +1317,29 @@
         };
 
         if (kind === 'win') {
-          addNoise('highpass', 2000, 0, 0.015, 0.36);
-          addNoise('bandpass', 1400, 2.2, 0.020, 0.24);
-          addTone('sine', 340, 125, 0.036, 0.28);
-          addTone('triangle', 523.25, 523.25, 0.18, 0.12, 0.035);
-          addTone('triangle', 659.25, 659.25, 0.20, 0.11, 0.09);
-          addTone('triangle', 783.99, 783.99, 0.26, 0.12, 0.145);
+          addNoise('highpass', 3600, 0, 0.011, 0.26);
+          addNoise('bandpass', 2600, 2.8, 0.014, 0.20);
+          addTone('sine', 740, 380, 0.022, 0.13);
+          addTone('triangle', 659.25, 659.25, 0.16, 0.09, 0.03);
+          addTone('triangle', 783.99, 783.99, 0.18, 0.09, 0.08);
+          addTone('triangle', 1046.5, 1046.5, 0.24, 0.09, 0.135);
         } else if (kind === 'threat') {
-          // Crisp double-clack (capture/check feel)
-          addNoise('highpass', 2400, 0, 0.014, 0.40);
-          addNoise('bandpass', 1750, 2.6, 0.018, 0.26);
-          addTone('sine', 420, 150, 0.036, 0.30);
-          addNoise('highpass', 3000, 0, 0.011, 0.22, 0.018);
+          // Light crisp double-tick (capture/check feel)
+          addNoise('highpass', 3800, 0, 0.010, 0.28);
+          addNoise('bandpass', 2900, 3.0, 0.013, 0.22);
+          addTone('sine', 820, 420, 0.022, 0.14);
+          addNoise('highpass', 4600, 0, 0.008, 0.18, 0.016);
         } else if (kind === 'pass') {
-          addNoise('highpass', 1650, 0, 0.010, 0.18);
-          addTone('sine', 360, 240, 0.022, 0.12);
+          addNoise('highpass', 3000, 0, 0.008, 0.14);
+          addTone('sine', 580, 440, 0.016, 0.08);
         } else if (kind === 'undo') {
-          addNoise('highpass', 2200, 0, 0.008, 0.14);
-          addTone('sine', 400, 500, 0.018, 0.10);
+          addNoise('highpass', 3600, 0, 0.007, 0.12);
+          addTone('sine', 620, 780, 0.014, 0.07);
         } else {
-          // Crisp hardwood chess-piece snap
-          addNoise('highpass', 1850, 0, 0.012, 0.36);
-          addNoise('bandpass', 1280, 2.5, 0.018, 0.24);
-          addTone('sine', 310, 112, 0.032, 0.28);
+          // Light, bright crisp wood tap
+          addNoise('highpass', 3400, 0, 0.009, 0.26);
+          addNoise('bandpass', 2400, 3.0, 0.013, 0.22);
+          addTone('sine', 680, 340, 0.020, 0.13);
         }
       };
 
@@ -7424,6 +7424,36 @@
     showToast(`Latihan ${op.name} sebagai ${humanColor === 'red' ? 'Merah' : 'Kuning'} melawan Apex.`);
     startTurnClock();
   }
+
+  // ── Tutup Modal Saat Klik Area Luar (Backdrop) ───────────────────────────
+  (function bindModalBackdropClose() {
+    const closers = {
+      'game-review-modal': () => closeGameReview(),
+      'history-modal': () => closeHistoryModal(),
+      'puzzles-modal': () => closePuzzlesModal(),
+      'opening-book-modal': () => closeOpeningBookModal(),
+      'academy-modal': () => closeAcademyModal(),
+      'forfeit-modal': () => closeForfeitModal(),
+      'lrp-confirm-modal': () => closeConfirmDialog(),
+      'lrp-edit-note-modal': () => closeEditNoteModal(),
+      'lrp-export-modal': () => closeExportModal(),
+      'lrp-import-modal': () => closeImportModal(),
+      'lrp-share-modal': () => closeShareMatchModal(),
+      'game-over-modal': () => {
+        const el = document.getElementById('game-over-modal');
+        if (el) el.classList.add('hidden');
+      },
+    };
+    let pointerDownTarget = null;
+    document.addEventListener('pointerdown', e => { pointerDownTarget = e.target; });
+    document.addEventListener('click', e => {
+      const target = e.target;
+      if (!target || target !== pointerDownTarget) return;
+      if (!target.classList || !target.classList.contains('modal-backdrop')) return;
+      const closeFn = closers[target.id];
+      if (closeFn) closeFn();
+    });
+  })();
 
   // ── Pintasan Keyboard ─────────────────────────────────────────────────────
   document.addEventListener('keydown', e => {
