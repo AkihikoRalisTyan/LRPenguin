@@ -3394,8 +3394,7 @@
   function getAccTierClass(valStr) {
     const n = parseFloat(valStr);
     if (!Number.isFinite(n)) return 'mid';
-    if (n >= 85) return 'great';
-    if (n >= 72) return 'good';
+    if (n >= 75) return 'good';
     if (n >= 58) return 'mid';
     return 'low';
   }
@@ -3403,11 +3402,10 @@
   function renderSingleAccBadgeHTML(acc, side, oppAcc, matchId) {
     const cls = getAccTierClass(acc);
     const txt = escapeHtml(`${acc}%`);
-    const dotCls = side === RED ? 'red' : 'yellow';
     const tip = oppAcc && oppAcc !== '-'
       ? `Akurasimu ${acc}% · Lawan ${oppAcc}% · Klik untuk analisis`
       : `Akurasimu ${acc}% · Klik untuk analisis`;
-    return `<button type="button" class="hist-acc-single acc-${cls}" onclick="openGameReview('${matchId}')" title="${escapeHtml(tip)}"><span class="hist-acc-dot ${dotCls}"></span>${txt}</button>`;
+    return `<button type="button" class="hist-acc-single acc-${cls}" onclick="openGameReview('${matchId}')" title="${escapeHtml(tip)}">${txt}</button>`;
   }
 
   function renderAccBadgeHTML(redAcc, yelAcc, matchId) {
@@ -3542,9 +3540,7 @@
     }
 
     container.innerHTML = filtered.map(m => {
-      const chipCls = m.winner === RED ? 'red' : (m.winner === YELLOW ? 'yellow' : '');
-      const title = m.customTitle ? escapeHtml(m.customTitle) : `${escapeHtml(m.p1Title || 'Merah')} vs ${escapeHtml(m.p2Title || 'Kuning')}`;
-      const noteHtml = m.customNote ? `<div class="history-item-note">${escapeHtml(m.customNote)}</div>` : '';
+      const userSide = m.aiStartedAsRed ? YELLOW : RED;
       const isAnalyzed = Boolean(
         m.analysis &&
         Number(m.analysis.version) >= 3 &&
@@ -3553,16 +3549,33 @@
         m.analysis.yellowAccuracy !== undefined &&
         m.analysis.yellowAccuracy !== '-'
       );
-      const userSide = m.aiStartedAsRed ? YELLOW : RED;
       let outcomeCls = 'is-draw';
+      let outcomeText = 'Seri';
       if (m.gameMode === 'ai') {
-        if (m.winner === userSide) outcomeCls = 'is-win';
-        else if (m.winner === RED || m.winner === YELLOW) outcomeCls = 'is-loss';
+        if (m.winner === userSide) { outcomeCls = 'is-win'; outcomeText = 'Menang'; }
+        else if (m.winner === RED || m.winner === YELLOW) { outcomeCls = 'is-loss'; outcomeText = 'Kalah'; }
       } else if (m.winner === RED) {
-        outcomeCls = 'is-red-win';
+        outcomeCls = 'is-red-win'; outcomeText = 'Merah';
       } else if (m.winner === YELLOW) {
-        outcomeCls = 'is-yel-win';
+        outcomeCls = 'is-yel-win'; outcomeText = 'Kuning';
       }
+
+      let titleHtml = '';
+      if (m.customTitle) {
+        titleHtml = `<span>${escapeHtml(m.customTitle)}</span>`;
+      } else if (m.gameMode === 'ai') {
+        const oppRaw = m.botElo ? `Bot ${m.botElo}` : (m.aiStartedAsRed ? (m.p1Title || 'Bot') : (m.p2Title || 'Bot')).replace(/\s*\((Merah|Kuning)\)\s*$/i, '');
+        const eloSub = m.botElo ? `<span class="hist-elo-sub mono">${escapeHtml(String(m.botElo))}</span>` : '';
+        const oppName = m.botElo ? 'Bot Apex' : escapeHtml(oppRaw);
+        titleHtml = `<span>${oppName}</span>${eloSub}`;
+      } else {
+        titleHtml = `<span>${escapeHtml(m.p1Title || 'Merah')} vs ${escapeHtml(m.p2Title || 'Kuning')}</span>`;
+      }
+
+      const sideDotHtml = m.gameMode === 'ai'
+        ? `<span class="hist-side-dot ${userSide === RED ? 'red' : 'yellow'}" title="Kamu bermain sebagai ${userSide === RED ? 'Merah' : 'Kuning'}"></span>`
+        : '';
+      const noteHtml = m.customNote ? `<div class="history-item-note">${escapeHtml(m.customNote)}</div>` : '';
       const userAcc = userSide === RED ? m.analysis?.redAccuracy : m.analysis?.yellowAccuracy;
       const oppAcc = userSide === RED ? m.analysis?.yellowAccuracy : m.analysis?.redAccuracy;
       const reviewBtnHtml = isAnalyzed
@@ -3575,15 +3588,15 @@
           <div class="hist-left-zone" onclick="openGameReview('${m.id}')">
             <div class="hist-left-actions">
               <button class="btn btn-outline hist-mini-btn" onclick="editMatchNote('${m.id}', event)" title="Ubah judul atau catatan">Ubah</button>
-              <button class="btn btn-danger-ghost hist-mini-btn" onclick="deleteMatch('${m.id}', event)" title="Hapus laga ini">Hapus</button>
+              <button class="btn btn-outline hist-mini-btn hist-mini-del" onclick="deleteMatch('${m.id}', event)" title="Hapus laga ini">Hapus</button>
             </div>
           </div>
           <div class="history-item-main" onclick="openGameReview('${m.id}')">
             <div class="history-item-title">
-              <span>${title}</span>
-              <span class="result-chip ${chipCls}" style="padding:1px 7px; font-size:10px;">${escapeHtml(m.winnerName || 'Seri')}</span>
+              ${titleHtml}
+              <span class="hist-outcome-txt">${outcomeText}</span>
             </div>
-            <div class="history-item-meta">${escapeHtml(m.dateStr || '')} ${escapeHtml(m.timeStr || '')} · ${m.totalTurns || 0} giliran · Deret 3: ${m.red3s || 0} - ${m.yellow3s || 0}</div>
+            <div class="history-item-meta">${sideDotHtml}<span>${escapeHtml(m.dateStr || '')} ${escapeHtml(m.timeStr || '')} · ${m.totalTurns || 0} giliran · Deret 3: ${m.red3s || 0}-${m.yellow3s || 0}</span></div>
             ${noteHtml}
           </div>
           <div class="history-item-actions">
