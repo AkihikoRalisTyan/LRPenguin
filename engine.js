@@ -1546,16 +1546,76 @@
     }
 
     const safe = candidates.filter(c => !c.isImmediateBlunder);
-    const basePool = (safe.length > 0 && Math.random() >= prof.allowInstantBlunder) ? safe : candidates;
-    basePool.sort((a, b) => b.val - a.val);
+    const blunders = candidates.filter(c => c.isImmediateBlunder);
 
-    // Restrict to Top-K purposeful moves (within maxDrop) so 1600+ never drops random dead-corner stones
+    // Human-like style bias (only for <2600, never overrides forced mate/tiebreak):
+    // Real UNESA players connect adjacent to their own pieces ~70% of the time and avoid dead corners (~1%).
+    const biasW = prof.elo <= 1300 ? 1.35
+      : (prof.elo <= 1700 ? 1.05
+      : (prof.elo <= 2000 ? 0.78
+      : (prof.elo <= 2200 ? 0.45
+      : (prof.elo <= 2400 ? 0.20 : 0.05))));
+
+    const computeHumanBias = (ci) => {
+      const r = (ci / 9) | 0, c = ci % 9;
+      let ownAdj = 0, oppAdj = 0, extends2 = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr < 0 || nr >= 9 || nc < 0 || nc >= 9) continue;
+          const v = grid[nr][nc];
+          if (v === player) {
+            ownAdj++;
+            const nr2 = nr + dr, nc2 = nc + dc;
+            if (nr2 >= 0 && nr2 < 9 && nc2 >= 0 && nc2 < 9 && grid[nr2][nc2] === player) extends2++;
+            const br = r - dr, bc = c - dc;
+            if (br >= 0 && br < 9 && bc >= 0 && bc < 9 && grid[br][bc] === player) extends2++;
+          } else if (v === oppSide) {
+            oppAdj++;
+          }
+        }
+      }
+      let b = Math.min(ownAdj, 3) * 240 + Math.min(extends2, 2) * 380 + Math.min(oppAdj, 2) * 45;
+      if (r >= 2 && r <= 6 && c >= 2 && c <= 6) b += 150;
+      if (r >= 3 && r <= 5 && c >= 3 && c <= 5) b += 90;
+      const onEdge = (r === 0 || r === 8 || c === 0 || c === 8);
+      const isCor = (r === 0 || r === 8) && (c === 0 || c === 8);
+      if (isCor && ownAdj === 0) b -= 520;
+      else if (onEdge && ownAdj === 0) b -= 300;
+      return b;
+    };
+
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      c.rawHumanBias = computeHumanBias(c.ci);
+      c.hBias = Math.abs(c.val) >= TIEBREAK_WIN - 500 ? 0 : c.rawHumanBias * biasW;
+      c.styleVal = c.val + c.hBias;
+    }
+
+    // Occasional realistic human blunder (picking a tempting center/connected move that forgets a factor lock)
+    if (safe.length > 0 && blunders.length > 0 && Math.random() < prof.allowInstantBlunder) {
+      blunders.sort((a, b) => b.rawHumanBias - a.rawHumanBias);
+      const pick = blunders[0];
+      const br = (pick.ci / 9) | 0, bc = pick.ci % 9;
+      return {
+        factor: pick.f, r: br, c: bc, cell: { r: br, c: bc },
+        product: pick.f * oppFac, score: pick.val, depth: prof.depth,
+        nodes: ctx.nodes, elo: prof.elo,
+        pv: [{ factor: pick.f, r: br, c: bc, product: pick.f * oppFac, player }]
+      };
+    }
+
+    const basePool = safe.length > 0 ? safe : candidates;
+    basePool.sort((a, b) => b.styleVal - a.styleVal);
+
+    // Restrict to Top-K purposeful moves (within maxDrop) so bots build real lines instead of dumping dead corners
     const kLimit = Math.max(1, prof.topK || basePool.length);
-    const phaseScale = (turnCount <= 10 && prof.elo >= 1600) ? 0.75 : ((turnCount <= 4 && prof.elo <= 1500) ? 1.25 : 1.0);
+    const phaseScale = (turnCount <= 10 && prof.elo >= 1600) ? 0.72 : 1.0;
     const effSigma = prof.noise * phaseScale;
-    const bestVal = basePool[0].val;
-    const maxDrop = prof.elo >= 1800 ? effSigma * 2.4 : effSigma * 3.2;
-    const pool = basePool.filter((c, i) => i === 0 || (i < kLimit && (bestVal - c.val) <= maxDrop));
+    const bestStyle = basePool[0].styleVal;
+    const maxDrop = prof.elo >= 1800 ? effSigma * 2.2 : effSigma * 2.6;
+    const pool = basePool.filter((c, i) => i === 0 || (i < kLimit && (bestStyle - c.styleVal) <= maxDrop));
 
     let chosen = pool[0];
     let bestNoisy = -INF;
@@ -1564,7 +1624,7 @@
       const triNoise = (Math.random() - Math.random()) * effSigma;
       // Preserve forced 4-in-a-row and tiebreak wins cleanly when found by 1600+
       const effNoise = (c.val >= TIEBREAK_WIN - 500 && prof.elo >= 1600) ? 0 : triNoise;
-      const noisy = c.val + effNoise;
+      const noisy = c.styleVal + effNoise;
       if (noisy > bestNoisy) {
         bestNoisy = noisy;
         chosen = c;
