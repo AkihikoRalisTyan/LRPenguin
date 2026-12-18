@@ -20,29 +20,21 @@
     <div class="header-inner">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <img src="favicon.svg" alt="" width="34" height="34" style="border-radius:6px; display:block;">
+          <img src="favicon.svg" alt="" width="30" height="30" style="border-radius:7px; display:block;">
         </div>
-        <div>
-          <h1 class="brand-title">LRPenguin</h1>
-          <div class="brand-sub">Rumah Perkalian · Aturan UNESA 2026</div>
-        </div>
+        <h1 class="brand-title">LRPenguin</h1>
       </div>
 
-      <div class="header-controls">
-        <div class="segmented" role="group" aria-label="Mode permainan">
-          <button id="btn-mode-ai" class="seg-btn active" onclick="setGameMode('ai')">Lawan Apex</button>
-          <button id="btn-mode-pvp" class="seg-btn" onclick="setGameMode('pvp')">2 Pemain</button>
-        </div>
-
-        <button class="btn btn-outline" onclick="openOpeningBookModal('book')">
+      <nav class="header-nav" aria-label="Menu utama">
+        <button class="nav-link" onclick="openOpeningBookModal('book')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
           </svg>
-          Pembukaan &amp; Panduan
+          Pembukaan
         </button>
 
-        <button class="btn btn-outline" onclick="openAcademyModal()">
+        <button class="nav-link" onclick="openAcademyModal()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
             <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
@@ -50,25 +42,27 @@
           Akademi
         </button>
 
-        <button class="btn btn-outline" onclick="openPuzzlesModal('puzzles')">
+        <button class="nav-link" onclick="openPuzzlesModal('puzzles')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
           </svg>
           Latihan
         </button>
 
-        <button class="btn btn-outline" onclick="openHistoryModal()">
+        <button class="nav-link" onclick="openHistoryModal()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
-          Arsip Laga
+          Arsip
         </button>
+      </nav>
 
-        <button class="btn btn-primary" onclick="restartGame()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-            <path d="M3 3v5h5"></path>
+      <div class="header-actions">
+        <button class="btn btn-accent btn-new-game" onclick="restartGame()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
           Baru
         </button>
@@ -97,7 +91,7 @@
   <main class="workspace">
     <!-- Kolom Kiri: Status, Papan 9x9, Jalur Faktor -->
     <section class="board-column" aria-label="Papan permainan">
-      <div class="card status-bar">
+      <div class="status-strip">
         <div class="turn-indicator">
           <span id="turn-dot" class="turn-dot is-red"></span>
           <div class="turn-meta">
@@ -118,16 +112,13 @@
       <div class="card board-shell">
         <div class="board-top-bar">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span class="board-label">Papan Perkalian · 9×9</span>
-            <span id="t20-countdown-pill" class="t20-pill hidden">G20: -</span>
-          </div>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <button id="btn-toggle-run3" class="mini-toggle-btn" onclick="toggleRun3Highlight()" title="Sorot semua deret tiga di papan">3-Deret</button>
             <span id="board-lock-status-badge" class="lock-pill">
               <span class="lock-pill-dot"></span>
               <span id="board-lock-text">Terkunci · Waktu Berpikir</span>
             </span>
+            <span id="t20-countdown-pill" class="t20-pill hidden">G20: -</span>
           </div>
+          <button id="btn-toggle-run3" class="mini-toggle-btn" onclick="toggleRun3Highlight()" title="Sorot semua deret tiga di papan">3-Deret</button>
         </div>
 
         <div class="board-wrapper">
@@ -140,9 +131,14 @@
           <!-- Lapisan Mulai -->
           <div id="start-overlay" class="start-overlay">
             <div class="start-dialog">
-              <div class="start-kicker" id="start-kicker">Mesin Apex v2</div>
+              <div class="start-kicker" id="start-kicker">Aturan UNESA 2026</div>
               <div id="start-mode-label" class="start-title">Main Lawan Apex</div>
-              <p id="start-mode-desc" class="start-desc">Mesin pencari penuh dengan pembukaan teruji, taktik kunci faktor, dan hitungan tepat sampai Giliran 20.</p>
+              <p id="start-mode-desc" class="start-desc">Geser rating ELO sesuai level latihanmu, dari pemula sampai kekuatan penuh Apex.</p>
+
+              <div class="segmented start-mode-seg" role="group" aria-label="Mode permainan">
+                <button id="btn-mode-ai" class="seg-btn active" onclick="setGameMode('ai')">Lawan Apex</button>
+                <button id="btn-mode-pvp" class="seg-btn" onclick="setGameMode('pvp')">2 Pemain</button>
+              </div>
 
               <div id="elo-picker-group" class="elo-picker">
                 <div class="elo-picker-head">
@@ -217,73 +213,47 @@
       </div>
     </section>
 
-    <!-- Kolom Kanan: Info Pemain, Jam, Catatan, Aturan -->
+    <!-- Kolom Kanan: Info Pemain, Jam, Panel Tab -->
     <aside class="sidebar" aria-label="Kontrol pertandingan">
-      <div class="players-stack">
-        <!-- Pemain 1 (Merah) -->
-        <div id="card-p1" class="card player-card active-red">
-          <div class="player-card-head">
+      <!-- Ringkasan Pemain (1 kartu rapat) -->
+      <div class="card players-unified">
+        <div id="card-p1" class="player-row active-red">
+          <div class="player-row-top">
             <div class="player-identity">
               <span class="player-swatch red"></span>
               <span id="p1-label" class="player-name">Kamu (Merah)</span>
             </div>
             <span id="p1-type-badge" class="player-tag">Pemain</span>
           </div>
-          <div class="player-stats">
-            <div>
-              <div class="stat-k">Pion</div>
-              <div id="red-marks-count" class="stat-v red">16</div>
-            </div>
-            <div>
-              <div class="stat-k">Hangus</div>
-              <div id="red-forfeit-count" class="stat-v">0</div>
-            </div>
-            <div>
-              <div class="stat-k">Deret 3</div>
-              <div id="red-threes-count" class="stat-v">0</div>
-            </div>
-            <div>
-              <div class="stat-k">Bobot</div>
-              <div id="red-warnings" class="stat-v warn">0/3</div>
-            </div>
+          <div class="player-stats-inline">
+            <span><strong id="red-marks-count" class="mono stat-v red">16</strong> pion</span>
+            <span><strong id="red-threes-count" class="mono stat-v">0</strong> deret 3</span>
+            <span><strong id="red-forfeit-count" class="mono stat-v">0</strong> hangus</span>
+            <span>bobot <strong id="red-warnings" class="mono stat-v warn">0/3</strong></span>
           </div>
         </div>
 
-        <!-- Pemain 2 (Kuning) -->
-        <div id="card-p2" class="card player-card">
-          <div class="player-card-head">
+        <div id="card-p2" class="player-row">
+          <div class="player-row-top">
             <div class="player-identity">
               <span class="player-swatch yellow"></span>
               <span id="p2-label" class="player-name">Bot Apex (Kuning)</span>
             </div>
             <span id="p2-type-badge" class="player-tag bot-tag">Apex</span>
           </div>
-          <div class="player-stats">
-            <div>
-              <div class="stat-k">Pion</div>
-              <div id="yellow-marks-count" class="stat-v yellow">16</div>
-            </div>
-            <div>
-              <div class="stat-k">Hangus</div>
-              <div id="yellow-forfeit-count" class="stat-v">0</div>
-            </div>
-            <div>
-              <div class="stat-k">Deret 3</div>
-              <div id="yellow-threes-count" class="stat-v">0</div>
-            </div>
-            <div>
-              <div class="stat-k">Bobot</div>
-              <div id="yellow-warnings" class="stat-v warn">0/3</div>
-            </div>
+          <div class="player-stats-inline">
+            <span><strong id="yellow-marks-count" class="mono stat-v yellow">16</strong> pion</span>
+            <span><strong id="yellow-threes-count" class="mono stat-v">0</strong> deret 3</span>
+            <span><strong id="yellow-forfeit-count" class="mono stat-v">0</strong> hangus</span>
+            <span>bobot <strong id="yellow-warnings" class="mono stat-v warn">0/3</strong></span>
           </div>
         </div>
       </div>
 
-      <!-- Jam Dua Fase -->
+      <!-- Jam Dua Fase & Aksi -->
       <div class="card clock-card">
         <div class="clock-head">
           <div class="clock-title-group">
-            <span class="clock-title">Jam</span>
             <div class="clock-mode-toggle" role="group" aria-label="Mode jam">
               <button id="btn-clock-timed" class="clock-mode-btn active" onclick="setClockMode('timed')">23+7 dtk</button>
               <button id="btn-clock-untimed" class="clock-mode-btn" onclick="setClockMode('untimed')">Bebas</button>
@@ -308,12 +278,10 @@
           <div id="think-phase-box" class="timer-box active-think">
             <span class="timer-label">1. Berpikir</span>
             <span id="think-timer-val" class="timer-digits">23</span>
-            <span class="timer-sub">Papan terkunci</span>
           </div>
           <div id="move-phase-box" class="timer-box">
             <span class="timer-label">2. Bergerak</span>
             <span id="move-timer-val" class="timer-digits">7</span>
-            <span class="timer-sub">Jendela langkah</span>
           </div>
         </div>
 
@@ -321,69 +289,69 @@
           <div id="phase-progress-bar" class="progress-fill" style="width: 100%;"></div>
         </div>
 
-        <div id="engine-telemetry" class="engine-telemetry">
-          <span><span id="engine-dot" class="engine-telemetry-dot"></span><span id="engine-status-text">Mesin Apex siap</span></span>
-          <span id="engine-depth-text" class="mono">-</span>
-        </div>
-
         <div class="clock-actions">
           <button id="btn-skip-think" class="btn btn-accent" onclick="skipToMovingPhase()">Siap Gerak</button>
           <button id="btn-toggle-pause" class="btn btn-outline" onclick="toggleTimer()">Jeda</button>
           <button id="btn-forfeit" class="btn btn-danger-ghost" onclick="openForfeitModal()">Menyerah</button>
         </div>
-      </div>
 
-      <!-- Mode Pelatih & Pengatur ELO -->
-      <div class="card coach-card">
-        <div class="coach-card-head">
-          <div>
-            <div class="coach-card-title">Mode Pelatih</div>
-            <div id="coach-stats-line" class="coach-card-sub">Blunder dicegah: 0 · Rata gerak: -</div>
-          </div>
-          <button id="btn-coach-toggle" class="coach-pill-btn" onclick="toggleCoachMode()">Mati</button>
-        </div>
-        <div class="live-eval-row">
-          <div style="display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap;">
-            <span class="side-elo-label">Eval Langsung</span>
-            <span id="main-live-eval-pill" class="mono live-eval-pill hidden">0.0</span>
-          </div>
-          <button id="btn-live-eval-toggle" class="coach-pill-btn" onclick="toggleMainLiveEval()">Mati</button>
-        </div>
-        <div id="side-elo-row" class="side-elo-row">
-          <div class="side-elo-head">
-            <span class="side-elo-label">Rating Bot</span>
-            <span id="side-elo-badge" class="mono side-elo-val">1600 · Semifinalis UNESA</span>
-          </div>
-          <input id="side-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
+        <div id="engine-telemetry" class="engine-telemetry">
+          <span><span id="engine-dot" class="engine-telemetry-dot"></span><span id="engine-status-text">Mesin Apex siap</span></span>
+          <span id="engine-depth-text" class="mono">-</span>
         </div>
       </div>
 
-      <!-- Catatan Langkah -->
-      <div class="card log-card">
-        <div class="log-head">
-          <span class="log-title">Catatan Langkah</span>
-          <span id="total-turns-label" class="turn-counter">Reg 1/7 · Giliran 1</span>
+      <!-- Panel Tab: Langkah / Atur / Aturan -->
+      <div class="card side-tabs-card">
+        <div class="side-tabs-bar" role="tablist" aria-label="Panel informasi">
+          <button id="side-tab-log" class="side-tab-btn active" role="tab" aria-selected="true" onclick="setSidePanelTab('log')">Langkah</button>
+          <button id="side-tab-settings" class="side-tab-btn" role="tab" aria-selected="false" onclick="setSidePanelTab('settings')">Atur</button>
+          <button id="side-tab-rules" class="side-tab-btn" role="tab" aria-selected="false" onclick="setSidePanelTab('rules')">Aturan</button>
         </div>
-        <div id="move-log" class="log-list">
-          <div class="log-empty">Pilih mode dan tekan Mulai Laga.</div>
+
+        <div id="side-pane-log" class="side-pane">
+          <div class="log-head">
+            <span class="log-title">Catatan</span>
+            <span id="total-turns-label" class="turn-counter">Reg 1/7 · Giliran 1</span>
+          </div>
+          <div id="move-log" class="log-list">
+            <div class="log-empty">Pilih mode dan tekan Mulai Laga.</div>
+          </div>
+        </div>
+
+        <div id="side-pane-settings" class="side-pane hidden">
+          <div class="coach-card-head">
+            <div>
+              <div class="coach-card-title">Mode Pelatih</div>
+              <div id="coach-stats-line" class="coach-card-sub">Blunder dicegah: 0 · Rata gerak: -</div>
+            </div>
+            <button id="btn-coach-toggle" class="coach-pill-btn" onclick="toggleCoachMode()">Mati</button>
+          </div>
+          <div class="live-eval-row">
+            <div style="display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap;">
+              <span class="side-elo-label">Eval Langsung</span>
+              <span id="main-live-eval-pill" class="mono live-eval-pill hidden">0.0</span>
+            </div>
+            <button id="btn-live-eval-toggle" class="coach-pill-btn" onclick="toggleMainLiveEval()">Mati</button>
+          </div>
+          <div id="side-elo-row" class="side-elo-row">
+            <div class="side-elo-head">
+              <span class="side-elo-label">Rating Bot</span>
+              <span id="side-elo-badge" class="mono side-elo-val">1600 · Semifinalis UNESA</span>
+            </div>
+            <input id="side-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
+          </div>
+        </div>
+
+        <div id="side-pane-rules" class="side-pane hidden">
+          <div class="rules-body side-rules-body">
+            <div><strong>Tujuan:</strong> Susun 4 pion warna sendiri secara beruntun mendatar, tegak, atau diagonal.</div>
+            <div><strong>Geser Pion:</strong> Setelah Giliran 1, geser pion faktormu sendiri satu kali ke angka baru, lalu isi kotak hasil kalinya.</div>
+            <div><strong>Pelanggaran (Maks Bobot 3):</strong> Tidak menggeser pion atau telat menaruh pion di jendela 7 detik kena +2 bobot dan 1 pion hangus. Total bobot 3 langsung kalah.</div>
+            <div><strong>Waktu 7 + 3 Menit:</strong> Reguler 7 menit (14 giliran). Jika belum ada deret empat, tambah 3 menit (6 giliran). Setelah Giliran 20, pemenang ditentukan jumlah deret tiga terbanyak. Jika seri, lanjut sampai ada deret empat atau seluruh 16 pion habis.</div>
+          </div>
         </div>
       </div>
-
-      <!-- Ringkasan Aturan -->
-      <details class="card rules-card">
-        <summary class="rules-summary">
-          <span>Aturan Lomba UNESA 2026</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </summary>
-        <div class="rules-body">
-          <div><strong>Tujuan:</strong> Susun 4 pion warna sendiri secara beruntun mendatar, tegak, atau diagonal.</div>
-          <div><strong>Aturan Geser Pion:</strong> Setelah Giliran 1, kamu hanya boleh menggeser pion faktormu sendiri satu kali ke angka baru, lalu mengisi kotak hasil kalinya.</div>
-          <div><strong>Pelanggaran (Maks Bobot 3):</strong> Tidak menggeser pion (termasuk diam sengaja) atau terlambat menaruh pion di jendela 7 detik dikenai +2 bobot pelanggaran dan 1 pion hangus. Total bobot 3 langsung kalah.</div>
-          <div><strong>Batas Waktu 7 + 3 Menit:</strong> Waktu reguler berjalan 7 menit (Babak 1 sampai 7, 14 giliran). Jika belum ada deret empat, ditambah 3 menit (Babak 8 sampai 10, 6 giliran). Setelah Giliran 20, pemenang ditentukan jumlah deret tiga terbanyak (persimpangan dihitung terpisah). Jika masih seri, lanjut babak penentuan sampai tercipta deret empat atau seluruh 16 pion habis.</div>
-        </div>
-      </details>
     </aside>
   </main>
 
@@ -648,6 +616,7 @@
                     <tr><td class="q-label-cell" onclick="jumpToQualityMove('best','any')"><span class="q-ico q-best">★</span>Terbaik</td><td id="count-best-red" onclick="jumpToQualityMove('best','red')">0</td><td id="count-best-yellow" onclick="jumpToQualityMove('best','yellow')">0</td></tr>
                     <tr><td class="q-label-cell" onclick="jumpToQualityMove('excellent','any')"><span class="q-ico q-excellent">✓</span>Bagus</td><td id="count-excellent-red" onclick="jumpToQualityMove('excellent','red')">0</td><td id="count-excellent-yellow" onclick="jumpToQualityMove('excellent','yellow')">0</td></tr>
                     <tr><td class="q-label-cell" onclick="jumpToQualityMove('good','any')"><span class="q-ico q-good">•</span>Wajar</td><td id="count-good-red" onclick="jumpToQualityMove('good','red')">0</td><td id="count-good-yellow" onclick="jumpToQualityMove('good','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('book','any')"><span class="q-ico q-book" aria-hidden="true"></span>Buku</td><td id="count-book-red" onclick="jumpToQualityMove('book','red')">0</td><td id="count-book-yellow" onclick="jumpToQualityMove('book','yellow')">0</td></tr>
                     <tr><td class="q-label-cell" onclick="jumpToQualityMove('inaccuracy','any')"><span class="q-ico q-inaccuracy">?!</span>Kurang Tepat</td><td id="count-inaccuracy-red" onclick="jumpToQualityMove('inaccuracy','red')">0</td><td id="count-inaccuracy-yellow" onclick="jumpToQualityMove('inaccuracy','yellow')">0</td></tr>
                     <tr><td class="q-label-cell" onclick="jumpToQualityMove('blunder','any')"><span class="q-ico q-blunder">??</span>Blunder</td><td id="count-blunder-red" onclick="jumpToQualityMove('blunder','red')">0</td><td id="count-blunder-yellow" onclick="jumpToQualityMove('blunder','yellow')">0</td></tr>
                     <tr><td class="q-label-cell" onclick="jumpToQualityMove('pass','any')"><span class="q-ico q-pass">×</span>Lewat / Habis</td><td id="count-pass-red" onclick="jumpToQualityMove('pass','red')">0</td><td id="count-pass-yellow" onclick="jumpToQualityMove('pass','yellow')">0</td></tr>
@@ -656,7 +625,7 @@
               </div>
 
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button class="btn btn-accent" style="flex:1; padding:10px;" onclick="startMoveReview(0)">Buka Langkah per Langkah</button>
+                <button class="btn btn-accent" style="flex:1; padding:10px;" onclick="startMoveReview()">Buka Langkah per Langkah</button>
                 <button id="btn-review-retry-mistakes" class="btn btn-outline hidden" style="flex:1; padding:10px;" onclick="openMistakesForCurrentMatch()">Latih Kesalahan Laga Ini</button>
               </div>
             </div>

@@ -24,6 +24,7 @@
     findBestTurn1Opening,
     getThreatLines,
     evaluatePositionForReview,
+    getCounterBookMove,
     getCounterAnalysis,
     checkMoveSafety,
     getEloProfile
@@ -2666,12 +2667,67 @@
     return record;
   }
 
+  // Deteksi langkah teori dari buku pembukaan (12 jalur utama + 208 balasan Kuning)
+  function getBookMoveInfo(moves, moveIndex) {
+    if (!Array.isArray(moves) || moveIndex < 0 || moveIndex > 5 || moveIndex >= moves.length) return null;
+    for (let i = 0; i <= moveIndex; i++) {
+      const mv = moves[i];
+      if (!mv || mv.isSkippedTurn || mv.r === null || mv.c === null) return null;
+    }
+    const m0 = moves[0];
+    const m = moves[moveIndex];
+    const openings = (window.LRPOpeningBook && Array.isArray(window.LRPOpeningBook.openings))
+      ? window.LRPOpeningBook.openings
+      : [];
+    const op = openings.find(o => o.f1 === m0.redFactor && o.f2 === m0.yellowFactor && o.r === m0.r && o.c === m0.c) || null;
+
+    if (moveIndex === 0) {
+      return op ? { name: op.name, tier: op.tier || '', note: `Pembukaan teori utama${op.tier ? ' (Tier ' + op.tier + ')' : ''}` } : null;
+    }
+
+    if (op && Array.isArray(op.mainline) && moveIndex < op.mainline.length) {
+      let fullMatch = true;
+      for (let i = 0; i <= moveIndex; i++) {
+        const ml = op.mainline[i];
+        const mv = moves[i];
+        if (!ml || ml.rf !== mv.redFactor || ml.yf !== mv.yellowFactor || ml.r !== mv.r || ml.c !== mv.c) {
+          fullMatch = false;
+          break;
+        }
+      }
+      if (fullMatch) return { name: op.name, tier: op.tier || '', note: 'Jalur utama buku' };
+    }
+
+    if (moveIndex === 1 && m.player === YELLOW) {
+      if (op && Array.isArray(op.topCounters)) {
+        const tc = op.topCounters.find(t => t.f === m.yellowFactor && t.r === m.r && t.c === m.c);
+        if (tc) return { name: op.name, tier: op.tier || '', note: 'Balasan buku utama' };
+      }
+      if (typeof getCounterBookMove === 'function') {
+        const cb = getCounterBookMove(m0.redFactor, m0.yellowFactor, m0.r, m0.c);
+        if (cb && cb.factor === m.yellowFactor && cb.r === m.r && cb.c === m.c) {
+          return { name: op ? op.name : '', tier: op ? (op.tier || '') : '', note: `Balasan buku terbaik lawan ${m0.val} (${m0.redFactor}×${m0.yellowFactor})` };
+        }
+      }
+    }
+
+    if (moveIndex === 2 && m.player === RED && op && Array.isArray(op.topCounters)) {
+      const m1 = moves[1];
+      const tc = op.topCounters.find(t => t.f === m1.yellowFactor && t.r === m1.r && t.c === m1.c);
+      if (tc && tc.redReply && tc.redReply.f === m.redFactor && tc.redReply.r === m.r && tc.redReply.c === m.c) {
+        return { name: op.name, tier: op.tier || '', note: 'Lanjutan buku utama' };
+      }
+    }
+
+    return null;
+  }
+
   // ── Analisis Laga Asinkron (Worker Terpisah & Hemat Memori) ───────────────
   function computeQuickBaselineAnalysis(match) {
     const moves = match.moves || [];
     const qc = {
-      red: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, inaccuracy: 0, blunder: 0, pass: 0 },
-      yellow: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, inaccuracy: 0, blunder: 0, pass: 0 }
+      red: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, book: 0, inaccuracy: 0, blunder: 0, pass: 0 },
+      yellow: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, book: 0, inaccuracy: 0, blunder: 0, pass: 0 }
     };
     for (let i = 0; i < moves.length; i++) {
       const m = moves[i];
@@ -2680,8 +2736,10 @@
         m.classification = 'pass'; m.label = 'Lewat / Habis'; qc[pKey].pass++;
         m.commentary = m.skipReason === 'standing_exploit' ? 'Langkah diam (+2 bobot, 1 pion hangus).' : 'Habis waktu (+2 bobot, 1 pion hangus).';
       } else {
-        m.classification = i === 0 ? 'best' : 'good';
-        m.label = i === 0 ? 'Pembukaan' : 'Menganalisis...';
+        const bi = i === 0 ? getBookMoveInfo(moves, 0) : null;
+        m.classification = bi ? 'book' : (i === 0 ? 'best' : 'good');
+        m.label = bi ? 'Buku' : (i === 0 ? 'Pembukaan' : 'Menganalisis...');
+        if (bi) m.bookName = bi.name || '';
         m.commentary = `Mengisi ${m.val} di [${m.r + 1},${m.c + 1}]. Menghitung kedalaman Apex...`;
         qc[pKey][m.classification]++;
       }
@@ -2747,10 +2805,20 @@
           }
         });
       } else if (i === 0 && !m.isSkippedTurn && m.r !== null) {
+        const bi = getBookMoveInfo(moves, 0);
         m.bestMove = { factor: m.redFactor, r: m.r, c: m.c, val: m.val, depth: targetD, pv: [] };
-        m.classification = 'best';
-        m.label = 'Pembukaan';
-        m.commentary = `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`;
+        if (bi) {
+          m.classification = 'book';
+          m.label = 'Buku';
+          m.bookName = bi.name || '';
+          m.accScore = 100;
+          m.commentary = `Langkah buku: ${bi.name}${bi.tier ? ` (Tier ${bi.tier})` : ''}. Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`;
+        } else {
+          m.classification = 'best';
+          m.label = 'Pembukaan';
+          m.bookName = '';
+          m.commentary = `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`;
+        }
       }
 
       redLeft = nextRedLeft;
@@ -2802,6 +2870,10 @@
       }
       recomputeMatchSummaryStats(match, true);
       updateAnalysisProgressUI(batchTotalCount, batchTotalCount, false);
+      if (currentReviewMatch && currentReviewMatch.id === match.id) {
+        populateReviewMovesList();
+        if (!isWhatIfMode) renderReviewStep(currentReviewStep, false);
+      }
       return;
     }
 
@@ -2876,6 +2948,18 @@
       cls = 'blunder'; lbl = 'Blunder';
     }
 
+    const bookInfo = (cls !== 'brilliant' && cls !== 'blunder')
+      ? getBookMoveInfo(match.moves, moveIndex)
+      : null;
+    if (bookInfo) {
+      cls = 'book';
+      lbl = 'Buku';
+      acc = 100;
+      m.bookName = bookInfo.name || '';
+    } else {
+      m.bookName = '';
+    }
+
     m.classification = cls;
     m.label = lbl;
     m.accScore = acc;
@@ -2897,6 +2981,8 @@
 
     if (cls === 'brilliant') {
       m.commentary = `Menyelesaikan deret empat di [${m.r + 1},${m.c + 1}] (${m.val}).`;
+    } else if (cls === 'book' && bookInfo) {
+      m.commentary = `Langkah buku${bookInfo.name ? ` (${bookInfo.name})` : ''}. ${bookInfo.note}. ${playedInfo.summary}`;
     } else if (cls === 'blunder') {
       if (turn === 19 && player === RED && effectiveEvalPlayed <= -750000 && nextBest) {
         m.commentary = `Membiarkan lawan menang langsung tiebreak Giliran 20 lewat ${nextBest.factor}×${playedFactor}=${nextBest.val} di [${nextBest.r + 1},${nextBest.c + 1}].`;
@@ -2932,8 +3018,8 @@
 
   function recomputeMatchSummaryStats(match, isFinal) {
     const qc = {
-      red: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, inaccuracy: 0, blunder: 0, pass: 0 },
-      yellow: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, inaccuracy: 0, blunder: 0, pass: 0 }
+      red: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, book: 0, inaccuracy: 0, blunder: 0, pass: 0 },
+      yellow: { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, book: 0, inaccuracy: 0, blunder: 0, pass: 0 }
     };
     let rSum = 0, rCnt = 0, ySum = 0, yCnt = 0;
 
@@ -2953,7 +3039,7 @@
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
     const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
-      version: isFinal ? 6 : 2,
+      version: isFinal ? 7 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
@@ -3747,10 +3833,12 @@
     best: { sym: '★', color: '#6ec046' },
     excellent: { sym: '✓', color: '#34c29e' },
     good: { sym: '•', color: '#9ca3af' },
+    book: { sym: 'B', color: '#c49562' },
     inaccuracy: { sym: '?!', color: '#f5a623' },
     blunder: { sym: '??', color: '#ef4444' },
     pass: { sym: '×', color: '#f97316' }
   };
+  const BOOK_BADGE_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;flex-shrink:0;" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
   let lastQualityJump = { key: null, idx: -1 };
 
   function jumpToQualityMove(cls, side = 'any') {
@@ -3790,7 +3878,7 @@
 
     const q = match.analysis && match.analysis.qualityCounts;
     if (q) {
-      ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'blunder', 'pass'].forEach(k => {
+      ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'blunder', 'pass'].forEach(k => {
         const rv = q.red[k] || 0;
         const yv = q.yellow[k] || 0;
         const rEl = document.getElementById(`count-${k}-red`);
@@ -3861,7 +3949,7 @@
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
 
-    if (!match.analysis || match.analysis.version !== 6) {
+    if (!match.analysis || match.analysis.version !== 7) {
       startDeepMatchAnalysis(match);
     } else {
       updateAnalysisProgressUI(0, 0, false);
@@ -3927,7 +4015,7 @@
       const active = p.i === activeIndex;
       const cls = p.m.classification || 'good';
       const qMeta = QUALITY_GLYPHS[cls] || QUALITY_GLYPHS.good;
-      const showGlyph = (cls === 'blunder' || cls === 'inaccuracy' || cls === 'brilliant' || cls === 'great' || cls === 'pass');
+      const showGlyph = (cls === 'blunder' || cls === 'inaccuracy' || cls === 'brilliant' || cls === 'great' || cls === 'book' || cls === 'pass');
       const prevX = idx === 0 ? 0 : (pts[idx - 1].x + p.x) / 2;
       const nextX = idx === pts.length - 1 ? w : (p.x + pts[idx + 1].x) / 2;
       const colW = Math.max(8, nextX - prevX);
@@ -3940,8 +4028,14 @@
       let marker;
       if (showGlyph) {
         const r = active ? 8.8 : 7.4;
-        marker = `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${qMeta.color}" stroke="${active ? 'var(--ink)' : '#ffffff'}" stroke-width="${active ? 2 : 1.1}"/>
-          <text x="${p.x.toFixed(1)}" y="${(p.y + 2.8).toFixed(1)}" text-anchor="middle" font-size="${active ? 8.2 : 7.2}" font-weight="800" fill="#ffffff" font-family="system-ui,sans-serif" style="pointer-events:none">${qMeta.sym}</text>`;
+        if (cls === 'book') {
+          const sc = active ? 0.42 : 0.36;
+          marker = `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${qMeta.color}" stroke="${active ? 'var(--ink)' : '#ffffff'}" stroke-width="${active ? 2 : 1.1}"/>
+            <g transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${sc}) translate(-12,-12)" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></g>`;
+        } else {
+          marker = `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${qMeta.color}" stroke="${active ? 'var(--ink)' : '#ffffff'}" stroke-width="${active ? 2 : 1.1}"/>
+            <text x="${p.x.toFixed(1)}" y="${(p.y + 2.8).toFixed(1)}" text-anchor="middle" font-size="${active ? 8.2 : 7.2}" font-weight="800" fill="#ffffff" font-family="system-ui,sans-serif" style="pointer-events:none">${qMeta.sym}</text>`;
+        }
       } else {
         const r = active ? 5.2 : 2.8;
         marker = `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${active ? 'var(--ink)' : qMeta.color}" stroke="#ffffff" stroke-width="${active ? 1.8 : 0.9}"/>`;
@@ -3976,7 +4070,7 @@
       const cls = m.classification || 'good';
       const qMeta = QUALITY_GLYPHS[cls] || QUALITY_GLYPHS.good;
       const desc = m.isSkippedTurn ? 'Lewat / Habis' : `[${m.r + 1},${m.c + 1}] · ${m.val} (${m.redFactor}×${m.yellowFactor})`;
-      return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})" onmouseenter="showMoveRowHover(event, ${idx})" onmouseleave="hidePVHover()"><span><span class="q-ico q-sm q-${cls}">${qMeta.sym}</span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
+      return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})" onmouseenter="showMoveRowHover(event, ${idx})" onmouseleave="hidePVHover()"><span><span class="q-ico q-sm q-${cls}">${cls === 'book' ? '' : qMeta.sym}</span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
     }).join('');
   }
 
@@ -4153,9 +4247,13 @@
       const qCls = move.classification || 'good';
       const qMeta = QUALITY_GLYPHS[qCls];
       badgeEl.className = `badge-pill q-pill-${qCls}`;
-      badgeEl.textContent = (qMeta && qCls !== 'good' && move.label !== 'Menganalisis...')
-        ? `${qMeta.sym} ${move.label || 'Langkah'}`
-        : (move.label || 'Langkah');
+      if (qCls === 'book') {
+        badgeEl.innerHTML = `${BOOK_BADGE_SVG}${escapeHtml(move.label || 'Buku')}`;
+      } else {
+        badgeEl.textContent = (qMeta && qCls !== 'good' && move.label !== 'Menganalisis...')
+          ? `${qMeta.sym} ${move.label || 'Langkah'}`
+          : (move.label || 'Langkah');
+      }
       document.getElementById('stepper-turn-title').textContent = `Giliran ${turnNum} · ${move.playerName}`;
       document.getElementById('stepper-commentary').textContent = move.commentary || '';
 
@@ -4230,9 +4328,7 @@
     drawReviewBoardOverlay(overlayOpts);
     document.getElementById('review-graph-container').innerHTML = renderMomentumGraphSVG(moves, currentReviewStep);
     document.querySelectorAll('#review-moves-list .move-row').forEach(row => {
-      const isAct = parseInt(row.dataset.step, 10) === currentReviewStep;
-      row.classList.toggle('active', isAct);
-      if (isAct && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
+      row.classList.toggle('active', parseInt(row.dataset.step, 10) === currentReviewStep);
     });
   }
 
@@ -6970,6 +7066,19 @@
     startTurnClock();
   }
 
+  function setSidePanelTab(tab) {
+    const tabs = ['log', 'settings', 'rules'];
+    tabs.forEach(t => {
+      const btn = document.getElementById(`side-tab-${t}`);
+      const pane = document.getElementById(`side-pane-${t}`);
+      if (btn) {
+        btn.classList.toggle('active', t === tab);
+        btn.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+      }
+      if (pane) pane.classList.toggle('hidden', t !== tab);
+    });
+  }
+
   Object.assign(window, {
     setGameMode,
     setClockMode,
@@ -7026,6 +7135,7 @@
     stepReview,
     jumpReviewStep,
     jumpToQualityMove,
+    setSidePanelTab,
     toggleReviewRun3Highlight,
     jumpNextKeyMoment,
     continueReviewVsBot,
