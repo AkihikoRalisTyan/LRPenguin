@@ -3742,14 +3742,14 @@
   }
 
   const QUALITY_GLYPHS = {
-    brilliant: { sym: '!!', color: '#0891b2' },
-    great: { sym: '!', color: '#2563eb' },
-    best: { sym: '★', color: '#1f6f54' },
-    excellent: { sym: '✓', color: '#0d9488' },
-    good: { sym: '•', color: '#78716c' },
-    inaccuracy: { sym: '?!', color: '#d97706' },
-    blunder: { sym: '??', color: '#dc2626' },
-    pass: { sym: '×', color: '#ea580c' }
+    brilliant: { sym: '!!', color: '#22c7d6' },
+    great: { sym: '!', color: '#4d94f0' },
+    best: { sym: '★', color: '#6ec046' },
+    excellent: { sym: '✓', color: '#34c29e' },
+    good: { sym: '•', color: '#9ca3af' },
+    inaccuracy: { sym: '?!', color: '#f5a623' },
+    blunder: { sym: '??', color: '#ef4444' },
+    pass: { sym: '×', color: '#f97316' }
   };
   let lastQualityJump = { key: null, idx: -1 };
 
@@ -3774,7 +3774,7 @@
     }
     lastQualityJump = { key, idx: pos };
     const targetStep = matches[pos];
-    startMoveReview(targetStep);
+    renderReviewStep(targetStep, true);
     const m = currentReviewMatch.moves[targetStep];
     const sideTxt = m.player === RED ? 'Merah' : 'Kuning';
     showToast(`${m.label || cls} ${sideTxt} (${pos + 1}/${matches.length}) · Giliran ${targetStep + 1}`);
