@@ -4325,6 +4325,7 @@ button:disabled {
 .review-cell.is-active[data-q-cls="great"]::after { background: #4f8ee0; }
 .review-cell.is-active[data-q-cls="best"]::after { background: #69b344; }
 .review-cell.is-active[data-q-cls="excellent"]::after { background: #38b092; }
+.review-cell.is-active[data-q-cls="good"]::after { background: #8e959e; }
 .review-cell.is-active[data-q-cls="book"]::after {
   content: '';
   background-color: #c09260;

@@ -3343,6 +3343,11 @@
     if (isWhatIfMode) {
       whatIfCurrentBest = mv;
       whatIfTopLines = normLines;
+      if (whatIfMovesTrail.length > 0) {
+        const lastWi = whatIfMovesTrail[whatIfMovesTrail.length - 1];
+        gradeWhatIfEntry(lastWi, -mv.score);
+        syncWhatIfLastMoveVisuals();
+      }
     } else {
       reviewLiveNextBest = mv;
       reviewTopLines = normLines;
@@ -4834,12 +4839,158 @@
     if (rerender) renderReviewStep(currentReviewStep, true);
   }
 
+  function gradeWhatIfEntry(entry, evalPlayed) {
+    if (!entry) return;
+    if (entry.won4) {
+      entry.classification = 'brilliant';
+      entry.label = 'Langkah Menang';
+      return;
+    }
+    const prevBest = entry.prevBest;
+    const prevSecond = entry.prevSecond;
+    const matchedBest = Boolean(prevBest && !prevBest.isStandingExploit &&
+      prevBest.r === entry.r && prevBest.c === entry.c && prevBest.factor === entry.factor);
+    const matchedSecond = Boolean(prevSecond && !prevSecond.isStandingExploit &&
+      prevSecond.r === entry.r && prevSecond.c === entry.c && prevSecond.factor === entry.factor);
+    const evalBest = (prevBest && typeof prevBest.score === 'number') ? prevBest.score : evalPlayed;
+    if (typeof evalBest !== 'number' || (typeof evalPlayed !== 'number' && !matchedBest)) return;
+    const secondEval = (prevSecond && !prevSecond.isStandingExploit && typeof prevSecond.score === 'number')
+      ? Math.min(evalBest, prevSecond.score)
+      : null;
+    const effPlayed = matchedBest ? evalBest : (matchedSecond && secondEval !== null ? secondEval : evalPlayed);
+    const diff = Math.max(0, evalBest - effPlayed);
+    const wpBest = evalToWinProb(evalBest);
+    const wpPlayed = evalToWinProb(effPlayed);
+    const wpLoss = matchedBest ? 0 : Math.max(0, wpBest - wpPlayed);
+    const gapToSecond = secondEval !== null ? Math.max(0, wpBest - evalToWinProb(secondEval)) : 0;
+
+    const isOnlyGood = Boolean(
+      matchedBest && secondEval !== null && (
+        (secondEval <= -750000 && evalBest > -50000) ||
+        (evalBest >= 750000 && secondEval < 50000) ||
+        (gapToSecond >= 0.14 && secondEval < 2500)
+      )
+    );
+    const isCoBest = Boolean(
+      matchedSecond && (
+        (Math.abs(evalBest) < 750000 && wpLoss <= 0.008 && diff <= 150) ||
+        (evalBest >= 750000 && effPlayed >= 750000 && diff === 0)
+      )
+    );
+
+    let cls = 'good', lbl = 'Wajar';
+    if (isOnlyGood) { cls = 'great'; lbl = 'Tajam'; }
+    else if (matchedBest || isCoBest) { cls = 'best'; lbl = 'Terbaik'; }
+    else if (effPlayed <= -900000 && evalBest > -900000) { cls = 'blunder'; lbl = 'Blunder'; }
+    else if (effPlayed <= -750000 && evalBest > -50000) { cls = 'blunder'; lbl = 'Blunder'; }
+    else if (evalBest >= 750000 && effPlayed < 50000) { cls = 'blunder'; lbl = 'Blunder'; }
+    else if (evalBest >= 750000 && effPlayed >= 750000) {
+      if (diff <= 100) { cls = 'excellent'; lbl = 'Bagus'; }
+      else { cls = 'good'; lbl = 'Wajar'; }
+    } else if (evalBest <= -750000) { cls = 'good'; lbl = 'Wajar'; }
+    else if (wpLoss <= 0.025 && diff <= 500) { cls = 'excellent'; lbl = 'Bagus'; }
+    else if (wpLoss <= 0.08) { cls = 'good'; lbl = 'Wajar'; }
+    else if (wpLoss <= 0.16) { cls = 'inaccuracy'; lbl = 'Kurang Tepat'; }
+    else { cls = 'blunder'; lbl = 'Blunder'; }
+
+    entry.classification = cls;
+    entry.label = lbl;
+  }
+
+  function renderWhatIfTrailHTML() {
+    const trail = document.getElementById('whatif-moves-trail');
+    if (!trail) return;
+    trail.innerHTML = whatIfMovesTrail.length === 0
+      ? '<span style="color:var(--ink-muted);">Klik langsung angka bertitik di papan.</span>'
+      : whatIfMovesTrail.map((mv, i) => {
+          const qMeta = mv.classification ? QUALITY_GLYPHS[mv.classification] : null;
+          const ico = qMeta
+            ? `<span class="q-ico q-sm q-${mv.classification}" style="width:13px;height:13px;font-size:7.5px;margin-right:3px;">${mv.classification === 'book' ? '' : qMeta.sym}</span>`
+            : '';
+          return `<span style="display:inline-flex;align-items:center;padding:1px 5px; background:var(--surface); border:1px solid var(--border); border-radius:4px;">${ico}${i + 1}.${mv.player === RED ? 'M' : 'K'} ${mv.factor}→[${mv.r + 1},${mv.c + 1}](${mv.val})</span>`;
+        }).join('');
+  }
+
+  function syncWhatIfLastMoveVisuals() {
+    const last = whatIfMovesTrail.length > 0 ? whatIfMovesTrail[whatIfMovesTrail.length - 1] : null;
+    for (let i = 0; i < reviewCellEls.length; i++) {
+      const cell = reviewCellEls[i];
+      const r = (i / 9) | 0, c = i % 9;
+      if (last && last.r === r && last.c === c) {
+        cell.classList.add('is-active');
+        const qMeta = last.classification ? QUALITY_GLYPHS[last.classification] : null;
+        if (qMeta) {
+          cell.dataset.qSym = qMeta.sym;
+          cell.dataset.qCls = last.classification;
+        } else {
+          delete cell.dataset.qSym;
+          delete cell.dataset.qCls;
+        }
+      } else {
+        cell.classList.remove('is-active');
+        delete cell.dataset.qSym;
+        delete cell.dataset.qCls;
+      }
+    }
+    const badgeEl = document.getElementById('stepper-badge');
+    if (badgeEl) {
+      if (!last) {
+        badgeEl.className = 'badge-pill q-pill-good';
+        badgeEl.textContent = 'Simulasi';
+      } else if (last.classification && QUALITY_GLYPHS[last.classification]) {
+        const qMeta = QUALITY_GLYPHS[last.classification];
+        badgeEl.className = `badge-pill q-pill-${last.classification}`;
+        badgeEl.textContent = `${qMeta.sym} ${last.label || 'Langkah'}`;
+      } else {
+        badgeEl.className = 'badge-pill q-pill-good';
+        badgeEl.textContent = 'Menilai...';
+      }
+    }
+    renderWhatIfTrailHTML();
+  }
+
   function applyWhatIfMove(factor, r, c, isEngineMove = false) {
-    whatIfSnapshots.push({ grid: cloneGrid(whatIfGrid), rf: whatIfRedFactor, yf: whatIfYellowFactor, turn: whatIfTurnPlayer });
+    const baseMove = (currentReviewMatch && whatIfBaseStep >= 0) ? currentReviewMatch.moves[whatIfBaseStep] : null;
+    let prevBest = whatIfCurrentBest;
+    let prevTop = whatIfTopLines;
+    if (!prevBest && whatIfMovesTrail.length === 0) {
+      if (whatIfBaseStep === currentReviewStep) {
+        prevBest = reviewLiveNextBest || (baseMove && baseMove.nextBestMove) || null;
+        if (!prevTop || prevTop.length === 0) {
+          prevTop = (reviewTopLines && reviewTopLines.length) ? reviewTopLines : ((baseMove && baseMove.topLines) || []);
+        }
+      } else {
+        const nextRec = (currentReviewMatch && currentReviewMatch.moves[whatIfBaseStep + 1]) ? currentReviewMatch.moves[whatIfBaseStep + 1].bestMove : null;
+        prevBest = nextRec || (baseMove && baseMove.nextBestMove) || null;
+        if (!prevTop || prevTop.length === 0) prevTop = (baseMove && baseMove.topLines) || [];
+      }
+    }
+    const prevSecond = (Array.isArray(prevTop) && prevTop.length >= 2) ? normalizeBestMove(prevTop[1]) : null;
     const player = whatIfTurnPlayer;
+    if (!prevBest && whatIfRedFactor && whatIfYellowFactor) {
+      const cf = player === RED ? whatIfRedFactor : whatIfYellowFactor;
+      const of = player === RED ? whatIfYellowFactor : whatIfRedFactor;
+      const turnEst = Math.max(2, whatIfBaseStep + 2 + whatIfMovesTrail.length);
+      const quick = findBestMove({
+        grid: whatIfGrid, player, curFac: cf, oppFac: of, turnCount: turnEst,
+        redMarksLeft: 12, yellowMarksLeft: 12, isOvertime: turnEst > 20,
+        timeLimitMs: 30, maxDepth: 5, useBook: false
+      });
+      if (quick) prevBest = normalizeBestMove(quick);
+    }
+
+    whatIfSnapshots.push({ grid: cloneGrid(whatIfGrid), rf: whatIfRedFactor, yf: whatIfYellowFactor, turn: whatIfTurnPlayer });
     if (player === RED) whatIfRedFactor = factor; else whatIfYellowFactor = factor;
     whatIfGrid[r][c] = player;
-    whatIfMovesTrail.push({ player, factor, r, c, val: BOARD_DATA[r][c], isEngineMove });
+    const winNow = check4InARow(whatIfGrid);
+    const entry = {
+      player, factor, r, c, val: BOARD_DATA[r][c], isEngineMove,
+      prevBest, prevSecond,
+      won4: Boolean(winNow && winNow.winner === player),
+      classification: null, label: null
+    };
+    gradeWhatIfEntry(entry, undefined);
+    whatIfMovesTrail.push(entry);
     whatIfTurnPlayer = player === RED ? YELLOW : RED;
     whatIfSelectedFactor = null;
     whatIfCurrentBest = null;
@@ -5008,12 +5159,7 @@
     document.getElementById('review-factors-status').textContent =
       `Merah: ${whatIfRedFactor} × Kuning: ${whatIfYellowFactor} = ${whatIfRedFactor * whatIfYellowFactor}`;
 
-    const trail = document.getElementById('whatif-moves-trail');
-    trail.innerHTML = whatIfMovesTrail.length === 0
-      ? '<span style="color:var(--ink-muted);">Klik langsung angka bertitik di papan.</span>'
-      : whatIfMovesTrail.map((mv, i) =>
-          `<span style="padding:1px 5px; background:var(--surface); border:1px solid var(--border); border-radius:4px;">${i + 1}.${mv.player === RED ? 'M' : 'K'} ${mv.factor}→[${mv.r + 1},${mv.c + 1}](${mv.val})</span>`
-        ).join('');
+    syncWhatIfLastMoveVisuals();
 
     if (runDeepEval && !win) {
       hidePVHover();
