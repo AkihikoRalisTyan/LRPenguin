@@ -7079,6 +7079,15 @@
     });
   }
 
+  function toggleNavRail() {
+    const collapsed = document.documentElement.classList.toggle('rail-collapsed');
+    try { localStorage.setItem('lrp_rail_collapsed_v1', collapsed ? '1' : '0'); } catch (e) {}
+  }
+
+  function focusMainBoard() {
+    hidePVHover();
+  }
+
   Object.assign(window, {
     setGameMode,
     setClockMode,
@@ -7136,6 +7145,8 @@
     jumpReviewStep,
     jumpToQualityMove,
     setSidePanelTab,
+    toggleNavRail,
+    focusMainBoard,
     toggleReviewRun3Highlight,
     jumpNextKeyMoment,
     continueReviewVsBot,

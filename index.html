@@ -10,63 +10,83 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script>(function(){try{var t=localStorage.getItem('lrp_theme_v1');if(t==='dark'||(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('lrp_theme_v1');if(t==='dark'||(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}if(localStorage.getItem('lrp_rail_collapsed_v1')==='1'){document.documentElement.classList.add('rail-collapsed');}}catch(e){}})();</script>
   <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
-  <!-- Navigasi Atas -->
-  <header class="site-header">
-    <div class="header-inner">
+  <!-- Navigasi Samping (Desktop) / Atas (Ponsel) -->
+  <aside id="nav-rail" class="nav-rail" aria-label="Menu utama">
+    <div class="rail-head">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
           <img src="favicon.svg" alt="" width="30" height="30" style="border-radius:7px; display:block;">
         </div>
-        <h1 class="brand-title">LRPenguin</h1>
+        <h1 class="brand-title rail-label">LRPenguin</h1>
       </div>
 
-      <nav class="header-nav" aria-label="Menu utama">
-        <button class="nav-link" onclick="openOpeningBookModal('book')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          </svg>
-          Pembukaan
-        </button>
+      <button id="btn-toggle-rail" class="btn-icon rail-collapse-btn" onclick="toggleNavRail()" title="Lipat atau buka menu samping" aria-label="Lipat atau buka menu samping">
+        <svg class="rail-collapse-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="11 17 6 12 11 7"></polyline>
+          <polyline points="18 17 13 12 18 7"></polyline>
+        </svg>
+      </button>
+    </div>
 
-        <button class="nav-link" onclick="openAcademyModal()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-            <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-          </svg>
-          Akademi
-        </button>
+    <nav class="rail-nav" aria-label="Navigasi aplikasi">
+      <button id="rail-btn-play" class="rail-item active" onclick="focusMainBoard()" title="Main">
+        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+        </svg>
+        <span class="rail-label">Main</span>
+      </button>
 
-        <button class="nav-link" onclick="openPuzzlesModal('puzzles')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-          Latihan
-        </button>
+      <button class="rail-item" onclick="openOpeningBookModal('book')" title="Pembukaan">
+        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <span class="rail-label">Pembukaan</span>
+      </button>
 
-        <button class="nav-link" onclick="openHistoryModal()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"></circle>
-            <polyline points="12 6 12 12 16 14"></polyline>
-          </svg>
-          Arsip
-        </button>
-      </nav>
+      <button class="rail-item" onclick="openAcademyModal()" title="Akademi">
+        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+          <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+        </svg>
+        <span class="rail-label">Akademi</span>
+      </button>
 
-      <div class="header-actions">
-        <button class="btn btn-accent btn-new-game" onclick="restartGame()">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          Baru
-        </button>
+      <button class="rail-item" onclick="openPuzzlesModal('puzzles')" title="Latihan">
+        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+        </svg>
+        <span class="rail-label">Latihan</span>
+      </button>
 
+      <button class="rail-item" onclick="openHistoryModal()" title="Arsip Laga">
+        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span class="rail-label">Arsip</span>
+      </button>
+    </nav>
+
+    <div class="rail-footer">
+      <button class="btn btn-accent rail-cta" onclick="restartGame()" title="Laga Baru">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span class="rail-label">Laga Baru</span>
+      </button>
+
+      <div class="rail-meta">
+        <span class="rail-version rail-label">UNESA 2026</span>
         <button id="btn-toggle-theme" class="btn-icon" onclick="toggleTheme()" title="Ganti tema gelap / terang" aria-label="Ganti tema gelap atau terang">
           <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
@@ -85,7 +105,7 @@
         </button>
       </div>
     </div>
-  </header>
+  </aside>
 
   <!-- Area Permainan -->
   <main class="workspace">
