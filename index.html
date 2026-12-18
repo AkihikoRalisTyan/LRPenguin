@@ -126,6 +126,12 @@
             </span>
             Kesalahanku
           </button>
+          <button class="flyout-item" role="menuitem" onclick="openPuzzlesModal('heatmap')">
+            <span class="flyout-badge" style="--fb:#d97254;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            </span>
+            Peta Panas
+          </button>
         </div>
       </div>
 
@@ -826,6 +832,7 @@
             <button id="tab-train-drill" class="seg-btn" onclick="setTrainingTab('drill')">Drill 7 Detik</button>
             <button id="tab-train-scenarios" class="seg-btn" onclick="setTrainingTab('scenarios')">Sparring</button>
             <button id="tab-train-mistakes" class="seg-btn" onclick="setTrainingTab('mistakes')">Kesalahanku</button>
+            <button id="tab-train-heatmap" class="seg-btn" onclick="setTrainingTab('heatmap')">Peta Panas</button>
           </div>
           <button class="btn-icon" onclick="closePuzzlesModal()" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -1017,6 +1024,75 @@
                   <button id="btn-mistakes-show-all" class="hidden" style="font-size:10px; color:var(--accent); text-decoration:underline; text-transform:none;" onclick="loadMistakesList(null)">Semua laga</button>
                 </div>
                 <div id="mistakes-list" class="moves-sheet"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Peta Panas & Kotak Prioritas -->
+        <div id="train-tab-heatmap" class="hidden">
+          <div class="review-layout">
+            <div class="review-board-col">
+              <div class="hm-toolbar" style="max-width:460px; width:100%;">
+                <div class="segmented" style="width:100%;" role="group" aria-label="Mode peta panas">
+                  <button id="btn-hm-priority" class="seg-btn active" style="flex:1;" onclick="setHeatmapMode('priority')">Prioritas</button>
+                  <button id="btn-hm-density" class="seg-btn" style="flex:1;" onclick="setHeatmapMode('density')">Jalur 4</button>
+                  <button id="btn-hm-tourney" class="seg-btn" style="flex:1;" onclick="setHeatmapMode('tourney')">Turnamen</button>
+                </div>
+              </div>
+              <div class="review-board-row" style="max-width:460px; width:100%;">
+                <div id="heatmap-grid-container" class="review-grid heatmap-grid" role="grid" aria-label="Peta panas papan 9 kali 9"></div>
+              </div>
+              <div class="hm-legend" style="max-width:460px; width:100%;">
+                <span>Rendah</span>
+                <div class="hm-legend-steps" aria-hidden="true">
+                  <span class="hm-lvl-0"></span>
+                  <span class="hm-lvl-1"></span>
+                  <span class="hm-lvl-2"></span>
+                  <span class="hm-lvl-3"></span>
+                  <span class="hm-lvl-4"></span>
+                  <span class="hm-lvl-5"></span>
+                </div>
+                <span>Tinggi</span>
+              </div>
+              <div style="font-size:11px; color:var(--ink-muted); max-width:460px; width:100%; text-align:center;">
+                Klik kotak mana saja untuk melihat semua garis 4-beruntun yang melewatinya.
+              </div>
+            </div>
+
+            <div class="review-panel-col">
+              <div class="review-box">
+                <div class="review-box-title">
+                  <span>Detail Kotak</span>
+                  <span id="hm-sel-tier" class="badge-pill">Wajib Rebut</span>
+                </div>
+                <div id="hm-sel-title" class="hm-sel-title">-</div>
+                <div class="hm-stats-grid">
+                  <div class="hm-stat-tile">
+                    <div class="hm-stat-k">Skor Prioritas</div>
+                    <div id="hm-sel-score" class="hm-stat-v mono">-</div>
+                  </div>
+                  <div class="hm-stat-tile">
+                    <div class="hm-stat-k">Jalur 4</div>
+                    <div id="hm-sel-lines" class="hm-stat-v mono">-</div>
+                  </div>
+                  <div class="hm-stat-tile">
+                    <div class="hm-stat-k">Faktor</div>
+                    <div id="hm-sel-factors" class="hm-stat-v mono">-</div>
+                  </div>
+                  <div class="hm-stat-tile">
+                    <div class="hm-stat-k">Data Laga</div>
+                    <div id="hm-sel-tourney" class="hm-stat-v mono">-</div>
+                  </div>
+                </div>
+                <p id="hm-sel-tip" style="font-size:12px; color:var(--ink-secondary); margin-top:8px; line-height:1.45;"></p>
+              </div>
+
+              <div class="review-box" style="padding:10px 12px;">
+                <div class="review-box-title">
+                  <span id="hm-top-heading">10 Kotak Prioritas Tertinggi</span>
+                </div>
+                <div id="heatmap-top-list" class="moves-sheet" style="max-height:240px;"></div>
               </div>
             </div>
           </div>

@@ -17,6 +17,7 @@
     DIRECTIONS,
     ALL_4_LINES,
     PRODUCT_CELLS_RC: PRODUCT_CELLS,
+    PRODUCT_FACTORS,
     CELL_DENSITY,
     EngineBoard,
     configureMemory,
@@ -5142,24 +5143,30 @@
     const isDrill = tab === 'drill';
     const isScen = tab === 'scenarios';
     const isMis = tab === 'mistakes';
+    const isHeat = tab === 'heatmap';
 
     document.getElementById('tab-train-puzzles').classList.toggle('active', isPuz);
     document.getElementById('tab-train-drill').classList.toggle('active', isDrill);
     document.getElementById('tab-train-scenarios').classList.toggle('active', isScen);
     const misBtn = document.getElementById('tab-train-mistakes');
     if (misBtn) misBtn.classList.toggle('active', isMis);
+    const hmBtn = document.getElementById('tab-train-heatmap');
+    if (hmBtn) hmBtn.classList.toggle('active', isHeat);
 
     document.getElementById('train-tab-puzzles').classList.toggle('hidden', !isPuz);
     document.getElementById('train-tab-drill').classList.toggle('hidden', !isDrill);
     document.getElementById('train-tab-scenarios').classList.toggle('hidden', !isScen);
     const misPanel = document.getElementById('train-tab-mistakes');
     if (misPanel) misPanel.classList.toggle('hidden', !isMis);
+    const hmPanel = document.getElementById('train-tab-heatmap');
+    if (hmPanel) hmPanel.classList.toggle('hidden', !isHeat);
 
     const titleEl = document.getElementById('training-modal-title');
     if (titleEl) {
       if (isPuz) titleEl.textContent = 'Puzzle Taktis';
       else if (isDrill) titleEl.textContent = 'Drill 7 Detik';
       else if (isScen) titleEl.textContent = 'Sparring';
+      else if (isHeat) titleEl.textContent = 'Peta Panas';
       else titleEl.textContent = 'Perbaiki Kesalahanku';
     }
     const pill = document.getElementById('puzzle-progress-pill');
@@ -5169,6 +5176,7 @@
       if (isPuz) sub.textContent = 'Klik langsung angka bertitik di papan untuk menjawab. Pion faktor otomatis bergeser.';
       else if (isDrill) sub.textContent = 'Latih refleks 7 detik membaca peta 9×9 dan memutus jalur faktor ancaman lawan.';
       else if (isScen) sub.textContent = 'Latihan langsung melawan Apex dari pembukaan populer sebagai Kuning atau babak penentuan Giliran 15 sampai 20.';
+      else if (isHeat) sub.textContent = 'Lihat kotak terkuat di papan 9×9 berdasarkan jumlah jalur empat, kemudahan faktor, dan data turnamen.';
       else sub.textContent = 'Coba perbaiki blunder dan langkah kurang tepat yang diambil otomatis dari riwayat lagamu.';
     }
     if (isDrill) {
@@ -5177,6 +5185,214 @@
     } else if (isMis) {
       initMistakeBoardDOM();
       loadMistakesList(mistakesFilterMatchId);
+    } else if (isHeat) {
+      initHeatmapDOM();
+      renderHeatmapUI();
+    }
+  }
+
+  // ── Peta Panas (Heatmap & Kotak Prioritas) ───────────────────────────────
+  let heatmapDataCache = null;
+  let heatmapLinePeers = null;
+  let heatmapCellEls = [];
+  let heatmapMode = 'priority';
+  let heatmapSelectedCi = 39; // [5,4] = 4 (center priority)
+
+  function computeHeatmapData() {
+    if (heatmapDataCache) return heatmapDataCache;
+    const tourneyHits = new Int16Array(81);
+    const olyList = Array.isArray(window.LRPOlympiadGames) ? window.LRPOlympiadGames : [];
+    for (let i = 0; i < olyList.length; i++) {
+      const rm = olyList[i].rawMoves;
+      if (!Array.isArray(rm)) continue;
+      for (let j = 0; j < rm.length; j++) {
+        const mv = rm[j];
+        if (!mv || mv.length < 5) continue;
+        const r = mv[3], c = mv[4];
+        if (r >= 0 && r < 9 && c >= 0 && c < 9) tourneyHits[r * 9 + c]++;
+      }
+    }
+    const bookOps = (window.LRPOpeningBook && Array.isArray(window.LRPOpeningBook.openings))
+      ? window.LRPOpeningBook.openings : [];
+    for (let i = 0; i < bookOps.length; i++) {
+      const ml = bookOps[i].mainline;
+      if (!Array.isArray(ml)) continue;
+      for (let j = 0; j < ml.length; j++) {
+        const step = ml[j];
+        if (step && step.r >= 0 && step.r < 9 && step.c >= 0 && step.c < 9) {
+          tourneyHits[step.r * 9 + step.c]++;
+        }
+      }
+    }
+
+    let maxTourney = 1;
+    let maxPairs = 1;
+    const pairCounts = new Int8Array(81);
+    const pairLabels = new Array(81);
+    for (let ci = 0; ci < 81; ci++) {
+      if (tourneyHits[ci] > maxTourney) maxTourney = tourneyHits[ci];
+      const val = BOARD_DATA[(ci / 9) | 0][ci % 9];
+      const pairs = [];
+      for (let a = 1; a <= 9; a++) {
+        if (val % a === 0) {
+          const b = val / a;
+          if (b >= a && b <= 9) pairs.push(`${a}×${b}`);
+        }
+      }
+      pairCounts[ci] = pairs.length;
+      pairLabels[ci] = pairs.join(', ') || '-';
+      if (pairs.length > maxPairs) maxPairs = pairs.length;
+    }
+
+    heatmapLinePeers = Array.from({ length: 81 }, () => new Set());
+    for (let i = 0; i < ALL_4_LINES.length; i++) {
+      const line = ALL_4_LINES[i];
+      const ids = line.map(pt => pt.r * 9 + pt.c);
+      for (let a = 0; a < ids.length; a++) {
+        for (let b = 0; b < ids.length; b++) {
+          heatmapLinePeers[ids[a]].add(ids[b]);
+        }
+      }
+    }
+
+    const items = [];
+    for (let ci = 0; ci < 81; ci++) {
+      const r = (ci / 9) | 0, c = ci % 9;
+      const val = BOARD_DATA[r][c];
+      const density = CELL_DENSITY[ci] || 0;
+      const dupCount = (PRODUCT_CELLS[val] || []).length;
+      const tCount = tourneyHits[ci];
+      const normDens = (density - 3) / 13;
+      const normAcc = pairCounts[ci] / maxPairs;
+      const normT = Math.log1p(tCount) / Math.log1p(maxTourney);
+      const priority = Math.max(1, Math.min(100, Math.round(100 * (0.52 * normDens + 0.28 * normAcc + 0.20 * normT))));
+      items.push({ ci, r, c, val, density, pairCount: pairCounts[ci], pairLabel: pairLabels[ci], dupCount, tourneyCount: tCount, priority });
+    }
+    heatmapDataCache = { items, maxTourney };
+    return heatmapDataCache;
+  }
+
+  function initHeatmapDOM() {
+    const gridEl = document.getElementById('heatmap-grid-container');
+    if (!gridEl || heatmapCellEls.length === 81) return;
+    gridEl.innerHTML = '';
+    heatmapCellEls = [];
+    const frag = document.createDocumentFragment();
+    for (let ci = 0; ci < 81; ci++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hm-cell hm-lvl-0';
+      btn.dataset.ci = String(ci);
+      btn.onclick = () => selectHeatmapCell(ci);
+      frag.appendChild(btn);
+      heatmapCellEls.push(btn);
+    }
+    gridEl.appendChild(frag);
+  }
+
+  function setHeatmapMode(mode) {
+    heatmapMode = mode;
+    ['priority', 'density', 'tourney'].forEach(m => {
+      const b = document.getElementById(`btn-hm-${m}`);
+      if (b) b.classList.toggle('active', m === mode);
+    });
+    renderHeatmapUI();
+  }
+
+  function selectHeatmapCell(ci) {
+    heatmapSelectedCi = (heatmapSelectedCi === ci) ? -1 : ci;
+    renderHeatmapUI();
+  }
+
+  function getHeatmapMetric(item, mode, maxTourney) {
+    if (mode === 'density') return { raw: item.density, norm: (item.density - 3) / 13, sub: `${item.density}g`, full: `${item.density} garis` };
+    if (mode === 'tourney') return { raw: item.tourneyCount, norm: maxTourney ? (item.tourneyCount / maxTourney) : 0, sub: `${item.tourneyCount}×`, full: `${item.tourneyCount} kali` };
+    return { raw: item.priority, norm: item.priority / 100, sub: String(item.priority), full: `${item.priority}/100` };
+  }
+
+  function normToHeatLevel(norm) {
+    if (norm >= 0.86) return 5;
+    if (norm >= 0.70) return 4;
+    if (norm >= 0.52) return 3;
+    if (norm >= 0.34) return 2;
+    if (norm >= 0.16) return 1;
+    return 0;
+  }
+
+  function renderHeatmapUI() {
+    initHeatmapDOM();
+    if (heatmapCellEls.length !== 81) return;
+    const { items, maxTourney } = computeHeatmapData();
+    const sorted = items.slice().sort((a, b) => {
+      const ma = getHeatmapMetric(a, heatmapMode, maxTourney).raw;
+      const mb = getHeatmapMetric(b, heatmapMode, maxTourney).raw;
+      if (mb !== ma) return mb - ma;
+      return b.priority - a.priority || b.density - a.density;
+    });
+    const rankMap = new Int8Array(81).fill(-1);
+    for (let i = 0; i < 5; i++) rankMap[sorted[i].ci] = i + 1;
+
+    const gridEl = document.getElementById('heatmap-grid-container');
+    const peers = heatmapSelectedCi >= 0 ? heatmapLinePeers[heatmapSelectedCi] : null;
+    if (gridEl) gridEl.classList.toggle('has-selection', heatmapSelectedCi >= 0);
+
+    for (let ci = 0; ci < 81; ci++) {
+      const it = items[ci];
+      const met = getHeatmapMetric(it, heatmapMode, maxTourney);
+      const lvl = normToHeatLevel(met.norm);
+      const el = heatmapCellEls[ci];
+      let cls = `hm-cell hm-lvl-${lvl}`;
+      if (ci === heatmapSelectedCi) cls += ' is-selected';
+      else if (peers && peers.has(ci)) cls += ' is-line-hl';
+      el.className = cls;
+      el.title = `Angka ${it.val} [${it.r + 1},${it.c + 1}] · ${met.full}`;
+      const rk = rankMap[ci] > 0 ? `<span class="hm-rank">#${rankMap[ci]}</span>` : '';
+      el.innerHTML = `${rk}<span class="hm-val">${it.val}</span><span class="hm-sub">${met.sub}</span>`;
+    }
+
+    const headEl = document.getElementById('hm-top-heading');
+    if (headEl) {
+      headEl.textContent = heatmapMode === 'density'
+        ? '10 Kotak Jalur 4 Terpadat'
+        : (heatmapMode === 'tourney' ? '10 Kotak Paling Sering Dipakai' : '10 Kotak Prioritas Tertinggi');
+    }
+
+    const listEl = document.getElementById('heatmap-top-list');
+    if (listEl) {
+      listEl.innerHTML = sorted.slice(0, 10).map((it, idx) => {
+        const met = getHeatmapMetric(it, heatmapMode, maxTourney);
+        const lvl = normToHeatLevel(met.norm);
+        const act = it.ci === heatmapSelectedCi ? 'active' : '';
+        return `<div class="move-row ${act}" onclick="selectHeatmapCell(${it.ci})"><span><span class="hm-swatch hm-lvl-${lvl}"></span><strong class="mono">#${idx + 1}</strong> ${it.val} <span style="color:var(--ink-muted);">[${it.r + 1},${it.c + 1}]</span></span><span class="mono" style="color:var(--ink-secondary);">${met.full}</span></div>`;
+      }).join('');
+    }
+
+    const sel = heatmapSelectedCi >= 0 ? items[heatmapSelectedCi] : sorted[0];
+    if (sel) {
+      const tier = sel.priority >= 84 ? 'Wajib Rebut' : (sel.priority >= 66 ? 'Kuat' : (sel.priority >= 44 ? 'Standar' : 'Pinggir'));
+      const tierCls = sel.priority >= 84 ? 'q-pill-blunder' : (sel.priority >= 66 ? 'q-pill-inaccuracy' : 'q-pill-good');
+      const tierEl = document.getElementById('hm-sel-tier');
+      if (tierEl) { tierEl.textContent = tier; tierEl.className = `badge-pill ${tierCls}`; }
+      const titleEl = document.getElementById('hm-sel-title');
+      if (titleEl) titleEl.textContent = `Angka ${sel.val} · [${sel.r + 1},${sel.c + 1}]`;
+      const sEl = document.getElementById('hm-sel-score'); if (sEl) sEl.textContent = `${sel.priority} / 100`;
+      const lEl = document.getElementById('hm-sel-lines'); if (lEl) lEl.textContent = `${sel.density} garis`;
+      const fEl = document.getElementById('hm-sel-factors'); if (fEl) fEl.textContent = sel.pairLabel;
+      const tEl = document.getElementById('hm-sel-tourney'); if (tEl) tEl.textContent = `${sel.tourneyCount}× (${sel.dupCount} duplikat)`;
+      const tipEl = document.getElementById('hm-sel-tip');
+      if (tipEl) {
+        if (sel.density >= 16 && sel.pairCount >= 2) {
+          tipEl.textContent = 'Kotak pusat terbaik: dilewati 16 garis sekaligus dan punya 2 pasang faktor pembentuk, jadi sangat mudah dipakai membangun persimpangan +, T, atau V.';
+        } else if (sel.density >= 16) {
+          tipEl.textContent = 'Titik pusat dengan 16 jalur 4-beruntun. Meski hanya punya 1 pasang faktor, menguasainya langsung memutus banyak rencana lawan.';
+        } else if (sel.density >= 10) {
+          tipEl.textContent = 'Area penyangga yang solid di sekitar tengah. Cocok untuk memperpanjang deret tiga atau mengunci faktor lawan.';
+        } else if (sel.density <= 4) {
+          tipEl.textContent = 'Kotak sudut/tepi dengan sedikit jalur. Hanya ambil jika memaksa blok atau menyelesaikan deret empat.';
+        } else {
+          tipEl.textContent = 'Kotak tepi menengah. Lebih berguna saat babak akhir untuk mengejar deret tiga tambahan daripada di pembukaan.';
+        }
+      }
     }
   }
 
@@ -7434,6 +7650,8 @@
     jumpReviewStep,
     jumpToQualityMove,
     setSidePanelTab,
+    setHeatmapMode,
+    selectHeatmapCell,
     toggleNavRail,
     focusMainBoard,
     toggleReviewRun3Highlight,
