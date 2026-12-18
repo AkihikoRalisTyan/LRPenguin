@@ -571,7 +571,16 @@
     }
   }
 
+  function canShowHoverPopover() {
+    if (typeof window === 'undefined') return true;
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    }
+    return true;
+  }
+
   function showPVHover(evt, source, uptoIdx) {
+    if (!canShowHoverPopover()) return;
     const ctx = getPVContext(source);
     if (!ctx || uptoIdx < 0 || uptoIdx >= ctx.pv.length) return;
     const g = ctx.grid;
@@ -600,6 +609,7 @@
   }
 
   function showMoveRowHover(evt, stepIdx) {
+    if (!canShowHoverPopover()) return;
     if (!currentReviewMatch || !currentReviewMatch.moves || stepIdx < 0 || stepIdx >= currentReviewMatch.moves.length) return;
     if (stepIdx === currentReviewStep && !isWhatIfMode) return;
     const m = currentReviewMatch.moves[stepIdx];

@@ -451,21 +451,21 @@
   <!-- Modal Analisis Laga & Sandbox -->
   <div id="game-review-modal" class="modal-backdrop hidden">
     <div class="modal-panel modal-xl">
-      <div class="modal-header">
-        <div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div class="modal-header review-modal-header">
+        <div class="modal-header-main">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <h2 class="modal-title">Analisis Pertandingan</h2>
             <span id="review-result-badge" class="result-chip red" style="padding:2px 8px;">Merah Menang</span>
             <button id="review-star-btn" class="star-btn" onclick="toggleCurrentReviewStar()" title="Beri bintang">☆</button>
           </div>
           <div id="review-subtitle" class="modal-sub">Lawan Apex · 14 Giliran</div>
         </div>
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <div class="modal-header-actions">
           <a id="review-youtube-link" class="btn btn-outline hidden" href="#" target="_blank" rel="noopener noreferrer">Tonton Video Asli</a>
           <button id="review-share-btn" class="btn btn-outline" onclick="shareCurrentReviewMatch()">Bagikan</button>
           <button id="review-delete-btn" class="btn btn-danger-ghost" onclick="deleteCurrentReviewMatch()">Hapus</button>
           <button class="btn btn-outline" onclick="openHistoryFromReview()">Arsip</button>
-          <button class="btn-icon" onclick="closeGameReview()" aria-label="Tutup">
+          <button class="btn-icon modal-close-btn" onclick="closeGameReview()" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>
@@ -475,14 +475,14 @@
         <div class="review-layout">
           <div class="review-board-col">
             <div id="review-whatif-banner" class="whatif-banner hidden">
-              <div>
+              <div style="min-width:0;">
                 <div style="font-weight:700; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   <span>Mode Simulasi</span>
                   <span id="whatif-turn-badge" class="whatif-turn-chip">Giliran Merah</span>
                 </div>
                 <div id="whatif-step-info" style="font-size:11px; color:#d6d3d1;">Klik angka bertitik langsung di papan untuk uji variasi.</div>
               </div>
-              <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+              <div class="whatif-actions">
                 <button class="btn btn-outline whatif-btn-ghost" onclick="undoWhatIfMove()" title="Batalkan 1 langkah simulasi">Batal 1</button>
                 <button class="btn btn-accent" style="padding:5px 9px; font-size:11.5px;" onclick="playWhatIfBotMove()">Balasan Apex</button>
                 <button class="btn btn-outline whatif-btn-ghost" onclick="exitWhatIfMode()">Kembali</button>
