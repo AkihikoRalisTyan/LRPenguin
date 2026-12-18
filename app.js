@@ -3400,6 +3400,16 @@
     return 'low';
   }
 
+  function renderSingleAccBadgeHTML(acc, side, oppAcc, matchId) {
+    const cls = getAccTierClass(acc);
+    const txt = escapeHtml(`${acc}%`);
+    const dotCls = side === RED ? 'red' : 'yellow';
+    const tip = oppAcc && oppAcc !== '-'
+      ? `Akurasimu ${acc}% · Lawan ${oppAcc}% · Klik untuk analisis`
+      : `Akurasimu ${acc}% · Klik untuk analisis`;
+    return `<button type="button" class="hist-acc-single acc-${cls}" onclick="openGameReview('${matchId}')" title="${escapeHtml(tip)}"><span class="hist-acc-dot ${dotCls}"></span>${txt}</button>`;
+  }
+
   function renderAccBadgeHTML(redAcc, yelAcc, matchId) {
     const rCls = getAccTierClass(redAcc);
     const yCls = getAccTierClass(yelAcc);
@@ -3553,11 +3563,21 @@
       } else if (m.winner === YELLOW) {
         outcomeCls = 'is-yel-win';
       }
+      const userAcc = userSide === RED ? m.analysis?.redAccuracy : m.analysis?.yellowAccuracy;
+      const oppAcc = userSide === RED ? m.analysis?.yellowAccuracy : m.analysis?.redAccuracy;
       const reviewBtnHtml = isAnalyzed
-        ? renderAccBadgeHTML(m.analysis.redAccuracy, m.analysis.yellowAccuracy, m.id)
-        : `<button class="btn btn-outline" style="padding:4px 10px;" onclick="openGameReview('${m.id}')">Analisis</button>`;
+        ? (m.gameMode === 'ai'
+            ? renderSingleAccBadgeHTML(userAcc, userSide, oppAcc, m.id)
+            : renderAccBadgeHTML(m.analysis.redAccuracy, m.analysis.yellowAccuracy, m.id))
+        : `<button class="btn btn-outline hist-analyze-btn" onclick="openGameReview('${m.id}')">Analisis</button>`;
       return `
         <div class="history-item ${outcomeCls}">
+          <div class="hist-left-zone" onclick="openGameReview('${m.id}')">
+            <div class="hist-left-actions">
+              <button class="btn btn-outline hist-mini-btn" onclick="editMatchNote('${m.id}', event)" title="Ubah judul atau catatan">Ubah</button>
+              <button class="btn btn-danger-ghost hist-mini-btn" onclick="deleteMatch('${m.id}', event)" title="Hapus laga ini">Hapus</button>
+            </div>
+          </div>
           <div class="history-item-main" onclick="openGameReview('${m.id}')">
             <div class="history-item-title">
               <span>${title}</span>
@@ -3569,8 +3589,6 @@
           <div class="history-item-actions">
             ${reviewBtnHtml}
             <button class="star-btn ${m.isStarred ? 'starred' : ''}" onclick="toggleMatchStar('${m.id}', event)" title="Bintang">${m.isStarred ? '★' : '☆'}</button>
-            <button class="btn btn-outline" style="padding:4px 8px;" onclick="editMatchNote('${m.id}', event)">Ubah</button>
-            <button class="btn btn-danger-ghost" style="padding:4px 8px;" onclick="deleteMatch('${m.id}', event)">Hapus</button>
           </div>
         </div>
       `;
