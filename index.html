@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LRPenguin - Rumah Perkalian</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <meta name="description" content="LRPenguin: papan permainan Rumah Perkalian aturan UNESA 2026 dengan mesin analisis Apex.">
+  <meta name="description" content="LRPenguin: papan permainan Rumah Perkalian dengan mesin analisis Apex.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -44,13 +44,44 @@
         <span class="rail-label">Main</span>
       </button>
 
-      <button class="rail-item" onclick="openOpeningBookModal('book')" title="Pembukaan">
-        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-        </svg>
-        <span class="rail-label">Pembukaan</span>
-      </button>
+      <div class="rail-group">
+        <button class="rail-item has-sub" onclick="openOpeningBookModal('book')" title="Pembukaan">
+          <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span class="rail-label">Pembukaan</span>
+          <svg class="rail-chevron rail-label" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+        <div class="rail-flyout" role="menu" aria-label="Menu Pembukaan">
+          <div class="flyout-section">Teori</div>
+          <button class="flyout-item" role="menuitem" onclick="openOpeningBookModal('book')">
+            <span class="flyout-badge" style="--fb:#c49562;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            </span>
+            Buku Pembukaan
+          </button>
+          <button class="flyout-item" role="menuitem" onclick="openOpeningBookModal('counter')">
+            <span class="flyout-badge" style="--fb:#4d94f0;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            Penangkal Kuning
+          </button>
+          <button class="flyout-item" role="menuitem" onclick="openOpeningBookModal('guide')">
+            <span class="flyout-badge" style="--fb:#8b5cf6;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            Cara Berpikir Apex
+          </button>
+          <div class="flyout-section">Kursus</div>
+          <button class="flyout-item" role="menuitem" onclick="openAcademyModal()">
+            <span class="flyout-badge" style="--fb:#6ec046;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+            </span>
+            Akademi (20 Bab)
+          </button>
+        </div>
+      </div>
 
       <button class="rail-item" onclick="openAcademyModal()" title="Akademi">
         <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -60,12 +91,43 @@
         <span class="rail-label">Akademi</span>
       </button>
 
-      <button class="rail-item" onclick="openPuzzlesModal('puzzles')" title="Latihan">
-        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-        </svg>
-        <span class="rail-label">Latihan</span>
-      </button>
+      <div class="rail-group">
+        <button class="rail-item has-sub" onclick="openPuzzlesModal('puzzles')" title="Latihan">
+          <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          <span class="rail-label">Latihan</span>
+          <svg class="rail-chevron rail-label" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+        <div class="rail-flyout" role="menu" aria-label="Menu Latihan">
+          <div class="flyout-section">Dasar</div>
+          <button class="flyout-item" role="menuitem" onclick="openPuzzlesModal('puzzles')">
+            <span class="flyout-badge" style="--fb:#f5a623;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </span>
+            Puzzle Taktis
+          </button>
+          <button class="flyout-item" role="menuitem" onclick="openPuzzlesModal('drill')">
+            <span class="flyout-badge" style="--fb:#22c7d6;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+            Drill 7 Detik
+          </button>
+          <div class="flyout-section">Praktik</div>
+          <button class="flyout-item" role="menuitem" onclick="openPuzzlesModal('scenarios')">
+            <span class="flyout-badge" style="--fb:#34c29e;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            </span>
+            Sparring
+          </button>
+          <button class="flyout-item" role="menuitem" onclick="openPuzzlesModal('mistakes')">
+            <span class="flyout-badge" style="--fb:#ef4444;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            Kesalahanku
+          </button>
+        </div>
+      </div>
 
       <button class="rail-item" onclick="openHistoryModal()" title="Arsip Laga">
         <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -86,7 +148,7 @@
       </button>
 
       <div class="rail-meta">
-        <span class="rail-version rail-label">UNESA 2026</span>
+        <span class="rail-version rail-label">LRPenguin</span>
         <button id="btn-toggle-theme" class="btn-icon" onclick="toggleTheme()" title="Ganti tema gelap / terang" aria-label="Ganti tema gelap atau terang">
           <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
@@ -151,7 +213,7 @@
           <!-- Lapisan Mulai -->
           <div id="start-overlay" class="start-overlay">
             <div class="start-dialog">
-              <div class="start-kicker" id="start-kicker">Aturan UNESA 2026</div>
+              <div class="start-kicker" id="start-kicker">Mesin Apex v2</div>
               <div id="start-mode-label" class="start-title">Main Lawan Apex</div>
               <p id="start-mode-desc" class="start-desc">Geser rating ELO sesuai level latihanmu, dari pemula sampai kekuatan penuh Apex.</p>
 
@@ -163,7 +225,7 @@
               <div id="elo-picker-group" class="elo-picker">
                 <div class="elo-picker-head">
                   <span class="starter-label" style="margin:0;">Rating Bot (ELO)</span>
-                  <span id="start-elo-badge" class="elo-badge">1600 · Semifinalis UNESA</span>
+                  <span id="start-elo-badge" class="elo-badge">1600 · Semifinalis</span>
                 </div>
                 <input id="start-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
                 <div class="elo-presets">
@@ -173,7 +235,7 @@
                   <button type="button" class="elo-preset-btn" data-elo="2100" onclick="setBotElo(2100)">2100</button>
                   <button type="button" class="elo-preset-btn" data-elo="2600" onclick="setBotElo(2600)">2600 Apex</button>
                 </div>
-                <div id="start-elo-desc" class="elo-desc">Setara Semifinalis UNESA. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
+                <div id="start-elo-desc" class="elo-desc">Setara Semifinalis. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
               </div>
 
               <div id="who-starts-row" class="starter-group">
@@ -357,7 +419,7 @@
           <div id="side-elo-row" class="side-elo-row">
             <div class="side-elo-head">
               <span class="side-elo-label">Rating Bot</span>
-              <span id="side-elo-badge" class="mono side-elo-val">1600 · Semifinalis UNESA</span>
+              <span id="side-elo-badge" class="mono side-elo-val">1600 · Semifinalis</span>
             </div>
             <input id="side-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
           </div>
@@ -430,7 +492,7 @@
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <div class="segmented" role="tablist">
-            <button id="tab-hist-olympiad" class="seg-btn active" onclick="setHistoryModalTab('olympiad')">Laga Lomba UNESA</button>
+            <button id="tab-hist-olympiad" class="seg-btn active" onclick="setHistoryModalTab('olympiad')">Arsip Turnamen</button>
             <button id="tab-hist-mine" class="seg-btn" onclick="setHistoryModalTab('mine')">Riwayat Lagaku</button>
           </div>
           <button class="btn-icon" onclick="closeHistoryModal()" aria-label="Tutup">
@@ -453,7 +515,7 @@
       <div class="modal-body">
         <div id="history-olympiad-panel">
           <div class="olympiad-intro">
-            Pertandingan asli Semifinal dan Final LRP UNESA 2025-2026 yang sudah diverifikasi langkah demi langkah. Klik <strong>Buka di Papan Analisis</strong> untuk memeriksa akurasi, saran terbaik Apex, dan mencoba variasi sendiri.
+            Pertandingan asli Semifinal dan Final LRP 2025-2026 yang sudah diverifikasi langkah demi langkah. Klik <strong>Buka di Papan Analisis</strong> untuk memeriksa akurasi, saran terbaik Apex, dan mencoba variasi sendiri.
           </div>
           <div id="olympiad-meta-bar" class="olympiad-meta-bar"></div>
           <div id="olympiad-toolbar" class="olympiad-toolbar">
@@ -741,7 +803,7 @@
           <div id="training-modal-sub" class="modal-sub">Klik langsung angka bertitik di papan untuk menjawab. Pion faktor otomatis bergeser.</div>
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div class="segmented" role="tablist">
+          <div class="segmented modal-tabs-desktop-hidden" role="tablist">
             <button id="tab-train-puzzles" class="seg-btn active" onclick="setTrainingTab('puzzles')">Puzzle Taktis</button>
             <button id="tab-train-drill" class="seg-btn" onclick="setTrainingTab('drill')">Drill 7 Detik</button>
             <button id="tab-train-scenarios" class="seg-btn" onclick="setTrainingTab('scenarios')">Sparring</button>
@@ -842,7 +904,7 @@
                 <button id="btn-drill-disconnect" class="seg-btn" style="flex:1;" onclick="setDrillMode('disconnect')">Putus Faktor</button>
               </div>
               <p id="drill-mode-desc" style="font-size:12px; color:var(--ink-secondary); line-height:1.5;">
-                Hafalkan posisi angka di papan UNESA 9×9. Kamu diberi faktor lawan dan hasil kali target lalu klik kotaknya dalam 7 detik.
+                Hafalkan posisi angka di papan 9×9. Kamu diberi faktor lawan dan hasil kali target lalu klik kotaknya dalam 7 detik.
               </p>
               <button id="btn-drill-start" class="btn btn-accent" style="width:100%; padding:10px;" onclick="toggleDrillSession()">Mulai Drill 10 Soal</button>
               <div id="drill-feedback-box" class="puzzle-feedback hidden"></div>
@@ -893,7 +955,7 @@
           <div class="scenario-section" style="margin-top:18px;">
             <div class="scenario-section-head">
               <h3>2. Latihan Babak Penentuan (Giliran 15 sampai 20)</h3>
-              <p>Masuk langsung ke 5 langkah terakhir dari partai asli Apex vs Apex untuk melatih hitungan persimpangan +, T, dan V menjelang tiebreak UNESA.</p>
+              <p>Masuk langsung ke 5 langkah terakhir dari partai asli Apex vs Apex untuk melatih hitungan persimpangan +, T, dan V menjelang tiebreak.</p>
             </div>
             <div id="scenario-endgame-grid" class="scenario-grid"></div>
           </div>
@@ -950,11 +1012,11 @@
     <div class="modal-panel modal-xl">
       <div class="modal-header">
         <div>
-          <h2 class="modal-title">Buku Pembukaan &amp; Panduan Strategi</h2>
-          <div id="book-meta-subtitle" class="modal-sub">Hasil 320 laga uji tanding Mesin Apex v2 (aturan UNESA 2026)</div>
+          <h2 id="opening-modal-title" class="modal-title">Buku Pembukaan</h2>
+          <div id="book-meta-subtitle" class="modal-sub">Hasil 320 laga uji tanding Mesin Apex v2</div>
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div class="segmented" role="tablist">
+          <div class="segmented modal-tabs-desktop-hidden" role="tablist">
             <button id="tab-book-openings" class="seg-btn active" onclick="setOpeningModalTab('book')">Buku Pembukaan</button>
             <button id="tab-book-counter" class="seg-btn" onclick="setOpeningModalTab('counter')">Penangkal Kuning</button>
             <button id="tab-book-guide" class="seg-btn" onclick="setOpeningModalTab('guide')">Cara Berpikir Apex</button>
@@ -1226,7 +1288,7 @@
       <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
         <div>
           <label class="field-label" for="edit-note-title-input">Judul Laga</label>
-          <input id="edit-note-title-input" class="input" type="text" placeholder="Contoh: Latihan Persiapan UNESA">
+          <input id="edit-note-title-input" class="input" type="text" placeholder="Contoh: Latihan Pembukaan 4">
         </div>
         <div>
           <label class="field-label" for="edit-note-body-input">Catatan</label>
@@ -1352,7 +1414,7 @@
             <h2 class="modal-title">Belajar LRP (Akademi)</h2>
             <span id="academy-overall-pill" class="result-chip" style="padding:2px 8px;">0 / 20 Bab</span>
           </div>
-          <div id="academy-subtitle" class="modal-sub">Belajar pelan-pelan dari dasar sampai siap ikut lomba UNESA!</div>
+          <div id="academy-subtitle" class="modal-sub">Belajar pelan-pelan dari dasar sampai jago main!</div>
         </div>
         <div class="modal-header-actions">
           <button id="btn-academy-srs" class="btn btn-outline" onclick="startAcademySRSReview()">Latihan Ulang (0)</button>

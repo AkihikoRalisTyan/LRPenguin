@@ -297,8 +297,8 @@
     if (e >= 2500) tier = 'Super GM';
     else if (e >= 2300) tier = 'Grandmaster';
     else if (e >= 2100) tier = 'Master Nasional';
-    else if (e >= 1800) tier = 'Finalis UNESA';
-    else if (e >= 1600) tier = 'Semifinalis UNESA';
+    else if (e >= 1800) tier = 'Finalis';
+    else if (e >= 1600) tier = 'Semifinalis';
     else if (e >= 1200) tier = 'Pemain Klub';
 
     let depth = 1;

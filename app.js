@@ -1317,8 +1317,8 @@
   function getEloDescription(elo) {
     if (elo >= 2600) return 'Apex Penuh (Maksimal). Pencarian Kedalaman 11-12, buku pembukaan S-tier, dan taktik diam darurat.';
     if (elo >= 2400) return 'Level Grandmaster Apex. Buku pembukaan elit dan kalkulasi dalam dengan kesalahan sangat minim.';
-    if (elo >= 2000) return 'Setara Finalis UNESA. Pembukaan turnamen tajam, jarang blunder, dan kuat menghitung deret tiga Giliran 20.';
-    if (elo >= 1600) return 'Setara Semifinalis UNESA. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.';
+    if (elo >= 2000) return 'Setara Finalis. Pembukaan turnamen tajam, jarang blunder, dan kuat menghitung deret tiga Giliran 20.';
+    if (elo >= 1600) return 'Setara Semifinalis. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.';
     if (elo >= 1200) return 'Pembukaan kreatif dan bervariasi ala klub. Menutup ancaman 1 langkah, tapi masih bisa dijebak garpu dan putus faktor prima.';
     return 'Pembukaan sangat kreatif dan acak di seluruh papan. Sering lengah pada faktor pembagi; cocok untuk melatih adik mencari celah.';
   }
@@ -1382,7 +1382,7 @@
     } else {
       kicker.textContent = 'Papan Lokal';
       label.textContent = 'Main 2 Pemain';
-      desc.textContent = 'Dua pemain bergantian di satu layar memakai aturan resmi UNESA 2026 (7 menit + 3 menit tambahan).';
+      desc.textContent = 'Dua pemain bergantian di satu layar memakai aturan resmi (7 menit + 3 menit tambahan).';
       whoRow.style.display = 'none';
       if (eloGroup) eloGroup.style.display = 'none';
       if (sideEloRow) sideEloRow.style.display = 'none';
@@ -2540,11 +2540,11 @@
     const red3 = countRuns(grid, RED, 3);
     const yellow3 = countRuns(grid, YELLOW, 3);
     if (red3 > yellow3) {
-      handleGameOver(RED, null, `Batas 10 menit UNESA (Babak 10) selesai. Merah menang deret tiga (${red3} lawan ${yellow3}).`);
+      handleGameOver(RED, null, `Batas 10 menit (Babak 10) selesai. Merah menang deret tiga (${red3} lawan ${yellow3}).`);
       return true;
     }
     if (yellow3 > red3) {
-      handleGameOver(YELLOW, null, `Batas 10 menit UNESA (Babak 10) selesai. Kuning menang deret tiga (${yellow3} lawan ${red3}).`);
+      handleGameOver(YELLOW, null, `Batas 10 menit (Babak 10) selesai. Kuning menang deret tiga (${yellow3} lawan ${red3}).`);
       return true;
     }
     isOvertime = true;
@@ -3393,8 +3393,8 @@
     const sub = document.getElementById('history-stats-subtitle');
     if (sub && activeHistoryTab === 'olympiad') {
       sub.textContent = list.length === all.length
-        ? `${all.length} laga resmi UNESA 2025-2026 siap dianalisis`
-        : `Menampilkan ${list.length} dari ${all.length} laga resmi UNESA`;
+        ? `${all.length} laga turnamen 2025-2026 siap dianalisis`
+        : `Menampilkan ${list.length} dari ${all.length} laga turnamen`;
     }
     if (!list.length) {
       box.innerHTML = `<div class="olympiad-empty">Tidak ada laga yang cocok dengan filter saat ini.</div>`;
@@ -3407,7 +3407,7 @@
       <article class="olympiad-card">
         <div class="olympiad-card-head">
           <div class="olympiad-badges">
-            <span class="olympiad-year">UNESA ${m.year}</span>
+            <span class="olympiad-year">LRP ${m.year}</span>
             <span class="player-tag">${escapeHtml(m.stage)}</span>
             <span class="player-tag mono">${escapeHtml(m.openingLabel)}</span>
           </div>
@@ -3436,7 +3436,7 @@
     if (isOly) {
       renderOlympiadList();
       const cnt = getOlympiadMatches().length;
-      document.getElementById('history-stats-subtitle').textContent = `${cnt} laga resmi UNESA 2025-2026 siap dianalisis`;
+      document.getElementById('history-stats-subtitle').textContent = `${cnt} laga turnamen 2025-2026 siap dianalisis`;
     } else {
       renderHistoryList();
     }
@@ -4848,6 +4848,7 @@
   }
 
   function openPuzzlesModal(initialTab = 'puzzles') {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (!window.LRPPuzzles || window.LRPPuzzles.length === 0) return;
     initPuzzleDOM();
     initDrillDOM();
@@ -4882,6 +4883,13 @@
     const misPanel = document.getElementById('train-tab-mistakes');
     if (misPanel) misPanel.classList.toggle('hidden', !isMis);
 
+    const titleEl = document.getElementById('training-modal-title');
+    if (titleEl) {
+      if (isPuz) titleEl.textContent = 'Puzzle Taktis';
+      else if (isDrill) titleEl.textContent = 'Drill 7 Detik';
+      else if (isScen) titleEl.textContent = 'Sparring';
+      else titleEl.textContent = 'Perbaiki Kesalahanku';
+    }
     const pill = document.getElementById('puzzle-progress-pill');
     const sub = document.getElementById('training-modal-sub');
     if (pill) pill.classList.toggle('hidden', !isPuz);
@@ -5153,7 +5161,7 @@
     const desc = document.getElementById('drill-mode-desc');
     if (desc) {
       desc.textContent = mode === 'find'
-        ? 'Hafalkan posisi angka di papan UNESA 9×9. Kamu diberi faktor lawan dan hasil kali target lalu klik kotaknya dalam 7 detik.'
+        ? 'Hafalkan posisi angka di papan 9×9. Kamu diberi faktor lawan dan hasil kali target lalu klik kotaknya dalam 7 detik.'
         : 'Merah mengancam menang lewat satu atau dua celah. Geser pion Kuning ke faktor AMAN yang memutus perkalian lawan dalam 7 detik.';
     }
     document.getElementById('drill-prompt-text').textContent = 'Tekan Mulai untuk latihan refleks 7 detik.';
@@ -5896,6 +5904,7 @@
   }
 
   function openOpeningBookModal(initialTab = 'book') {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (!window.LRPOpeningBook) return;
     initBookDOM();
     initCounterFinderDOM();
@@ -5917,6 +5926,13 @@
     const isCounter = tab === 'counter';
     const isGuide = tab === 'guide';
     const isCourse = tab === 'course';
+    const titleEl = document.getElementById('opening-modal-title');
+    if (titleEl) {
+      if (isBook) titleEl.textContent = 'Buku Pembukaan';
+      else if (isCounter) titleEl.textContent = 'Penangkal Kuning';
+      else if (isGuide) titleEl.textContent = 'Cara Berpikir Apex';
+      else titleEl.textContent = 'Akademi (20 Bab)';
+    }
     document.getElementById('tab-book-openings').classList.toggle('active', isBook);
     document.getElementById('tab-book-counter').classList.toggle('active', isCounter);
     document.getElementById('tab-book-guide').classList.toggle('active', isGuide);
@@ -6642,6 +6658,7 @@
     </defs>${lines.join('')}`;
   }
   function openAcademyModal() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     closeOpeningBookModal();
     closePuzzlesModal();
     initAcademyBoardDOM();

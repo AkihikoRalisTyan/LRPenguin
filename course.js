@@ -47,7 +47,7 @@ window.LRPAcademy = {
       level: 'Siap Lomba',
       eloRange: '2100+',
       targetElo: 2200,
-      desc: 'Pahami hitungan Giliran 20, taktik diam saat terdesak, dan lihat contoh seru dari laga Final UNESA!'
+      desc: 'Pahami hitungan Giliran 20, taktik diam saat terdesak, dan lihat contoh seru dari laga Final LRP!'
     }
   ],
 
@@ -394,7 +394,7 @@ window.LRPAcademy = {
       num: 7,
       title: 'Bentuk Huruf T, +, dan L (Poin Ganda!)',
       readTime: '3 mnt',
-      coreIdea: 'Di aturan lomba UNESA, satu pion boleh ikut di 2 garis 3 berbaris sekaligus! Jadi bentuk huruf T, +, atau L bikin poinmu langsung melompat!',
+      coreIdea: 'Di aturan lomba, satu pion boleh ikut di 2 garis 3 berbaris sekaligus! Jadi bentuk huruf T, +, atau L bikin poinmu langsung melompat!',
       keyPoints: [
         'Bentuk huruf T atau L cuma butuh 5 pion, tapi sudah dapat 2 poin (3 berbaris)!',
         'Kalau pionmu disusun berdekatan membentuk bintang, 1 pion bisa jadi 3 poin sekaligus!',
@@ -704,7 +704,7 @@ window.LRPAcademy = {
       coreIdea: 'Merah jalan pertama dan bebas menaruh kedua pion! Langkah awal terbaik mengambil kotak di tengah papan sambil memberi patokan yang enak buat Merah.',
       keyPoints: [
         '5×7 = 35 di [5,6]: langkah paling jago! Pilihan Kuning jadi sedikit (hanya hasil kali 5).',
-        '4×1 = 4 di [5,4]: sering dipakai di Final UNESA! Langsung kuat di tengah.',
+        '4×1 = 4 di [5,4]: sering dipakai di Final LRP! Langsung kuat di tengah.',
         '5×5 = 25 di [6,4]: langkah paling populer di lomba!',
         '6×4 = 24 di [5,3] dan 9×6 = 54 di [4,5]: juga sangat kuat di tengah.'
       ],
@@ -904,7 +904,7 @@ window.LRPAcademy = {
       num: 17,
       title: 'Aturan Hitungan Giliran 20',
       readTime: '3 mnt',
-      coreIdea: 'Di lomba UNESA, kalau sampai Giliran 20 belum ada yang bikin 4 berbaris, permainan berhenti dan dihitung siapa yang punya garis 3 berbaris PALING BANYAK!',
+      coreIdea: 'Di lomba resmi, kalau sampai Giliran 20 belum ada yang bikin 4 berbaris, permainan berhenti dan dihitung siapa yang punya garis 3 berbaris PALING BANYAK!',
       keyPoints: [
         'Bentuk T, +, atau L dihitung terpisah (1 pion boleh ikut 2 garis!).',
         'Garis 3 berbaris yang terhalang lawan tetap dapat +1 poin!',
@@ -1066,9 +1066,9 @@ window.LRPAcademy = {
       id: 'm5_l4',
       moduleId: 'mod_5',
       num: 20,
-      title: 'Cerita Laga Final UNESA 2026',
+      title: 'Cerita Laga Final LRP 2026',
       readTime: '3 mnt',
-      coreIdea: 'Ayo lihat momen seru dari Final UNESA 2026! Merah cepat bikin 3 berbaris di baris 5 (4, 24, 18). Di Giliran 6, Kuning salah pilih karena pindah ke angka 6!',
+      coreIdea: 'Ayo lihat momen seru dari Final LRP 2026! Merah cepat bikin 3 berbaris di baris 5 (4, 24, 18). Di Giliran 6, Kuning salah pilih karena pindah ke angka 6!',
       keyPoints: [
         'Di Giliran 6, Merah mau menang di 12 [5,1] atau 1 [5,5].',
         'Di laga asli, Kuning pindah ke 6 (6×9=54), jadi Merah langsung menang 2×6=12 di [5,1]!',
@@ -1078,7 +1078,7 @@ window.LRPAcademy = {
       takeaway: 'Selamat! Kamu sudah tamat semua 20 bab! Ayo terus berlatih dan ikut lomba dengan percaya diri!',
       demo: [
         {
-          caption: 'Posisi Final UNESA 2026 setelah Giliran 5. Merah butuh 12 [5,1] atau 1 [5,5].',
+          caption: 'Posisi Final LRP 2026 setelah Giliran 5. Merah butuh 12 [5,1] atau 1 [5,5].',
           rf: 9, yf: 2,
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5]],
@@ -1104,26 +1104,26 @@ window.LRPAcademy = {
         {
           id: 'm5_l4_c1',
           type: 'move',
-          prompt: 'Ubah cerita Final UNESA 2026! Kamu Kuning (patokan Merah 9, pionmu 2). Jangan main 54! Pilih angka aman dari 12 dan 1.',
+          prompt: 'Ubah cerita Final LRP 2026! Kamu Kuning (patokan Merah 9, pionmu 2). Jangan main 54! Pilih angka aman dari 12 dan 1.',
           hint: 'Pilih 5, 7, 8, atau 9 (misalnya 8×9=72 di [7,7]).',
           player: 2, rf: 9, yf: 2, turn: 6,
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5]],
           acceptFactors: [5, 7, 8, 9],
           solution: { factor: 8, r: 6, c: 6 },
-          ok: 'Hebat! Kamu berhasil menyelamatkan Final UNESA 2026!',
+          ok: 'Hebat! Kamu berhasil menyelamatkan Final LRP 2026!',
           fail: 'Ups, salah seperti di laga asli! Angka itu masih bisa bikin 12 atau 1.'
         },
         {
           id: 'm5_l4_c2',
           type: 'move',
-          prompt: 'Sekarang kamu jadi Merah! Kuning baru saja pindah ke angka 6. Ayo langsung menang Final UNESA 2026!',
+          prompt: 'Sekarang kamu jadi Merah! Kuning baru saja pindah ke angka 6. Ayo langsung menang Final LRP 2026!',
           hint: '2×6=12 ada di baris 5 kolom 1!',
           player: 1, rf: 9, yf: 6, turn: 7,
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5], [3, 4]],
           solution: { factor: 2, r: 4, c: 0 },
-          ok: 'Juara! 2×6=12 di [5,1] langsung menang Final UNESA 2026!',
+          ok: 'Juara! 2×6=12 di [5,1] langsung menang Final LRP 2026!',
           fail: 'Klik kotak 12 di baris 5 kolom 1 untuk menang!'
         }
       ],

@@ -6,7 +6,7 @@ window.LRPOpeningBook = {
     "totalMatches": 320,
     "openingsTested": 20,
     "engine": "Mesin Apex v2",
-    "rules": "Aturan UNESA 2026 (7 mnt + 3 mnt = Giliran 20)",
+    "rules": "Aturan Resmi (7 mnt + 3 mnt = Giliran 20)",
     "tiebreakPct": 85
   },
   "openings": [
@@ -1624,9 +1624,9 @@ window.LRPOpeningBook = {
     },
     {
       "number": "03",
-      "title": "Di level tinggi UNESA 2026, 86% laga berakhir lewat Giliran 20",
+      "title": "Di level tinggi, 86% laga berakhir lewat Giliran 20",
       "takeaway": "Dari 320 laga uji tanding Apex, 86% pemenang ditentukan hitungan deret tiga pada Babak 10.",
-      "body": "Pemain kuat akan mematahkan jalur lurus empat yang berdiri sendiri. Apex memakai ancaman deret empat untuk menekan lawan ke pinggir papan sambil membangun kelompok persimpangan (+, T, V, X) di tengah. Satu pion yang menjadi titik temu jalur mendatar dan tegak bernilai dua deret tiga saat hitungan akhir, persis seperti penutup 2 lawan 1 di video demonstrasi UNESA 2026.",
+      "body": "Pemain kuat akan mematahkan jalur lurus empat yang berdiri sendiri. Apex memakai ancaman deret empat untuk menekan lawan ke pinggir papan sambil membangun kelompok persimpangan (+, T, V, X) di tengah. Satu pion yang menjadi titik temu jalur mendatar dan tegak bernilai dua deret tiga saat hitungan akhir, persis seperti penutup 2 lawan 1 di video demonstrasi resmi.",
       "ruleOfThumb": "Mulai Babak 6 (Giliran 12), hitung terus jumlah deret tiga beruntun dan pasangan dua pion yang masih terbuka. Kuning mendapat langkah terakhir pada Giliran 20, jadi Merah perlu masuk Giliran 19 dalam posisi unggul minimal satu deret tiga."
     },
     {
@@ -1647,7 +1647,7 @@ window.LRPOpeningBook = {
       "number": "06",
       "title": "Simpan hak diam di tempat untuk kondisi darurat",
       "takeaway": "Menahan pion memakan 2 bobot pelanggaran dan 1 pion, jadi kamu hanya boleh memakainya sekali per laga.",
-      "body": "Dalam aturan UNESA 2026, tidak menggeser pion membuat pengawas memberi bobot pelanggaran 2 dan mengambil 1 pion belum terpakai, sedangkan posisi faktor tetap diam. Pelanggaran kedua langsung membawa bobot ke 3 atau lebih dan dinyatakan kalah. Apex hanya menahan pion bila semua pilihan geser kalah paksa oleh deret empat lawan, sementara diam di posisi sekarang menutup akses perkalian mereka.",
+      "body": "Dalam aturan resmi, tidak menggeser pion membuat pengawas memberi bobot pelanggaran 2 dan mengambil 1 pion belum terpakai, sedangkan posisi faktor tetap diam. Pelanggaran kedua langsung membawa bobot ke 3 atau lebih dan dinyatakan kalah. Apex hanya menahan pion bila semua pilihan geser kalah paksa oleh deret empat lawan, sementara diam di posisi sekarang menutup akses perkalian mereka.",
       "ruleOfThumb": "Jaga bobot pelanggaran tetap 0 sepanjang pertandingan agar kamu masih memegang satu kartu darurat saat terjebak garpu."
     }
   ]
