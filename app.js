@@ -1408,6 +1408,7 @@
     }
     colCoords.appendChild(colFrag);
     rowCoords.appendChild(rowFrag);
+    populateAllBoardCoords();
 
     const container = document.getElementById('grid-container');
     container.innerHTML = '';
@@ -4313,20 +4314,32 @@
     stepReview(delta);
   }
 
+  function populateAllBoardCoords() {
+    const frames = document.querySelectorAll('.review-coord-frame');
+    for (let f = 0; f < frames.length; f++) {
+      const frame = frames[f];
+      const cols = frame.querySelector ? frame.querySelector('.coord-cols') : null;
+      const rows = frame.querySelector ? frame.querySelector('.coord-rows') : null;
+      if (cols && cols.children && cols.children.length === 0) {
+        const cf = document.createDocumentFragment();
+        for (let i = 0; i < 9; i++) {
+          const d = document.createElement('div'); d.className = 'coord-label'; d.textContent = COORD_FILES[i]; cf.appendChild(d);
+        }
+        cols.appendChild(cf);
+      }
+      if (rows && rows.children && rows.children.length === 0) {
+        const rf = document.createDocumentFragment();
+        for (let i = 1; i <= 9; i++) {
+          const d = document.createElement('div'); d.className = 'coord-label'; d.textContent = i; rf.appendChild(d);
+        }
+        rows.appendChild(rf);
+      }
+    }
+  }
+
   function initReviewBoardDOM() {
     initGraphScrubber();
-    const rcCols = document.getElementById('review-coord-cols');
-    const rcRows = document.getElementById('review-coord-rows');
-    if (rcCols && rcCols.children.length === 0) {
-      for (let i = 0; i < 9; i++) {
-        const d = document.createElement('div'); d.className = 'coord-label'; d.textContent = COORD_FILES[i]; rcCols.appendChild(d);
-      }
-    }
-    if (rcRows && rcRows.children.length === 0) {
-      for (let i = 1; i <= 9; i++) {
-        const d = document.createElement('div'); d.className = 'coord-label'; d.textContent = i; rcRows.appendChild(d);
-      }
-    }
+    populateAllBoardCoords();
     const container = document.getElementById('review-grid-container');
     if (reviewCellEls.length === 0) {
       const frag = document.createDocumentFragment();
@@ -5566,20 +5579,25 @@
 
   function closePuzzlesModal() {
     stopDrillSession();
+    pauseMemoryTimer();
     document.getElementById('puzzles-modal').classList.add('hidden');
   }
 
   function setTrainingTab(tab) {
     activeTrainingTab = tab;
     if (tab !== 'drill') stopDrillSession();
+    if (tab !== 'memory') pauseMemoryTimer();
     const isPuz = tab === 'puzzles';
     const isDrill = tab === 'drill';
+    const isMem = tab === 'memory';
     const isScen = tab === 'scenarios';
     const isMis = tab === 'mistakes';
     const isHeat = tab === 'heatmap';
 
     document.getElementById('tab-train-puzzles').classList.toggle('active', isPuz);
     document.getElementById('tab-train-drill').classList.toggle('active', isDrill);
+    const memBtn = document.getElementById('tab-train-memory');
+    if (memBtn) memBtn.classList.toggle('active', isMem);
     document.getElementById('tab-train-scenarios').classList.toggle('active', isScen);
     const misBtn = document.getElementById('tab-train-mistakes');
     if (misBtn) misBtn.classList.toggle('active', isMis);
@@ -5588,6 +5606,8 @@
 
     document.getElementById('train-tab-puzzles').classList.toggle('hidden', !isPuz);
     document.getElementById('train-tab-drill').classList.toggle('hidden', !isDrill);
+    const memPanel = document.getElementById('train-tab-memory');
+    if (memPanel) memPanel.classList.toggle('hidden', !isMem);
     document.getElementById('train-tab-scenarios').classList.toggle('hidden', !isScen);
     const misPanel = document.getElementById('train-tab-mistakes');
     if (misPanel) misPanel.classList.toggle('hidden', !isMis);
@@ -5598,6 +5618,7 @@
     if (titleEl) {
       if (isPuz) titleEl.textContent = 'Puzzle Taktis';
       else if (isDrill) titleEl.textContent = 'Drill 7 Detik';
+      else if (isMem) titleEl.textContent = 'Hafalan Papan';
       else if (isScen) titleEl.textContent = 'Sparring';
       else if (isHeat) titleEl.textContent = 'Peta Panas';
       else titleEl.textContent = 'Perbaiki Kesalahanku';
@@ -5608,6 +5629,7 @@
     if (sub) {
       if (isPuz) sub.textContent = 'Klik langsung angka bertitik di papan untuk menjawab. Pion faktor otomatis bergeser.';
       else if (isDrill) sub.textContent = 'Latih refleks 7 detik membaca peta 9×9 dan memutus jalur faktor ancaman lawan.';
+      else if (isMem) sub.textContent = 'Tebak letak setiap angka di papan kosong sampai semua 81 kotak terisi.';
       else if (isScen) sub.textContent = 'Latihan langsung melawan Apex dari pembukaan populer sebagai Kuning atau babak penentuan Giliran 15 sampai 20.';
       else if (isHeat) sub.textContent = 'Lihat kotak terkuat di papan 9×9 berdasarkan jumlah jalur empat, kemudahan faktor, dan data turnamen.';
       else sub.textContent = 'Coba perbaiki blunder dan langkah kurang tepat yang diambil otomatis dari riwayat lagamu.';
@@ -5615,6 +5637,9 @@
     if (isDrill) {
       initDrillDOM();
       updateDrillStatsUI();
+    } else if (isMem) {
+      initMemoryDOM();
+      ensureMemorySessionStarted();
     } else if (isMis) {
       initMistakeBoardDOM();
       loadMistakesList(mistakesFilterMatchId);
@@ -5622,6 +5647,366 @@
       initHeatmapDOM();
       renderHeatmapUI();
     }
+    populateAllBoardCoords();
+  }
+
+  // ── Hafalan Papan Kosong (81 Kotak) ──────────────────────────────────────
+  const MEMORY_BEST_KEY = 'lrp_memory_best_v1';
+  let memoryCellEls = [];
+  let memoryOrder = 'shuffle'; // 'shuffle' | 'asc'
+  let memoryQueue = [];        // remaining cell indices (0..80)
+  let memoryBoardState = null; // Uint8Array(81): 0 blank, 1 correct, 2 missed
+  let memorySelectedCi = -1;
+  let memoryPhase = 'idle';    // 'idle' | 'pick' | 'wrong' | 'done'
+  let memoryWrongCi = -1;
+  let memoryRevealCi = -1;
+  let memoryCorrectCount = 0;
+  let memoryStreak = 0;
+  let memoryBestStreak = 0;
+  let memoryAccumulatedMs = 0;
+  let memoryRunStartedAt = 0;
+  let memoryTimerId = null;
+  let memoryNextTimer = null;
+
+  function initMemoryDOM() {
+    if (memoryCellEls.length === 81) return;
+    const container = document.getElementById('memory-grid-container');
+    if (!container) return;
+    container.innerHTML = '';
+    memoryCellEls = [];
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const ci = r * 9 + c;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'review-cell mem-cell';
+        btn.setAttribute('aria-label', `Kotak ${fmtCoord(r, c)}`);
+        btn.onclick = () => onMemoryCellClick(ci);
+        frag.appendChild(btn);
+        memoryCellEls.push(btn);
+      }
+    }
+    container.appendChild(frag);
+  }
+
+  function formatMemoryTime(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function getMemoryElapsedMs() {
+    return memoryAccumulatedMs + (memoryRunStartedAt ? (Date.now() - memoryRunStartedAt) : 0);
+  }
+
+  function startMemoryTimer() {
+    if (memoryTimerId || memoryPhase === 'done' || memoryPhase === 'idle') return;
+    memoryRunStartedAt = Date.now();
+    memoryTimerId = setInterval(() => {
+      const el = document.getElementById('mem-stat-time');
+      if (el) el.textContent = formatMemoryTime(getMemoryElapsedMs());
+    }, 500);
+  }
+
+  function pauseMemoryTimer() {
+    if (memoryNextTimer) { clearTimeout(memoryNextTimer); memoryNextTimer = null; }
+    if (memoryRunStartedAt) {
+      memoryAccumulatedMs += Date.now() - memoryRunStartedAt;
+      memoryRunStartedAt = 0;
+    }
+    if (memoryTimerId) { clearInterval(memoryTimerId); memoryTimerId = null; }
+  }
+
+  function loadMemoryBest() {
+    try {
+      const raw = localStorage.getItem(MEMORY_BEST_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function saveMemoryBest(correct, ms) {
+    try {
+      const prev = loadMemoryBest();
+      const isBetter = !prev || correct > prev.correct || (correct === prev.correct && ms < prev.ms);
+      if (isBetter) {
+        localStorage.setItem(MEMORY_BEST_KEY, JSON.stringify({ correct, ms }));
+      }
+    } catch (e) { /* noop */ }
+  }
+
+  function renderMemoryBestLine() {
+    const el = document.getElementById('mem-best-line');
+    if (!el) return;
+    const best = loadMemoryBest();
+    if (!best) {
+      el.textContent = 'Rekor terbaik: belum ada.';
+      return;
+    }
+    const pct = Math.round((best.correct / 81) * 100);
+    el.textContent = `Rekor terbaik: ${best.correct} / 81 (${pct}%) · ${formatMemoryTime(best.ms)}`;
+  }
+
+  function countMemoryTotalCopies(val) {
+    let n = 0;
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (BOARD_DATA[r][c] === val) n++;
+    return n;
+  }
+
+  function countMemoryRemainingCopies(val) {
+    let n = 0;
+    for (let i = 0; i < memoryQueue.length; i++) {
+      const ci = memoryQueue[i];
+      if (BOARD_DATA[Math.floor(ci / 9)][ci % 9] === val) n++;
+    }
+    return n;
+  }
+
+  function setMemoryOrder(order) {
+    memoryOrder = order === 'asc' ? 'asc' : 'shuffle';
+    const bShuf = document.getElementById('btn-mem-order-shuffle');
+    const bAsc = document.getElementById('btn-mem-order-asc');
+    if (bShuf) bShuf.classList.toggle('active', memoryOrder === 'shuffle');
+    if (bAsc) bAsc.classList.toggle('active', memoryOrder === 'asc');
+    restartMemorySession();
+  }
+
+  function ensureMemorySessionStarted() {
+    if (!memoryBoardState || memoryPhase === 'idle') {
+      restartMemorySession();
+    } else {
+      renderMemoryUI();
+      if (memoryPhase !== 'done') startMemoryTimer();
+    }
+  }
+
+  function restartMemorySession() {
+    pauseMemoryTimer();
+    initMemoryDOM();
+    memoryBoardState = new Uint8Array(81);
+    memoryQueue = [];
+    for (let ci = 0; ci < 81; ci++) memoryQueue.push(ci);
+    if (memoryOrder === 'shuffle') {
+      for (let i = memoryQueue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = memoryQueue[i]; memoryQueue[i] = memoryQueue[j]; memoryQueue[j] = tmp;
+      }
+    } else {
+      memoryQueue.sort((a, b) => {
+        const va = BOARD_DATA[Math.floor(a / 9)][a % 9];
+        const vb = BOARD_DATA[Math.floor(b / 9)][b % 9];
+        return va !== vb ? va - vb : a - b;
+      });
+    }
+    memorySelectedCi = -1;
+    memoryWrongCi = -1;
+    memoryRevealCi = -1;
+    memoryPhase = 'pick';
+    memoryCorrectCount = 0;
+    memoryStreak = 0;
+    memoryBestStreak = 0;
+    memoryAccumulatedMs = 0;
+    memoryRunStartedAt = 0;
+    setMemoryFeedback('', '');
+    startMemoryTimer();
+    renderMemoryUI();
+  }
+
+  function setMemoryFeedback(text, tone) {
+    const fb = document.getElementById('mem-feedback');
+    if (!fb) return;
+    fb.textContent = text;
+    fb.classList.remove('hidden', 'is-ok', 'is-bad');
+    if (!text) fb.classList.add('hidden');
+    else if (tone === 'ok') fb.classList.add('is-ok');
+    else if (tone === 'bad') fb.classList.add('is-bad');
+  }
+
+  function getMemoryCurrentTargetVal() {
+    if (!memoryQueue.length) return null;
+    const ci = memoryQueue[0];
+    return BOARD_DATA[Math.floor(ci / 9)][ci % 9];
+  }
+
+  function onMemoryCellClick(ci) {
+    if (memoryPhase !== 'pick' || !memoryBoardState) return;
+    if (memoryBoardState[ci] !== 0) return;
+    memorySelectedCi = ci;
+    renderMemoryUI();
+  }
+
+  function confirmMemoryGuess() {
+    if (memoryPhase !== 'pick' || memorySelectedCi < 0 || !memoryQueue.length) return;
+    if (memoryNextTimer) { clearTimeout(memoryNextTimer); memoryNextTimer = null; }
+    const targetVal = getMemoryCurrentTargetVal();
+    const ci = memorySelectedCi;
+    const r = Math.floor(ci / 9), c = ci % 9;
+    const coord = fmtCoord(r, c);
+    const actualVal = BOARD_DATA[r][c];
+
+    if (actualVal === targetVal) {
+      // Remove the exact square the player clicked (fair for duplicate numbers)
+      const qIdx = memoryQueue.indexOf(ci);
+      if (qIdx >= 0) memoryQueue.splice(qIdx, 1);
+      memoryBoardState[ci] = 1;
+      memoryCorrectCount++;
+      memoryStreak++;
+      if (memoryStreak > memoryBestStreak) memoryBestStreak = memoryStreak;
+      memorySelectedCi = -1;
+      playMoveSfx('move');
+      setMemoryFeedback(`Tepat! ${targetVal} ada di ${coord}.`, 'ok');
+
+      if (memoryQueue.length === 0) {
+        finishMemorySession();
+      } else {
+        renderMemoryUI();
+        memoryNextTimer = setTimeout(() => {
+          memoryNextTimer = null;
+          if (memoryPhase === 'pick') setMemoryFeedback('', '');
+        }, 700);
+      }
+    } else {
+      // Wrong guess: pick the nearest remaining copy of targetVal to reveal
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < memoryQueue.length; i++) {
+        const qci = memoryQueue[i];
+        const qr = Math.floor(qci / 9), qc = qci % 9;
+        if (BOARD_DATA[qr][qc] !== targetVal) continue;
+        const d = Math.abs(qr - r) + Math.abs(qc - c);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      const revealCi = memoryQueue.splice(bestIdx, 1)[0];
+      const rr = Math.floor(revealCi / 9), rc = revealCi % 9;
+      const revealCoord = fmtCoord(rr, rc);
+      const othersLeft = countMemoryRemainingCopies(targetVal);
+
+      memoryStreak = 0;
+      memoryWrongCi = ci;
+      memoryRevealCi = revealCi;
+      memorySelectedCi = -1;
+      memoryPhase = 'wrong';
+      playMoveSfx('pass');
+      const extra = othersLeft > 0 ? ` (masih ada ${othersLeft} kotak ${targetVal} lain)` : '';
+      setMemoryFeedback(`Belum tepat. ${coord} bukan ${targetVal}. Letaknya di ${revealCoord}${extra}.`, 'bad');
+      renderMemoryUI();
+    }
+  }
+
+  function nextMemoryPrompt() {
+    if (memoryPhase !== 'wrong') return;
+    if (memoryRevealCi >= 0 && memoryBoardState) {
+      memoryBoardState[memoryRevealCi] = 2;
+    }
+    memoryWrongCi = -1;
+    memoryRevealCi = -1;
+    setMemoryFeedback('', '');
+    if (memoryQueue.length === 0) {
+      finishMemorySession();
+    } else {
+      memoryPhase = 'pick';
+      renderMemoryUI();
+    }
+  }
+
+  function finishMemorySession() {
+    pauseMemoryTimer();
+    memoryPhase = 'done';
+    const ms = getMemoryElapsedMs();
+    saveMemoryBest(memoryCorrectCount, ms);
+    const pct = Math.round((memoryCorrectCount / 81) * 100);
+    playMoveSfx('win');
+    setMemoryFeedback(`Selesai! Benar ${memoryCorrectCount} / 81 (${pct}%), beruntun terbaik ${memoryBestStreak}, waktu ${formatMemoryTime(ms)}.`, 'ok');
+    renderMemoryUI();
+  }
+
+  function renderMemoryUI() {
+    const targetVal = getMemoryCurrentTargetVal();
+    const filled = 81 - memoryQueue.length - (memoryPhase === 'wrong' ? 1 : 0);
+
+    for (let ci = 0; ci < memoryCellEls.length; ci++) {
+      const btn = memoryCellEls[ci];
+      const r = Math.floor(ci / 9), c = ci % 9;
+      const val = BOARD_DATA[r][c];
+      const st = memoryBoardState ? memoryBoardState[ci] : 0;
+      btn.classList.remove('mem-selected', 'mem-correct', 'mem-missed', 'mem-wrong', 'mem-reveal');
+
+      if (ci === memoryWrongCi) {
+        btn.classList.add('mem-wrong');
+        btn.textContent = '×';
+        btn.disabled = true;
+      } else if (ci === memoryRevealCi) {
+        btn.classList.add('mem-reveal');
+        btn.textContent = String(val);
+        btn.disabled = true;
+      } else if (st === 1) {
+        btn.classList.add('mem-correct');
+        btn.textContent = String(val);
+        btn.disabled = true;
+      } else if (st === 2) {
+        btn.classList.add('mem-missed');
+        btn.textContent = String(val);
+        btn.disabled = true;
+      } else if (ci === memorySelectedCi && memoryPhase === 'pick') {
+        btn.classList.add('mem-selected');
+        btn.textContent = targetVal !== null ? String(targetVal) : '';
+        btn.disabled = false;
+      } else {
+        btn.textContent = '';
+        btn.disabled = memoryPhase !== 'pick';
+      }
+    }
+
+    const numEl = document.getElementById('mem-target-num');
+    const badgeEl = document.getElementById('mem-copy-badge');
+    const hintEl = document.getElementById('mem-selection-hint');
+    const btnConfirm = document.getElementById('btn-mem-confirm');
+    const btnNext = document.getElementById('btn-mem-next');
+
+    if (memoryPhase === 'done') {
+      if (numEl) numEl.textContent = '81 / 81';
+      if (badgeEl) badgeEl.textContent = 'Tuntas';
+      if (hintEl) hintEl.textContent = 'Semua kotak papan sudah terisi.';
+      if (btnConfirm) { btnConfirm.classList.add('hidden'); btnConfirm.disabled = true; }
+      if (btnNext) btnNext.classList.add('hidden');
+    } else if (memoryPhase === 'wrong') {
+      const shownVal = memoryRevealCi >= 0 ? BOARD_DATA[Math.floor(memoryRevealCi / 9)][memoryRevealCi % 9] : targetVal;
+      if (numEl) numEl.textContent = shownVal !== null ? String(shownVal) : '-';
+      if (badgeEl) badgeEl.textContent = 'Koreksi';
+      if (hintEl) hintEl.textContent = 'Perhatikan kotak hijau, lalu tekan Lanjut.';
+      if (btnConfirm) { btnConfirm.classList.add('hidden'); btnConfirm.disabled = true; }
+      if (btnNext) btnNext.classList.remove('hidden');
+    } else {
+      if (numEl) numEl.textContent = targetVal !== null ? String(targetVal) : '-';
+      if (badgeEl && targetVal !== null) {
+        const total = countMemoryTotalCopies(targetVal);
+        const rem = countMemoryRemainingCopies(targetVal);
+        badgeEl.textContent = total === 1 ? 'Unik · 1 kotak' : `Sisa ${rem} dari ${total}`;
+      }
+      if (hintEl) {
+        if (memorySelectedCi >= 0) {
+          const sr = Math.floor(memorySelectedCi / 9), sc = memorySelectedCi % 9;
+          hintEl.textContent = `Pilihanmu: ${fmtCoord(sr, sc)}. Klik Konfirmasi untuk mengunci.`;
+        } else {
+          hintEl.textContent = 'Pilih satu kotak kosong di papan.';
+        }
+      }
+      if (btnConfirm) { btnConfirm.classList.remove('hidden'); btnConfirm.disabled = memorySelectedCi < 0; }
+      if (btnNext) btnNext.classList.add('hidden');
+    }
+
+    const pEl = document.getElementById('mem-stat-progress');
+    const cEl = document.getElementById('mem-stat-correct');
+    const sEl = document.getElementById('mem-stat-streak');
+    const tEl = document.getElementById('mem-stat-time');
+    const fEl = document.getElementById('mem-bar-fill');
+    if (pEl) pEl.textContent = `${filled} / 81`;
+    if (cEl) cEl.textContent = filled > 0 ? `${memoryCorrectCount} (${Math.round((memoryCorrectCount / filled) * 100)}%)` : '0';
+    if (sEl) sEl.textContent = String(memoryStreak);
+    if (tEl) tEl.textContent = formatMemoryTime(getMemoryElapsedMs());
+    if (fEl) fEl.style.width = `${Math.round((filled / 81) * 100)}%`;
+    renderMemoryBestLine();
   }
 
   // ── Peta Panas (Heatmap & Kotak Prioritas) ───────────────────────────────
@@ -7487,6 +7872,10 @@
         else if (e.key === 'ArrowLeft') stepPuzzle(-1);
       } else if (activeTrainingTab === 'drill' && drillActive && drillMode === 'disconnect' && e.key >= '1' && e.key <= '9') {
         onDrillFactorClicked(parseInt(e.key, 10));
+      } else if (activeTrainingTab === 'memory' && e.key === 'Enter') {
+        e.preventDefault();
+        if (memoryPhase === 'pick' && memorySelectedCi >= 0) confirmMemoryGuess();
+        else if (memoryPhase === 'wrong') nextMemoryPrompt();
       }
       return;
     }
@@ -8188,6 +8577,10 @@
     dismissCoachWarning,
     proceedCoachWarning,
     setTrainingTab,
+    setMemoryOrder,
+    confirmMemoryGuess,
+    nextMemoryPrompt,
+    restartMemorySession,
     setDrillMode,
     toggleDrillSession,
     startYellowDefenseScenario,

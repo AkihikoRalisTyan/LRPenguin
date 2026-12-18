@@ -5727,9 +5727,20 @@ a.btn {
   gap: 3px;
 }
 
-.review-coord-frame .review-grid-wrap {
+.review-coord-frame .review-grid-wrap,
+.review-coord-frame > .review-grid {
   grid-column: 2;
   grid-row: 2;
+}
+
+.review-coord-frame .coord-cols {
+  gap: 4px;
+  padding: 0 7px;
+}
+
+.review-coord-frame .coord-rows {
+  gap: 4px;
+  padding: 7px 0;
 }
 
 .review-coord-frame .coord-label {
@@ -5993,7 +6004,179 @@ a.btn {
   margin-left: 2px;
 }
 
-/* Smooth mouse/touch drag scrubbing on evaluation graph */
+/* ==========================================================================
+   Hafalan Papan (Blank 9x9 Memorization Trainer)
+   ========================================================================== */
+
+.mem-cell {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  transition: background-color 110ms ease, border-color 110ms ease, transform 90ms ease;
+}
+
+.mem-cell:not(:disabled):hover {
+  border-color: var(--border-strong);
+  background: var(--surface-muted);
+}
+
+.mem-cell.mem-selected {
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  transform: scale(1.03);
+  z-index: 3;
+}
+
+.mem-cell.mem-correct {
+  background: var(--accent-soft);
+  border-color: rgba(31, 125, 92, 0.42);
+  color: var(--accent);
+  cursor: default;
+}
+
+.mem-cell.mem-missed {
+  background: rgba(217, 146, 36, 0.14);
+  border-color: rgba(217, 146, 36, 0.42);
+  color: var(--yellow-deep);
+  cursor: default;
+}
+
+.mem-cell.mem-wrong {
+  background: var(--red);
+  border-color: var(--red-deep);
+  color: #ffffff;
+  z-index: 4;
+}
+
+.mem-cell.mem-reveal {
+  background: #2f9e44;
+  border-color: #237032;
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px rgba(47, 158, 68, 0.32);
+  z-index: 4;
+}
+
+:root[data-theme="dark"] .mem-cell.mem-missed {
+  background: rgba(217, 146, 36, 0.18);
+  border-color: rgba(235, 173, 72, 0.45);
+  color: #f3c46b;
+}
+
+:root[data-theme="dark"] .mem-cell.mem-correct {
+  border-color: rgba(66, 184, 138, 0.45);
+}
+
+.mem-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.mem-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mem-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.mem-dot.ok { background: var(--accent-soft); border-color: var(--accent); }
+.mem-dot.miss { background: rgba(217, 146, 36, 0.22); border-color: var(--yellow-deep); }
+.mem-dot.sel { background: var(--accent); }
+
+.mem-prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mem-target-num {
+  font-size: 46px;
+  line-height: 1.05;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+  padding: 10px 0 6px;
+  letter-spacing: -0.02em;
+}
+
+.mem-selection-hint {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  text-align: center;
+  min-height: 18px;
+}
+
+.mem-feedback {
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.mem-feedback.is-ok {
+  background: var(--accent-soft);
+  border-color: rgba(31, 125, 92, 0.35);
+  color: var(--accent);
+}
+
+.mem-feedback.is-bad {
+  background: rgba(217, 83, 83, 0.12);
+  border-color: rgba(217, 83, 83, 0.38);
+  color: var(--red);
+}
+
+.mem-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.mem-progress-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.mem-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.mem-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 99px;
+  transition: width 180ms ease;
+}
+
+.mem-best-line {
+  font-size: 11px;
+  color: var(--ink-muted);
+  text-align: center;
+}
 #review-graph-container {
   user-select: none;
   -webkit-user-select: none;
