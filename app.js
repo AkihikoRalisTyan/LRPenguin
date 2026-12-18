@@ -976,11 +976,32 @@
               evalPlayed = matchedBest ? best.score : (reply ? -reply.score : 0);
             }
           }
+          let secondBest = null;
+          if (best && best.cell && !best.isStandingExploit) {
+            const excl = [best.factor * 81 + best.r * 9 + best.c];
+            const sb = LRPEngine.findBestMove({
+              grid: p.gridBefore,
+              player: p.player,
+              curFac: p.curFacBefore,
+              oppFac: p.oppFacBefore,
+              turnCount: p.turn,
+              redMarksLeft: p.redLeft,
+              yellowMarksLeft: p.yelLeft,
+              isOvertime: p.isOT,
+              timeLimitMs: Math.max(55, Math.round((p.timeLimitMs || 160) * 0.48)),
+              maxDepth: Math.max(6, best.depth || p.maxDepth || 8),
+              keepGeneration: true,
+              excludeMoves: excl,
+              useBook: false
+            });
+            if (sb && sb.cell) secondBest = sb;
+          }
           self.postMessage({
             type: 'analyzeStepResult',
             batchId: msg.batchId,
             moveIndex: msg.moveIndex,
             best,
+            secondBest,
             evalPlayed,
             nextBest: endedByTiebreak ? null : reply
           });
@@ -2919,7 +2940,17 @@
             evalPlayed = matched ? best.score : (reply ? -reply.score : 0);
           }
         }
-        applyAnalyzedStepToMatch(match, job.moveIndex, best, evalPlayed, reply);
+        let secondBest = null;
+        if (best && best.cell && !best.isStandingExploit) {
+          const sb = findBestMove({
+            grid: p.gridBefore, player: p.player, curFac: p.curFacBefore, oppFac: p.oppFacBefore,
+            turnCount: p.turn, redMarksLeft: p.redLeft, yellowMarksLeft: p.yelLeft, isOvertime: p.isOT,
+            timeLimitMs: 45, maxDepth: Math.max(5, best.depth || 6),
+            keepGeneration: true, excludeMoves: [best.factor * 81 + best.r * 9 + best.c], useBook: false
+          });
+          if (sb && sb.cell) secondBest = sb;
+        }
+        applyAnalyzedStepToMatch(match, job.moveIndex, best, evalPlayed, reply, secondBest);
       }
       recomputeMatchSummaryStats(match, true);
       updateAnalysisProgressUI(batchTotalCount, batchTotalCount, false);
@@ -2949,7 +2980,7 @@
     }
   }
 
-  function applyAnalyzedStepToMatch(match, moveIndex, bestRes, evalPlayed, nextBestRes = null) {
+  function applyAnalyzedStepToMatch(match, moveIndex, bestRes, evalPlayed, nextBestRes = null, secondBestRes = null) {
     const m = match.moves[moveIndex];
     if (!m) return;
     const prev = moveIndex > 0 ? match.moves[moveIndex - 1] : null;
@@ -2970,21 +3001,42 @@
     const warnsBefore = getWarningsBeforeStep(match.moves, moveIndex, player);
     const warnsAfter = isPass ? (warnsBefore + (typeof m.warningsAdded === 'number' ? m.warningsAdded : 2)) : warnsBefore;
     const best = normalizeBestMove(bestRes);
+    const secondBest = normalizeBestMove(secondBestRes);
     const nextBest = (!afterWin && nextBestRes) ? normalizeBestMove(nextBestRes) : null;
     const evalBest = best ? best.score : evalPlayed;
+    const secondEval = (secondBest && !secondBest.isStandingExploit) ? Math.min(evalBest, secondBest.score) : null;
     const matchedBest = Boolean(best && (
       (best.isStandingExploit && isPass) ||
       (!best.isStandingExploit && !isPass && best.r === m.r && best.c === m.c && best.factor === playedFactor)
     ));
-    const effectiveEvalPlayed = matchedBest ? evalBest : evalPlayed;
+    const matchedSecond = Boolean(secondBest && !secondBest.isStandingExploit && !isPass &&
+      secondBest.r === m.r && secondBest.c === m.c && secondBest.factor === playedFactor);
+    const effectiveEvalPlayed = matchedBest ? evalBest : (matchedSecond && secondEval !== null ? secondEval : evalPlayed);
     const diff = Math.max(0, evalBest - effectiveEvalPlayed);
     const wpBest = evalToWinProb(evalBest);
     const wpPlayed = evalToWinProb(effectiveEvalPlayed);
     const wpLoss = matchedBest ? 0 : Math.max(0, wpBest - wpPlayed);
+    const gapToSecond = secondEval !== null ? Math.max(0, wpBest - evalToWinProb(secondEval)) : 0;
+
+    // Tajam (!): the ONLY good move; 2nd-best drops sharply into a losing/much worse position
+    const isOnlyGoodMove = Boolean(
+      matchedBest && secondEval !== null && (
+        (secondEval <= -750000 && evalBest > -50000) ||
+        (evalBest >= 750000 && secondEval < 50000) ||
+        (gapToSecond >= 0.14 && secondEval < 2500)
+      )
+    );
+    // Strict max-2 Terbaik (★): #1 always qualifies; #2 only if virtually tied in eval & win prob
+    const isCoBestSecond = Boolean(
+      matchedSecond && (
+        (Math.abs(evalBest) < 750000 && wpLoss <= 0.008 && diff <= 150) ||
+        (evalBest >= 750000 && effectiveEvalPlayed >= 750000 && diff === 0)
+      )
+    );
 
     let acc = matchedBest
       ? 100
-      : Math.max(0, Math.min(100, Math.round(103.1668 * Math.exp(-4.35 * wpLoss) - 3.1669)));
+      : Math.max(0, Math.min(99, Math.round(103.1668 * Math.exp(-4.35 * wpLoss) - 3.1669)));
 
     let cls = 'good', lbl = 'Wajar';
     if (isPass && warnsAfter >= 3) {
@@ -2993,19 +3045,28 @@
       cls = 'brilliant'; lbl = 'Langkah Menang'; acc = 100;
     } else if (isPass && matchedBest) {
       cls = 'brilliant'; lbl = 'Taktik Diam'; acc = 100;
+    } else if (isOnlyGoodMove) {
+      cls = 'great'; lbl = 'Tajam'; acc = 100;
     } else if (matchedBest) {
       cls = 'best'; lbl = 'Terbaik'; acc = 100;
+    } else if (isCoBestSecond) {
+      cls = 'best'; lbl = 'Terbaik'; acc = 99;
+    } else if (effectiveEvalPlayed <= -900000 && evalBest > -900000) {
+      cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 8);
     } else if (effectiveEvalPlayed <= -750000 && evalBest > -50000) {
       cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 10);
     } else if (evalBest >= 750000 && effectiveEvalPlayed < 50000) {
       cls = 'blunder'; lbl = 'Blunder'; acc = Math.min(acc, 15);
-    } else if (wpLoss <= 0.025) {
-      cls = 'best'; lbl = 'Terbaik';
-    } else if (wpLoss <= 0.06) {
-      cls = 'excellent'; lbl = 'Bagus';
-    } else if (wpLoss <= 0.11) {
-      cls = 'good'; lbl = 'Wajar';
-    } else if (wpLoss <= 0.20) {
+    } else if (evalBest >= 750000 && effectiveEvalPlayed >= 750000) {
+      if (diff <= 100) { cls = 'excellent'; lbl = 'Bagus'; acc = Math.min(acc, 95); }
+      else { cls = 'good'; lbl = 'Wajar'; acc = Math.min(acc, 86); }
+    } else if (evalBest <= -750000) {
+      cls = 'good'; lbl = 'Wajar'; acc = Math.min(acc, 82);
+    } else if (wpLoss <= 0.025 && diff <= 500) {
+      cls = 'excellent'; lbl = 'Bagus'; acc = Math.min(acc, 96);
+    } else if (wpLoss <= 0.08) {
+      cls = 'good'; lbl = 'Wajar'; acc = Math.min(acc, 88);
+    } else if (wpLoss <= 0.16) {
       cls = 'inaccuracy'; lbl = 'Kurang Tepat';
     } else {
       cls = 'blunder'; lbl = 'Blunder';
@@ -3088,10 +3149,17 @@
       m.commentary = effectiveEvalPlayed > 2500
         ? `Sedikit longgar, meski masih unggul. ${playedInfo.summary}`
         : `Kurang tajam. ${playedInfo.summary}`;
+    } else if (cls === 'great') {
+      const altTxt = secondBest ? ` (terbaik ke-2 ${secondBest.val} di [${secondBest.r + 1},${secondBest.c + 1}] turun ke ${formatEvalScore(secondEval)})` : '';
+      m.commentary = `Satu-satunya langkah kuat! Pilihan lain jauh lebih lemah${altTxt}. ${playedInfo.summary}`;
     } else if (cls === 'best') {
-      m.commentary = `Pilihan terbaik Apex (D${best ? best.depth : '-'}). ${playedInfo.summary}`;
+      m.commentary = matchedBest
+        ? `Pilihan terbaik Apex (D${best ? best.depth : '-'}). ${playedInfo.summary}`
+        : `Sama kuatnya dengan pilihan terbaik Apex (D${best ? best.depth : '-'}). ${playedInfo.summary}`;
+    } else if (cls === 'excellent') {
+      m.commentary = `Sangat solid, nyaris setara pilihan terbaik. ${playedInfo.summary}`;
     } else {
-      m.commentary = playedInfo.summary || `Langkah aman di [${m.r + 1},${m.c + 1}] (${m.val}).`;
+      m.commentary = `Masih aman, tapi ada pilihan yang lebih kuat. ${playedInfo.summary}`;
     }
 
     // Populate Turn 1's nextBestMove and accurate evalAfter once Turn 2 is analyzed
@@ -3124,7 +3192,7 @@
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
     const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
-      version: isFinal ? 8 : 2,
+      version: isFinal ? 9 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
@@ -3161,7 +3229,7 @@
     const msg = e.data;
     if (msg.type === 'analyzeStepResult') {
       if (msg.batchId !== batchAnalysisId || !currentReviewMatch) return;
-      applyAnalyzedStepToMatch(currentReviewMatch, msg.moveIndex, msg.best, msg.evalPlayed, msg.nextBest || null);
+      applyAnalyzedStepToMatch(currentReviewMatch, msg.moveIndex, msg.best, msg.evalPlayed, msg.nextBest || null, msg.secondBest || null);
       batchPendingCount--;
       const done = batchTotalCount - batchPendingCount;
       const isDone = batchPendingCount <= 0;
@@ -4145,7 +4213,7 @@
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
 
-    if (!match.analysis || match.analysis.version !== 8) {
+    if (!match.analysis || match.analysis.version !== 9) {
       startDeepMatchAnalysis(match);
     } else {
       updateAnalysisProgressUI(0, 0, false);
