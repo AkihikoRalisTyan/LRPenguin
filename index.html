@@ -129,13 +129,31 @@
         </div>
       </div>
 
-      <button class="rail-item" onclick="openHistoryModal()" title="Arsip Laga">
-        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10"></circle>
-          <polyline points="12 6 12 12 16 14"></polyline>
-        </svg>
-        <span class="rail-label">Arsip</span>
-      </button>
+      <div class="rail-group">
+        <button class="rail-item has-sub" onclick="openHistoryModal()" title="Arsip Laga">
+          <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span class="rail-label">Arsip</span>
+          <svg class="rail-chevron rail-label" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+        <div class="rail-flyout" role="menu" aria-label="Menu Arsip">
+          <div class="flyout-section">Arsip Laga</div>
+          <button class="flyout-item" role="menuitem" onclick="openHistoryModal('olympiad')">
+            <span class="flyout-badge" style="--fb:#f5a623;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
+            </span>
+            Arsip Turnamen
+          </button>
+          <button class="flyout-item" role="menuitem" onclick="openHistoryModal('mine')">
+            <span class="flyout-badge" style="--fb:#4d94f0;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            Riwayat Lagaku
+          </button>
+        </div>
+      </div>
     </nav>
 
     <div class="rail-footer">
@@ -491,7 +509,7 @@
           <div id="history-stats-subtitle" class="modal-sub">0 laga tersimpan</div>
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div class="segmented" role="tablist">
+          <div class="segmented modal-tabs-desktop-hidden" role="tablist">
             <button id="tab-hist-olympiad" class="seg-btn active" onclick="setHistoryModalTab('olympiad')">Arsip Turnamen</button>
             <button id="tab-hist-mine" class="seg-btn" onclick="setHistoryModalTab('mine')">Riwayat Lagaku</button>
           </div>

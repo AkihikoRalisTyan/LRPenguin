@@ -3428,6 +3428,8 @@
   function setHistoryModalTab(tab) {
     activeHistoryTab = tab;
     const isOly = tab === 'olympiad';
+    const titleEl = document.getElementById('history-modal-title');
+    if (titleEl) titleEl.textContent = isOly ? 'Arsip Turnamen' : 'Riwayat Lagaku';
     document.getElementById('tab-hist-olympiad').classList.toggle('active', isOly);
     document.getElementById('tab-hist-mine').classList.toggle('active', !isOly);
     document.getElementById('history-olympiad-panel').classList.toggle('hidden', !isOly);
@@ -3443,6 +3445,7 @@
   }
 
   function openHistoryModal(preferredTab = null) {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     const mine = getStoredMatches();
     const targetTab = preferredTab || (mine.length > 0 ? activeHistoryTab : 'olympiad');
     setHistoryModalTab(targetTab);
