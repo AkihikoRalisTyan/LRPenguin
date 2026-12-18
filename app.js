@@ -308,7 +308,20 @@
   }
 
   function normalizeBestMove(res) {
-    if (!res || !res.cell || typeof res.r !== 'number' || typeof res.c !== 'number') return null;
+    if (!res) return null;
+    if (res.isStandingExploit) {
+      return {
+        isStandingExploit: true,
+        factor: null,
+        r: null,
+        c: null,
+        val: null,
+        depth: res.depth || 0,
+        score: typeof res.score === 'number' ? res.score : 0,
+        pv: Array.isArray(res.pv) ? res.pv.slice(0, 10) : []
+      };
+    }
+    if (!res.cell || typeof res.r !== 'number' || typeof res.c !== 'number') return null;
     return {
       factor: res.factor,
       r: res.r,
@@ -322,11 +335,27 @@
 
   function isMoveLegalOnGrid(gridMat, curFac, oppFac, mv) {
     if (!gridMat || !mv || !oppFac || curFac === null || curFac === undefined) return false;
+    if (mv.isStandingExploit) return true;
     const { r, c, factor } = mv;
     if (r < 0 || r >= 9 || c < 0 || c >= 9) return false;
     if (factor < 1 || factor > 9 || factor === curFac) return false;
     if (gridMat[r][c] !== EMPTY) return false;
     return BOARD_DATA[r][c] === factor * oppFac;
+  }
+
+  function getWarningsBeforeStep(moves, uptoExclusive, player) {
+    if (!Array.isArray(moves) || uptoExclusive <= 0) return 0;
+    let warns = 0;
+    for (let i = 0; i < uptoExclusive && i < moves.length; i++) {
+      const mv = moves[i];
+      if (!mv || mv.player !== player) continue;
+      if (mv.isSkippedTurn || mv.r === null || mv.c === null) {
+        warns += (typeof mv.warningsAdded === 'number' ? mv.warningsAdded : 2);
+      }
+      if (player === RED && typeof mv.redWarningsAfter === 'number') warns = mv.redWarningsAfter;
+      if (player === YELLOW && typeof mv.yellowWarningsAfter === 'number') warns = mv.yellowWarningsAfter;
+    }
+    return warns;
   }
 
   function isTiebreakEnded(gridMat, turn, player, isOT, redLeft, yelLeft) {
@@ -900,6 +929,7 @@
             isOvertime: p.isOT,
             timeLimitMs: p.timeLimitMs || 160,
             maxDepth: p.maxDepth || 8,
+            canStandingExploit: Boolean(p.canStandBefore),
             useBook: false
           });
           let evalPlayed = 0;
@@ -907,7 +937,10 @@
           let endedByTiebreak = false;
           if (p.playedWon) {
             evalPlayed = 1000000;
-          } else if (p.gridAfter && p.playedFactor) {
+          } else if (p.isPass && p.warningsAfter >= 3) {
+            evalPlayed = -1000000;
+            endedByTiebreak = true;
+          } else if (p.gridAfter && (p.playedFactor || p.isPass)) {
             const eb = new LRPEngine.EngineBoard();
             eb.loadFromMatrix(p.gridAfter);
             if (p.nextRedLeft <= 0 && p.nextYelLeft <= 0) {
@@ -921,20 +954,25 @@
             } else {
               const nextSide = p.player === LRPEngine.RED ? LRPEngine.YELLOW : LRPEngine.RED;
               const nextOT = p.isOT || (p.turn === 20 && p.player === LRPEngine.YELLOW);
+              const oppAnchorAfter = p.isPass ? p.curFacBefore : p.playedFactor;
               reply = LRPEngine.findBestMove({
                 grid: p.gridAfter,
                 player: nextSide,
                 curFac: p.oppFacBefore,
-                oppFac: p.playedFactor,
+                oppFac: oppAnchorAfter,
                 turnCount: p.turn + 1,
                 redMarksLeft: p.nextRedLeft,
                 yellowMarksLeft: p.nextYelLeft,
                 isOvertime: nextOT,
                 timeLimitMs: Math.max(70, Math.round((p.timeLimitMs || 160) * 0.6)),
                 maxDepth: Math.max(6, (p.maxDepth || 8) - 1),
+                canStandingExploit: Boolean(p.canStandNext),
                 useBook: false
               });
-              const matchedBest = best && best.cell && best.r === p.playedR && best.c === p.playedC && best.factor === p.playedFactor;
+              const matchedBest = Boolean(best && (
+                (best.isStandingExploit && p.isPass) ||
+                (!best.isStandingExploit && best.cell && best.r === p.playedR && best.c === p.playedC && best.factor === p.playedFactor)
+              ));
               evalPlayed = matchedBest ? best.score : (reply ? -reply.score : 0);
             }
           }
@@ -2776,12 +2814,17 @@
       const nextRedLeft = m.player === RED ? Math.max(0, redLeft - 1) : redLeft;
       const nextYelLeft = m.player === YELLOW ? Math.max(0, yelLeft - 1) : yelLeft;
 
-      if (i > 0 && !m.isSkippedTurn && m.r !== null && m.c !== null) {
+      if (i > 0 && m.gridAfter) {
         const prev = moves[i - 1];
+        const isPass = Boolean(m.isSkippedTurn || m.r === null || m.c === null);
         const curFacBefore = m.player === RED ? prev.redFactor : prev.yellowFactor;
         const oppFacBefore = m.player === RED ? prev.yellowFactor : prev.redFactor;
-        const playedFactor = m.player === RED ? m.redFactor : m.yellowFactor;
+        const playedFactor = isPass ? curFacBefore : (m.player === RED ? m.redFactor : m.yellowFactor);
         const afterWin = check4InARow(m.gridAfter);
+        const warnsBefore = getWarningsBeforeStep(moves, i, m.player);
+        const oppPlayer = m.player === RED ? YELLOW : RED;
+        const oppWarnsBefore = getWarningsBeforeStep(moves, i, oppPlayer);
+        const warnsAfter = isPass ? (warnsBefore + (typeof m.warningsAdded === 'number' ? m.warningsAdded : 2)) : warnsBefore;
         jobs.push({
           moveIndex: i,
           params: {
@@ -2793,7 +2836,11 @@
             playedFactor,
             playedR: m.r,
             playedC: m.c,
-            playedWon: !!(afterWin && afterWin.winner === m.player),
+            isPass,
+            canStandBefore: warnsBefore === 0,
+            canStandNext: oppWarnsBefore === 0,
+            warningsAfter: warnsAfter,
+            playedWon: Boolean(!isPass && afterWin && afterWin.winner === m.player),
             turn,
             redLeft,
             yelLeft,
@@ -2841,11 +2888,13 @@
         const best = findBestMove({
           grid: p.gridBefore, player: p.player, curFac: p.curFacBefore, oppFac: p.oppFacBefore,
           turnCount: p.turn, redMarksLeft: p.redLeft, yellowMarksLeft: p.yelLeft, isOvertime: p.isOT,
-          timeLimitMs: 90, maxDepth: 6, useBook: false
+          timeLimitMs: 90, maxDepth: 6, canStandingExploit: Boolean(p.canStandBefore), useBook: false
         });
         let evalPlayed = p.playedWon ? 1000000 : 0;
         let reply = null;
-        if (!p.playedWon) {
+        if (p.isPass && p.warningsAfter >= 3) {
+          evalPlayed = -1000000;
+        } else if (!p.playedWon) {
           const eb = new EngineBoard();
           eb.loadFromMatrix(p.gridAfter);
           if (p.nextRedLeft <= 0 && p.nextYelLeft <= 0) {
@@ -2856,13 +2905,17 @@
             evalPlayed = eb.yel3Runs > eb.red3Runs ? 850000 : -850000;
           } else {
             const nextOT = p.isOT || (p.turn === 20 && p.player === YELLOW);
+            const oppAnchorAfter = p.isPass ? p.curFacBefore : p.playedFactor;
             reply = findBestMove({
               grid: p.gridAfter, player: p.player === RED ? YELLOW : RED,
-              curFac: p.oppFacBefore, oppFac: p.playedFactor, turnCount: p.turn + 1,
+              curFac: p.oppFacBefore, oppFac: oppAnchorAfter, turnCount: p.turn + 1,
               redMarksLeft: p.nextRedLeft, yellowMarksLeft: p.nextYelLeft, isOvertime: nextOT,
-              timeLimitMs: 65, maxDepth: 5, useBook: false
+              timeLimitMs: 65, maxDepth: 5, canStandingExploit: Boolean(p.canStandNext), useBook: false
             });
-            const matched = best && best.cell && best.r === p.playedR && best.c === p.playedC && best.factor === p.playedFactor;
+            const matched = Boolean(best && (
+              (best.isStandingExploit && p.isPass) ||
+              (!best.isStandingExploit && best.cell && best.r === p.playedR && best.c === p.playedC && best.factor === p.playedFactor)
+            ));
             evalPlayed = matched ? best.score : (reply ? -reply.score : 0);
           }
         }
@@ -2913,10 +2966,16 @@
     const yelLeftAfter = Math.max(0, 16 - yelPlayed);
     const isOT = turn > 20;
 
+    const isPass = Boolean(m.isSkippedTurn || m.r === null || m.c === null);
+    const warnsBefore = getWarningsBeforeStep(match.moves, moveIndex, player);
+    const warnsAfter = isPass ? (warnsBefore + (typeof m.warningsAdded === 'number' ? m.warningsAdded : 2)) : warnsBefore;
     const best = normalizeBestMove(bestRes);
     const nextBest = (!afterWin && nextBestRes) ? normalizeBestMove(nextBestRes) : null;
     const evalBest = best ? best.score : evalPlayed;
-    const matchedBest = Boolean(best && best.r === m.r && best.c === m.c && best.factor === playedFactor);
+    const matchedBest = Boolean(best && (
+      (best.isStandingExploit && isPass) ||
+      (!best.isStandingExploit && !isPass && best.r === m.r && best.c === m.c && best.factor === playedFactor)
+    ));
     const effectiveEvalPlayed = matchedBest ? evalBest : evalPlayed;
     const diff = Math.max(0, evalBest - effectiveEvalPlayed);
     const wpBest = evalToWinProb(evalBest);
@@ -2928,8 +2987,12 @@
       : Math.max(0, Math.min(100, Math.round(103.1668 * Math.exp(-4.35 * wpLoss) - 3.1669)));
 
     let cls = 'good', lbl = 'Wajar';
-    if (afterWin && afterWin.winner === player) {
+    if (isPass && warnsAfter >= 3) {
+      cls = 'blunder'; lbl = 'Diam (Kalah Bobot)'; acc = 0;
+    } else if (!isPass && afterWin && afterWin.winner === player) {
       cls = 'brilliant'; lbl = 'Langkah Menang'; acc = 100;
+    } else if (isPass && matchedBest) {
+      cls = 'brilliant'; lbl = 'Taktik Diam'; acc = 100;
     } else if (matchedBest) {
       cls = 'best'; lbl = 'Terbaik'; acc = 100;
     } else if (effectiveEvalPlayed <= -750000 && evalBest > -50000) {
@@ -2946,6 +3009,9 @@
       cls = 'inaccuracy'; lbl = 'Kurang Tepat';
     } else {
       cls = 'blunder'; lbl = 'Blunder';
+    }
+    if (isPass && warnsAfter < 3 && !matchedBest) {
+      lbl = `Diam (${lbl})`;
     }
 
     const bookInfo = (cls !== 'brilliant' && cls !== 'blunder')
@@ -2970,16 +3036,35 @@
     m.wpLoss = Number(wpLoss.toFixed(3));
     m.evalAfter = player === RED ? effectiveEvalPlayed : -effectiveEvalPlayed;
 
-    const playedInfo = prev
-      ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, playedFactor, m.r, m.c, turn, redLeftAfter, yelLeftAfter, isOT)
-      : { summary: `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`, refuteCell: null };
-    const bestInfo = (prev && best)
-      ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, best.factor, best.r, best.c, turn, redLeftAfter, yelLeftAfter, isOT)
-      : { summary: '' };
+    const playedInfo = isPass
+      ? { summary: `Menahan pion faktor tetap di ${curFacBefore} (+2 bobot, 1 pion hangus).`, refuteCell: null }
+      : (prev
+          ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, playedFactor, m.r, m.c, turn, redLeftAfter, yelLeftAfter, isOT)
+          : { summary: `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`, refuteCell: null });
+    const bestInfo = (best && best.isStandingExploit)
+      ? { summary: `Menahan pion tetap di faktor ${curFacBefore} (+2 bobot, 1 pion hangus) untuk menghindari jebakan lawan.` }
+      : ((prev && best)
+          ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, best.factor, best.r, best.c, turn, redLeftAfter, yelLeftAfter, isOT)
+          : { summary: '' });
     m.bestIntent = bestInfo.summary;
     m.refuteCell = playedInfo.refuteCell || null;
 
-    if (cls === 'brilliant') {
+    if (isPass) {
+      if (warnsAfter >= 3) {
+        m.commentary = `Langkah diam ini membuat bobot pelanggaran mencapai ${warnsAfter}/3 (langsung kalah).`;
+      } else if (matchedBest) {
+        m.commentary = `Taktik diam brilian! Satu-satunya cara aman menghindari jebakan. ${playedInfo.summary}`;
+      } else if (cls === 'best' || cls === 'excellent') {
+        const stance = effectiveEvalPlayed >= 0 ? 'Tetap menjaga keunggulan' : 'Tetap menjaga posisi';
+        m.commentary = `Taktik diam tepat! ${stance} (${formatEvalScore(effectiveEvalPlayed)}) dengan mengunci lawan. ${playedInfo.summary}`;
+      } else if (cls === 'good') {
+        m.commentary = `Langkah diam masih aman (${formatEvalScore(effectiveEvalPlayed)}). ${playedInfo.summary}`;
+      } else if (cls === 'inaccuracy') {
+        m.commentary = `Langkah diam kurang tajam. ${playedInfo.summary}`;
+      } else {
+        m.commentary = `Langkah diam ini merugikan dan memberi ruang balik besar ke lawan. ${playedInfo.summary}`;
+      }
+    } else if (cls === 'brilliant') {
       m.commentary = `Menyelesaikan deret empat di [${m.r + 1},${m.c + 1}] (${m.val}).`;
     } else if (cls === 'book' && bookInfo) {
       m.commentary = `Langkah buku${bookInfo.name ? ` (${bookInfo.name})` : ''}. ${bookInfo.note}. ${playedInfo.summary}`;
@@ -3028,7 +3113,7 @@
       const pk = m.player === RED ? 'red' : 'yellow';
       const cls = m.classification || 'good';
       if (qc[pk][cls] !== undefined) qc[pk][cls]++;
-      if (!m.isSkippedTurn && m.r !== null) {
+      if (typeof m.accScore === 'number' || (!m.isSkippedTurn && m.r !== null)) {
         const a = typeof m.accScore === 'number' ? m.accScore : (i === 0 ? 95 : 80);
         if (m.player === RED) { rSum += a; rCnt++; }
         else { ySum += a; yCnt++; }
@@ -3039,7 +3124,7 @@
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
     const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
-      version: isFinal ? 7 : 2,
+      version: isFinal ? 8 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
@@ -3135,6 +3220,9 @@
       redMarksLeft: Math.max(0, 16 - Math.floor(turnEst / 2)),
       yellowMarksLeft: Math.max(0, 16 - Math.floor((turnEst - 1) / 2)),
       isOvertime: turnEst > 20,
+      canStandingExploit: (!isWhatIfMode && currentReviewMatch && currentReviewStep >= 0)
+        ? (getWarningsBeforeStep(currentReviewMatch.moves, currentReviewStep + 1, player) === 0)
+        : false,
       lowMemory: IS_LOW_END
     };
     if (!w) {
@@ -3200,11 +3288,14 @@
     const sideLabel = side === RED ? 'Merah' : 'Kuning';
     const lblEl = document.getElementById('stepper-best-label');
     if (lblEl) lblEl.textContent = isWhatIfMode ? `Saran Simulasi (${sideLabel}):` : `Saran Sekarang (${sideLabel}):`;
-    document.getElementById('stepper-best-move-text').textContent =
-      `Faktor ${curFac}→${mv.factor} (${mv.factor}×${oppFac}=${mv.val}) di [${mv.r + 1},${mv.c + 1}]`;
+    document.getElementById('stepper-best-move-text').textContent = mv.isStandingExploit
+      ? `Tahan Pion / Diam (tetap di faktor ${curFac}, +2 bobot, 1 pion hangus)`
+      : `Faktor ${curFac}→${mv.factor} (${mv.factor}×${oppFac}=${mv.val}) di [${mv.r + 1},${mv.c + 1}]`;
     document.getElementById('stepper-best-tag').textContent = `D${mv.depth}${isFinalStage ? '' : '+'}`;
 
-    const intent = describeMoveIntent(gridMat, side, curFac, oppFac, mv.factor, mv.r, mv.c, turnEst, redAfter, yelAfter, turnEst > 20);
+    const intent = mv.isStandingExploit
+      ? { summary: `Menahan pion faktor tetap di ${curFac} untuk menghindari jebakan lawan.` }
+      : describeMoveIntent(gridMat, side, curFac, oppFac, mv.factor, mv.r, mv.c, turnEst, redAfter, yelAfter, turnEst > 20);
     const intentEl = document.getElementById('stepper-best-intent');
     if (intentEl) intentEl.textContent = intent.summary;
     const pvEl = document.getElementById('stepper-pv-line');
@@ -3216,7 +3307,7 @@
     for (let i = 0; i < reviewCellEls.length; i++) {
       const cell = reviewCellEls[i];
       const r = (i / 9) | 0, c = i % 9;
-      const isRec = r === mv.r && c === mv.c && !cell.classList.contains('is-red') && !cell.classList.contains('is-yellow');
+      const isRec = !mv.isStandingExploit && r === mv.r && c === mv.c && !cell.classList.contains('is-red') && !cell.classList.contains('is-yellow');
       cell.classList.toggle('is-recommended', isRec);
       if (isRec) cell.classList.remove('is-missed-best');
     }
@@ -3225,7 +3316,7 @@
     if (!isWhatIfMode && currentReviewMatch && currentReviewStep >= 1) {
       const m = currentReviewMatch.moves[currentReviewStep];
       const showMissed = Boolean(
-        m && m.bestMove && !m.matchedBest && gridMat[m.bestMove.r][m.bestMove.c] === EMPTY && m.r !== null &&
+        m && m.bestMove && !m.bestMove.isStandingExploit && !m.matchedBest && gridMat[m.bestMove.r][m.bestMove.c] === EMPTY && m.r !== null &&
         (m.classification === 'blunder' || m.classification === 'inaccuracy' || (typeof m.wpLoss === 'number' && m.wpLoss >= 0.06))
       );
       if (showMissed) {
@@ -4054,7 +4145,7 @@
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
 
-    if (!match.analysis || match.analysis.version !== 7) {
+    if (!match.analysis || match.analysis.version !== 8) {
       startDeepMatchAnalysis(match);
     } else {
       updateAnalysisProgressUI(0, 0, false);
@@ -4174,7 +4265,7 @@
     list.innerHTML = currentReviewMatch.moves.map((m, idx) => {
       const cls = m.classification || 'good';
       const qMeta = QUALITY_GLYPHS[cls] || QUALITY_GLYPHS.good;
-      const desc = m.isSkippedTurn ? 'Lewat / Habis' : `[${m.r + 1},${m.c + 1}] · ${m.val} (${m.redFactor}×${m.yellowFactor})`;
+      const desc = m.isSkippedTurn ? 'Diam / Lewat' : `[${m.r + 1},${m.c + 1}] · ${m.val} (${m.redFactor}×${m.yellowFactor})`;
       return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})" onmouseenter="showMoveRowHover(event, ${idx})" onmouseleave="hidePVHover()"><span><span class="q-ico q-sm q-${cls}">${cls === 'book' ? '' : qMeta.sym}</span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
     }).join('');
   }
@@ -4229,11 +4320,12 @@
     const prevOppFactor = (move && prevMove) ? (move.player === RED ? prevMove.yellowFactor : prevMove.redFactor) : null;
     const matchedBest = Boolean(
       move && (move.matchedBest === true ||
-      (bestFromPrev && bestFromPrev.r === move.r && bestFromPrev.c === move.c && bestFromPrev.factor === playedFactor))
+      (bestFromPrev && bestFromPrev.isStandingExploit && move.isSkippedTurn) ||
+      (bestFromPrev && !bestFromPrev.isStandingExploit && bestFromPrev.r === move.r && bestFromPrev.c === move.c && bestFromPrev.factor === playedFactor))
     );
     const showMissedBest = Boolean(
-      bestFromPrev && !matchedBest && currentReviewStep >= 1 && !move.isSkippedTurn &&
-      gridToShow[bestFromPrev.r][bestFromPrev.c] === EMPTY &&
+      bestFromPrev && !matchedBest && currentReviewStep >= 1 &&
+      (bestFromPrev.isStandingExploit || gridToShow[bestFromPrev.r][bestFromPrev.c] === EMPTY) &&
       (move.classification === 'blunder' || move.classification === 'inaccuracy' || (typeof move.wpLoss === 'number' && move.wpLoss >= 0.06))
     );
 
@@ -4289,10 +4381,10 @@
         cell.title = '';
       }
 
-      const isNextRec = Boolean(nextBest && p === EMPTY && nextBest.r === r && nextBest.c === c);
+      const isNextRec = Boolean(nextBest && !nextBest.isStandingExploit && p === EMPTY && nextBest.r === r && nextBest.c === c);
       if (isNextRec) {
         cls += ' is-recommended';
-      } else if (showMissedBest && p === EMPTY && bestFromPrev.r === r && bestFromPrev.c === c) {
+      } else if (showMissedBest && !bestFromPrev.isStandingExploit && p === EMPTY && bestFromPrev.r === r && bestFromPrev.c === c) {
         cls += ' is-missed-best';
         if (directF === null) {
           cell.title = `Seharusnya ${move.player === RED ? 'Merah' : 'Kuning'} main ${bestFromPrev.factor}×${prevOppFactor}=${bestFromPrev.val}. Klik untuk coba dari giliran sebelumnya.`;
@@ -4366,15 +4458,17 @@
         prevBestBox.classList.remove('hidden');
         const moverLabel = move.player === RED ? 'Merah' : 'Kuning';
         document.getElementById('stepper-prev-best-label').textContent = `Seharusnya (${moverLabel}, G${turnNum}):`;
-        document.getElementById('stepper-prev-best-text').textContent =
-          `Faktor ${prevPlayerFactor}→${bestFromPrev.factor} (${bestFromPrev.factor}×${prevOppFactor}=${bestFromPrev.val}) di [${bestFromPrev.r + 1},${bestFromPrev.c + 1}]`;
-        const bestIntentText = move.bestIntent ||
-          describeMoveIntent(prevMove.gridAfter, move.player, prevPlayerFactor, prevOppFactor, bestFromPrev.factor, bestFromPrev.r, bestFromPrev.c, turnNum, Math.max(0, 16 - redMarksPlayed), Math.max(0, 16 - yelMarksPlayed), turnNum > 20).summary;
+        document.getElementById('stepper-prev-best-text').textContent = bestFromPrev.isStandingExploit
+          ? `Tahan Pion / Diam (tetap di faktor ${prevPlayerFactor}, +2 bobot, 1 pion hangus)`
+          : `Faktor ${prevPlayerFactor}→${bestFromPrev.factor} (${bestFromPrev.factor}×${prevOppFactor}=${bestFromPrev.val}) di [${bestFromPrev.r + 1},${bestFromPrev.c + 1}]`;
+        const bestIntentText = move.bestIntent || (bestFromPrev.isStandingExploit
+          ? `Menahan pion faktor tetap di ${prevPlayerFactor} untuk menghindari jebakan lawan.`
+          : describeMoveIntent(prevMove.gridAfter, move.player, prevPlayerFactor, prevOppFactor, bestFromPrev.factor, bestFromPrev.r, bestFromPrev.c, turnNum, Math.max(0, 16 - redMarksPlayed), Math.max(0, 16 - yelMarksPlayed), turnNum > 20).summary);
         document.getElementById('stepper-prev-best-intent').textContent = bestIntentText;
         document.getElementById('stepper-prev-pv-line').innerHTML = renderPVPills(bestFromPrev.pv, 'prev', 7);
         const prevNav = document.getElementById('stepper-prev-pv-nav');
         if (prevNav) prevNav.classList.toggle('hidden', !(Array.isArray(bestFromPrev.pv) && bestFromPrev.pv.length > 0));
-        if (move.r !== null) {
+        if (move.r !== null && !bestFromPrev.isStandingExploit) {
           overlayOpts.missed = { fromR: move.r, fromC: move.c, toR: bestFromPrev.r, toC: bestFromPrev.c };
         }
       } else if (prevBestBox) {
@@ -4394,10 +4488,13 @@
         const nextRedAfter = Math.max(0, 16 - redMarksPlayed - (nextPlayer === RED ? 1 : 0));
         const nextYelAfter = Math.max(0, 16 - yelMarksPlayed - (nextPlayer === YELLOW ? 1 : 0));
         if (nextBest) {
-          document.getElementById('stepper-best-move-text').textContent =
-            `Faktor ${nextCurFac}→${nextBest.factor} (${nextBest.factor}×${nextOppFac}=${nextBest.val}) di [${nextBest.r + 1},${nextBest.c + 1}]`;
+          document.getElementById('stepper-best-move-text').textContent = nextBest.isStandingExploit
+            ? `Tahan Pion / Diam (tetap di faktor ${nextCurFac}, +2 bobot, 1 pion hangus)`
+            : `Faktor ${nextCurFac}→${nextBest.factor} (${nextBest.factor}×${nextOppFac}=${nextBest.val}) di [${nextBest.r + 1},${nextBest.c + 1}]`;
           document.getElementById('stepper-best-tag').textContent = nextBest.depth ? `D${nextBest.depth}` : 'APEX';
-          const nextIntent = describeMoveIntent(gridToShow, nextPlayer, nextCurFac, nextOppFac, nextBest.factor, nextBest.r, nextBest.c, turnNum + 1, nextRedAfter, nextYelAfter, (turnNum + 1) > 20);
+          const nextIntent = nextBest.isStandingExploit
+            ? { summary: `Menahan pion faktor tetap di ${nextCurFac} untuk menghindari jebakan lawan.` }
+            : describeMoveIntent(gridToShow, nextPlayer, nextCurFac, nextOppFac, nextBest.factor, nextBest.r, nextBest.c, turnNum + 1, nextRedAfter, nextYelAfter, (turnNum + 1) > 20);
           document.getElementById('stepper-best-intent').textContent = nextIntent.summary;
           document.getElementById('stepper-pv-line').innerHTML = renderPVPills(nextBest.pv, 'next', 7);
           const nextNav = document.getElementById('stepper-next-pv-nav');
@@ -4406,7 +4503,7 @@
             reviewTopLines = move.topLines;
             renderAltLines(move.topLines, nextPlayer);
           }
-          if (nextIntent.targetGap) {
+          if (!nextBest.isStandingExploit && nextIntent.targetGap) {
             overlayOpts.nextThreat = { fromR: nextBest.r, fromC: nextBest.c, toR: nextIntent.targetGap.r, toC: nextIntent.targetGap.c };
           }
         } else {
@@ -4585,6 +4682,7 @@
     }
     const m = currentReviewMatch.moves[currentReviewStep];
     if (!m || !m.bestMove) { showToast('Belum ada saran Apex untuk langkah ini.'); return; }
+    if (m.bestMove.isStandingExploit) { showToast('Saran terbaik adalah diam (tahan pion di faktor saat ini, +2 bobot, 1 pion hangus).'); return; }
     startWhatIfMode(currentReviewStep - 1, m.bestMove);
   }
 
@@ -4597,6 +4695,7 @@
     const m = currentReviewMatch.moves[currentReviewStep];
     const mv = reviewLiveNextBest || (m && m.nextBestMove);
     if (!mv) { showToast('Masih menghitung saran terbaik...'); return; }
+    if (mv.isStandingExploit) { showToast('Saran terbaik adalah diam (tahan pion di faktor saat ini, +2 bobot, 1 pion hangus).'); return; }
     startWhatIfMode(currentReviewStep, mv);
   }
 
@@ -5059,7 +5158,7 @@
       for (let i = 1; i < match.moves.length; i++) {
         const m = match.moves[i];
         const prev = match.moves[i - 1];
-        if (!m || !prev || m.isSkippedTurn || !m.bestMove || m.r === null) continue;
+        if (!m || !prev || m.isSkippedTurn || !m.bestMove || m.bestMove.isStandingExploit || m.r === null) continue;
         if (m.classification !== 'blunder' && m.classification !== 'inaccuracy') continue;
         if (onlyHumanSide && match.gameMode === 'ai') {
           const humanSide = match.aiStartedAsRed ? YELLOW : RED;
