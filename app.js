@@ -128,6 +128,22 @@
   let reviewTopLines = [];
   let whatIfTopLines = [];
   let pvPopoverCells = [];
+  let showMainRun3 = false;
+  let showReviewRun3 = false;
+  let mainLiveEvalEnabled = false;
+  let mainLiveEvalReqId = 0;
+  let activePVStep = { source: null, idx: -1 };
+  let mistakesPool = [];
+  let mistakesFilterMatchId = null;
+  let currentMistakeIdx = 0;
+  let mistakeCellEls = [];
+  let mistakeFactorBtns = [];
+  let mistakeSolvedThis = false;
+  let currentCourseIdx = 0;
+  let courseCellEls = [];
+  let courseFactorBtns = [];
+  let courseSolvedThis = false;
+  const COURSE_STORAGE_KEY = 'lrp_course_done_v1';
 
   // Puzzle
   let currentPuzzleIdx = 0;
@@ -203,6 +219,28 @@
     if (n >= 1000000) return (n / 1000000).toFixed(1) + ' jt';
     if (n >= 1000) return Math.round(n / 1000) + ' rb';
     return String(n);
+  }
+
+  function getRun3CellSets(gridMat) {
+    const red3Set = new Set();
+    const yel3Set = new Set();
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const p = gridMat[r][c];
+        if (p === EMPTY) continue;
+        for (let d = 0; d < 4; d++) {
+          const dr = DIRECTIONS[d][0], dc = DIRECTIONS[d][1];
+          const r2 = r + 2 * dr, c2 = c + 2 * dc;
+          if (r2 >= 0 && r2 < 9 && c2 >= 0 && c2 < 9 && gridMat[r + dr][c + dc] === p && gridMat[r2][c2] === p) {
+            const target = p === RED ? red3Set : yel3Set;
+            target.add(`${r},${c}`);
+            target.add(`${r + dr},${c + dc}`);
+            target.add(`${r2},${c2}`);
+          }
+        }
+      }
+    }
+    return { red3Set, yel3Set };
   }
 
   function formatPV(pv) {
@@ -886,10 +924,11 @@
           });
         } else if (msg.type === 'liveEval') {
           const p = msg.params;
+          const target = msg.target || 'review';
           const fast = LRPEngine.findBestMove(Object.assign({}, p, { timeLimitMs: 32, maxDepth: 6, useBook: false }));
-          self.postMessage({ type: 'liveEvalResult', id: msg.id, stage: 1, result: fast, topLines: fast && fast.cell ? [fast] : [] });
+          self.postMessage({ type: 'liveEvalResult', id: msg.id, target, stage: 1, result: fast, topLines: fast && fast.cell ? [fast] : [] });
           const deep = LRPEngine.findBestMove(Object.assign({}, p, {
-            timeLimitMs: p.lowMemory ? 260 : 480,
+            timeLimitMs: p.lowMemory ? 220 : 420,
             maxDepth: p.lowMemory ? 8 : 9,
             useBook: false
           }));
@@ -897,21 +936,23 @@
           const excluded = [];
           if (deep && deep.cell) {
             topLines.push(deep);
-            excluded.push(deep.factor * 81 + deep.r * 9 + deep.c);
-            for (let k = 0; k < 2; k++) {
-              const alt = LRPEngine.findBestMove(Object.assign({}, p, {
-                timeLimitMs: p.lowMemory ? 60 : 105,
-                maxDepth: p.lowMemory ? 6 : 7,
-                useBook: false,
-                keepGeneration: true,
-                excludeMoves: excluded.slice()
-              }));
-              if (!alt || !alt.cell) break;
-              topLines.push(alt);
-              excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
+            if (target === 'review') {
+              excluded.push(deep.factor * 81 + deep.r * 9 + deep.c);
+              for (let k = 0; k < 2; k++) {
+                const alt = LRPEngine.findBestMove(Object.assign({}, p, {
+                  timeLimitMs: p.lowMemory ? 60 : 105,
+                  maxDepth: p.lowMemory ? 6 : 7,
+                  useBook: false,
+                  keepGeneration: true,
+                  excludeMoves: excluded.slice()
+                }));
+                if (!alt || !alt.cell) break;
+                topLines.push(alt);
+                excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
+              }
             }
           }
-          self.postMessage({ type: 'liveEvalResult', id: msg.id, stage: 2, result: deep, topLines });
+          self.postMessage({ type: 'liveEvalResult', id: msg.id, target, stage: 2, result: deep, topLines });
         }
       };
     `;
@@ -1119,6 +1160,19 @@
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.start(); osc.stop(audioCtx.currentTime + duration);
     } catch (e) { /* noop */ }
+  }
+
+  function playThreatCue() {
+    if (!isSoundEnabled) return;
+    playBeep(620, 0.06, 'sine');
+    setTimeout(() => playBeep(840, 0.07, 'sine'), 70);
+  }
+
+  function playTurn20Cue() {
+    if (!isSoundEnabled) return;
+    playBeep(523, 0.08, 'triangle');
+    setTimeout(() => playBeep(659, 0.09, 'triangle'), 95);
+    setTimeout(() => playBeep(784, 0.12, 'triangle'), 190);
   }
 
   function toggleAudioSound() {
@@ -1976,7 +2030,16 @@
     pawnMovedThisTurn = false;
     turnCount++;
     currentPlayer = currentPlayer === RED ? YELLOW : RED;
+    if (!isOvertime && turnCount === 20) playTurn20Cue();
+    else {
+      const opp = currentPlayer === RED ? YELLOW : RED;
+      const oppThreats = getThreatLines(grid, opp);
+      if (oppThreats.length > 0 && lastMoveCoord && oppThreats.some(t => t.cells.some(pt => pt.r === lastMoveCoord.r && pt.c === lastMoveCoord.c))) {
+        playThreatCue();
+      }
+    }
     updateUI();
+    if (mainLiveEvalEnabled) triggerMainLiveEval();
     startTurnClock();
   }
 
@@ -2122,10 +2185,65 @@
   }
 
   // ── Render Tampilan Utama ─────────────────────────────────────────────────
+  function toggleRun3Highlight() {
+    showMainRun3 = !showMainRun3;
+    const btn = document.getElementById('btn-toggle-run3');
+    if (btn) btn.classList.toggle('active', showMainRun3);
+    updateUI();
+  }
+
+  function toggleMainLiveEval() {
+    mainLiveEvalEnabled = !mainLiveEvalEnabled;
+    const btn = document.getElementById('btn-live-eval-toggle');
+    if (btn) {
+      btn.textContent = mainLiveEvalEnabled ? 'Aktif' : 'Mati';
+      btn.classList.toggle('active', mainLiveEvalEnabled);
+    }
+    const pill = document.getElementById('main-live-eval-pill');
+    if (pill) pill.classList.toggle('hidden', !mainLiveEvalEnabled);
+    if (mainLiveEvalEnabled) triggerMainLiveEval();
+  }
+
+  function triggerMainLiveEval() {
+    if (!mainLiveEvalEnabled || !isGameStarted || isGameOver || redFactor === null || yellowFactor === null) return;
+    if (check4InARow(grid)) return;
+    const pill = document.getElementById('main-live-eval-pill');
+    if (pill) {
+      pill.classList.remove('hidden');
+      pill.textContent = '...';
+    }
+    const w = ensureAnalysisWorker();
+    mainLiveEvalReqId++;
+    const myId = mainLiveEvalReqId;
+    const curFac = currentPlayer === RED ? redFactor : yellowFactor;
+    const oppFac = currentPlayer === RED ? yellowFactor : redFactor;
+    const params = {
+      grid: cloneGrid(grid),
+      player: currentPlayer,
+      curFac, oppFac,
+      turnCount,
+      redMarksLeft,
+      yellowMarksLeft,
+      isOvertime,
+      lowMemory: IS_LOW_END
+    };
+    if (!w) {
+      configureMemory(IS_LOW_END);
+      const res = findBestMove(Object.assign({}, params, { timeLimitMs: 70, maxDepth: 6, useBook: false }));
+      if (res && pill) {
+        const evRed = currentPlayer === RED ? res.score : -res.score;
+        pill.textContent = `${formatEvalScore(evRed)} · f${res.factor}→${res.product}`;
+      }
+      return;
+    }
+    w.postMessage({ type: 'liveEval', id: myId, target: 'main', params });
+  }
+
   function updateUI() {
     const validTargets = targetProduct !== null ? getEmptyCellsForProduct(targetProduct, grid) : [];
     const targetSet = new Set(validTargets.map(pt => `${pt.r},${pt.c}`));
     const winSet = new Set(winningLine.map(pt => `${pt.r},${pt.c}`));
+    const run3 = showMainRun3 ? getRun3CellSets(grid) : null;
 
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
@@ -2137,7 +2255,8 @@
         const isWin = winSet.has(key);
         const isLast = lastMoveCoord && lastMoveCoord.r === r && lastMoveCoord.c === c;
         const coachKind = (coachHighlightCell && coachHighlightCell.r === r && coachHighlightCell.c === c) ? coachHighlightCell.kind : '';
-        const stateKey = `${p}_${isTarget}_${isWin}_${isLast}_${coachKind}`;
+        const run3Kind = run3 ? (run3.red3Set.has(key) ? 'r' : (run3.yel3Set.has(key) ? 'y' : '')) : '';
+        const stateKey = `${p}_${isTarget}_${isWin}_${isLast}_${coachKind}_${run3Kind}`;
 
         if (boardCellStates[r][c] !== stateKey) {
           boardCellStates[r][c] = stateKey;
@@ -2147,10 +2266,22 @@
           else if (isTarget) cls += ' is-target';
           if (isLast && p !== EMPTY) cls += ' is-last-move';
           if (isWin) cls += ' is-win';
+          if (run3Kind === 'r') cls += ' is-run3-red';
+          else if (run3Kind === 'y') cls += ' is-run3-yellow';
           if (coachKind === 'danger') cls += ' is-coach-warn';
           else if (coachKind === 'win') cls += ' is-coach-win';
           cell.className = cls;
         }
+      }
+    }
+
+    const t20Pill = document.getElementById('t20-countdown-pill');
+    if (t20Pill) {
+      const showT20 = Boolean(isGameStarted && !isGameOver && !isOvertime && turnCount >= 14 && turnCount <= 20);
+      t20Pill.classList.toggle('hidden', !showT20);
+      if (showT20) {
+        const rem = 20 - turnCount + 1;
+        t20Pill.textContent = rem === 1 ? 'Penutup G20!' : `Sisa ${rem} ke G20`;
       }
     }
 
@@ -2651,6 +2782,15 @@
       return;
     }
 
+    const focusStep = (currentReviewMatch && currentReviewMatch.id === match.id && currentReviewStep >= 0)
+      ? currentReviewStep
+      : Math.max(0, moves.length - 1);
+    jobs.sort((a, b) => {
+      const da = (focusStep === 0 && a.moveIndex === 1) ? -1 : Math.abs(a.moveIndex - focusStep);
+      const db = (focusStep === 0 && b.moveIndex === 1) ? -1 : Math.abs(b.moveIndex - focusStep);
+      return da - db;
+    });
+
     for (const job of jobs) {
       w.postMessage({
         type: 'analyzeStep',
@@ -2806,6 +2946,11 @@
     }
     if (currentReviewMatch && currentReviewMatch.id === match.id) {
       refreshReviewStatsUI(match);
+      const retryBtn = document.getElementById('btn-review-retry-mistakes');
+      if (retryBtn) {
+        const hasMistakes = (match.moves || []).some((m, i) => i > 0 && !m.isSkippedTurn && m.bestMove && (m.classification === 'blunder' || m.classification === 'inaccuracy'));
+        retryBtn.classList.toggle('hidden', !hasMistakes);
+      }
     }
   }
 
@@ -2830,6 +2975,16 @@
     }
 
     if (msg.type === 'liveEvalResult') {
+      if (msg.target === 'main') {
+        if (msg.id !== mainLiveEvalReqId || !mainLiveEvalEnabled) return;
+        const res = msg.result;
+        const pill = document.getElementById('main-live-eval-pill');
+        if (res && pill) {
+          const evRed = currentPlayer === RED ? res.score : -res.score;
+          pill.textContent = res.cell ? `${formatEvalScore(evRed)} · f${res.factor}→${res.product}` : formatEvalScore(evRed);
+        }
+        return;
+      }
       if (msg.id !== liveEvalReqId) return;
       const res = msg.result;
       if (!res) return;
@@ -2936,6 +3091,8 @@
     if (intentEl) intentEl.textContent = intent.summary;
     const pvEl = document.getElementById('stepper-pv-line');
     if (pvEl) pvEl.innerHTML = renderPVPills(mv.pv, isWhatIfMode ? 'whatif' : 'next', 7);
+    const navEl = document.getElementById('stepper-next-pv-nav');
+    if (navEl) navEl.classList.toggle('hidden', !(Array.isArray(mv.pv) && mv.pv.length > 0));
     renderAltLines(normLines, side);
 
     for (let i = 0; i < reviewCellEls.length; i++) {
@@ -3351,14 +3508,105 @@
     closeExportModal();
   }
 
+  function encodeMatchCompactCode(match) {
+    if (!match || !Array.isArray(match.moves)) return '';
+    const tokens = match.moves.map(m => {
+      if (m.isSkippedTurn || m.r === null || m.c === null) return 'PASS';
+      return `${m.redFactor}x${m.yellowFactor}@${m.r + 1}${m.c + 1}`;
+    });
+    return 'LRP1:' + tokens.join(' ');
+  }
+
+  function decodeMatchCompactCode(raw) {
+    const trimmed = String(raw || '').trim();
+    if (!/^LRP1:/i.test(trimmed)) return null;
+    const body = trimmed.replace(/^LRP1:/i, '').trim();
+    if (!body) return null;
+    const tokens = body.split(/[\s,;]+/).filter(Boolean);
+    const g = createEmptyGrid();
+    const moves = [];
+    let rf = null, yf = null, redLeft = 16, yelLeft = 16, redForf = 0, yelForf = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      const player = (i % 2 === 0) ? RED : YELLOW;
+      const playerName = player === RED ? 'Merah' : 'Kuning';
+      const turn = i + 1;
+      if (/^PASS$/i.test(tok)) {
+        if (player === RED) { redLeft = Math.max(0, redLeft - 1); redForf++; }
+        else { yelLeft = Math.max(0, yelLeft - 1); yelForf++; }
+        moves.push({
+          moveIndex: i, turn, player, playerName, r: null, c: null, val: null,
+          redFactor: rf, yellowFactor: yf, gridAfter: cloneGrid(g),
+          isSkippedTurn: true, skipReason: 'no_move', markBurned: true
+        });
+        continue;
+      }
+      const m = tok.match(/^([1-9])x([1-9])@([1-9])([1-9])$/i);
+      if (!m) return null;
+      const nrf = parseInt(m[1], 10), nyf = parseInt(m[2], 10);
+      const r = parseInt(m[3], 10) - 1, c = parseInt(m[4], 10) - 1;
+      if (g[r][c] !== EMPTY || BOARD_DATA[r][c] !== nrf * nyf) return null;
+      if (i > 0) {
+        if (player === RED && (nyf !== yf || nrf === rf)) return null;
+        if (player === YELLOW && (nrf !== rf || nyf === yf)) return null;
+      }
+      g[r][c] = player;
+      rf = nrf; yf = nyf;
+      if (player === RED) redLeft = Math.max(0, redLeft - 1);
+      else yelLeft = Math.max(0, yelLeft - 1);
+      moves.push({
+        moveIndex: i, turn, player, playerName, r, c, val: nrf * nyf, product: nrf * nyf,
+        redFactor: rf, yellowFactor: yf, gridAfter: cloneGrid(g)
+      });
+    }
+    if (moves.length === 0) return null;
+    const win = check4InARow(g);
+    const r3 = countRuns(g, RED, 3), y3 = countRuns(g, YELLOW, 3);
+    let winner = EMPTY, reason = 'Diimpor dari kode singkat LRP1.';
+    if (win) { winner = win.winner; reason = 'Menang deret empat.'; }
+    else if (r3 !== y3 && (moves.length >= 20 || (redLeft <= 0 && yelLeft <= 0))) {
+      winner = r3 > y3 ? RED : YELLOW;
+      reason = `Menang tiebreak deret tiga (${r3} lawan ${y3}).`;
+    }
+    const now = Date.now();
+    const rec = {
+      id: `m_imp_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: now,
+      dateStr: new Date(now).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
+      timeStr: new Date(now).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+      gameMode: 'pvp',
+      p1Title: 'Pemain 1 (Merah)',
+      p2Title: 'Pemain 2 (Kuning)',
+      winner,
+      winnerName: winner === RED ? 'Merah' : (winner === YELLOW ? 'Kuning' : 'Seri'),
+      reason,
+      totalTurns: moves.length,
+      red3s: r3, yellow3s: y3,
+      redForfeited: redForf, yellowForfeited: yelForf,
+      isStarred: false,
+      customTitle: `Laga Kode Singkat (${moves.length} giliran)`,
+      customNote: '',
+      moves
+    };
+    computeQuickBaselineAnalysis(rec);
+    return rec;
+  }
+
   function shareCurrentReviewMatch() {
     if (!currentReviewMatch) return;
     const payload = { app: 'LRPenguin', matches: [currentReviewMatch] };
     document.getElementById('share-modal-subtitle').textContent = currentReviewMatch.customTitle || `${currentReviewMatch.p1Title} vs ${currentReviewMatch.p2Title}`;
+    const codeInput = document.getElementById('share-compact-code');
+    if (codeInput) codeInput.value = encodeMatchCompactCode(currentReviewMatch);
     document.getElementById('share-json-output').value = JSON.stringify(payload, null, 2);
     document.getElementById('lrp-share-modal').classList.remove('hidden');
   }
   function closeShareMatchModal() { document.getElementById('lrp-share-modal').classList.add('hidden'); }
+  function copyShareCompactCode() {
+    const el = document.getElementById('share-compact-code');
+    if (!el || !el.value) return;
+    navigator.clipboard.writeText(el.value).then(() => showToast('Kode singkat disalin! Siap kirim via WhatsApp.')).catch(() => showToast('Akses clipboard ditolak'));
+  }
   function copyShareMatchJSON() {
     navigator.clipboard.writeText(document.getElementById('share-json-output').value).then(() => showToast('JSON laga disalin')).catch(() => showToast('Akses clipboard ditolak'));
   }
@@ -3395,15 +3643,24 @@
   }
   function handleImportTextSubmit() { processImportRaw(document.getElementById('import-json-textarea').value); }
   function processImportRaw(raw) {
+    const trimmed = String(raw || '').trim();
+    if (/^LRP1:/i.test(trimmed)) {
+      const decoded = decodeMatchCompactCode(trimmed);
+      if (!decoded) { showToast('Kode LRP1 tidak valid atau ada langkah ilegal.'); return; }
+      pendingImportMatches = [decoded];
+      document.getElementById('import-preview-summary').textContent = `Kode LRP1 valid: 1 laga (${decoded.totalTurns} giliran) siap diimpor.`;
+      document.getElementById('import-preview-box').classList.remove('hidden');
+      return;
+    }
     try {
-      const data = JSON.parse(raw);
+      const data = JSON.parse(trimmed);
       const arr = Array.isArray(data) ? data : (Array.isArray(data.matches) ? data.matches : (data.id && data.moves ? [data] : []));
       const valid = arr.filter(m => m && Array.isArray(m.moves));
       if (valid.length === 0) { showToast('Tidak ditemukan data laga yang valid.'); return; }
       pendingImportMatches = valid;
       document.getElementById('import-preview-summary').textContent = `Ditemukan ${valid.length} laga siap diimpor.`;
       document.getElementById('import-preview-box').classList.remove('hidden');
-    } catch (e) { showToast('Format JSON tidak valid.'); }
+    } catch (e) { showToast('Format kode LRP1 / JSON tidak valid.'); }
   }
   function executePendingImport() {
     if (pendingImportMatches.length === 0) return;
@@ -3517,6 +3774,11 @@
     document.getElementById('review-p1-name').textContent = match.p1Title || 'Pemain 1 (Merah)';
     document.getElementById('review-p2-name').textContent = match.p2Title || 'Pemain 2 (Kuning)';
     refreshReviewStatsUI(match);
+    const retryBtn = document.getElementById('btn-review-retry-mistakes');
+    if (retryBtn) {
+      const hasMistakes = (match.moves || []).some((m, i) => i > 0 && !m.isSkippedTurn && m.bestMove && (m.classification === 'blunder' || m.classification === 'inaccuracy'));
+      retryBtn.classList.toggle('hidden', !hasMistakes);
+    }
 
     populateReviewMovesList();
     currentReviewStep = isOly ? 0 : Math.max(0, (match.moves ? match.moves.length - 1 : 0));
@@ -3691,6 +3953,8 @@
     if (nextBest) reviewLiveNextBest = nextBest;
 
     const { redThreatCells, yelThreatCells, gapCells } = computeThreatSets(gridToShow);
+    const revRun3 = showReviewRun3 ? getRun3CellSets(gridToShow) : null;
+    activePVStep = { source: null, idx: -1 };
 
     for (let i = 0; i < reviewCellEls.length; i++) {
       const cell = reviewCellEls[i];
@@ -3704,6 +3968,10 @@
       if (p === RED && redThreatCells.has(key)) cls += ' is-threat-red';
       else if (p === YELLOW && yelThreatCells.has(key)) cls += ' is-threat-yellow';
       else if (p === EMPTY && gapCells.has(key)) cls += ' is-threat-gap';
+      if (revRun3) {
+        if (revRun3.red3Set.has(key)) cls += ' is-run3-red';
+        else if (revRun3.yel3Set.has(key)) cls += ' is-run3-yellow';
+      }
 
       if (move && move.r === r && move.c === c) cls += ' is-active';
 
@@ -3793,11 +4061,15 @@
           describeMoveIntent(prevMove.gridAfter, move.player, prevPlayerFactor, prevOppFactor, bestFromPrev.factor, bestFromPrev.r, bestFromPrev.c, turnNum, Math.max(0, 16 - redMarksPlayed), Math.max(0, 16 - yelMarksPlayed), turnNum > 20).summary;
         document.getElementById('stepper-prev-best-intent').textContent = bestIntentText;
         document.getElementById('stepper-prev-pv-line').innerHTML = renderPVPills(bestFromPrev.pv, 'prev', 7);
+        const prevNav = document.getElementById('stepper-prev-pv-nav');
+        if (prevNav) prevNav.classList.toggle('hidden', !(Array.isArray(bestFromPrev.pv) && bestFromPrev.pv.length > 0));
         if (move.r !== null) {
           overlayOpts.missed = { fromR: move.r, fromC: move.c, toR: bestFromPrev.r, toC: bestFromPrev.c };
         }
       } else if (prevBestBox) {
         prevBestBox.classList.add('hidden');
+        const prevNav = document.getElementById('stepper-prev-pv-nav');
+        if (prevNav) prevNav.classList.add('hidden');
       }
 
       if (move.refuteCell && move.r !== null && !isTerminal) {
@@ -3817,6 +4089,8 @@
           const nextIntent = describeMoveIntent(gridToShow, nextPlayer, nextCurFac, nextOppFac, nextBest.factor, nextBest.r, nextBest.c, turnNum + 1, nextRedAfter, nextYelAfter, (turnNum + 1) > 20);
           document.getElementById('stepper-best-intent').textContent = nextIntent.summary;
           document.getElementById('stepper-pv-line').innerHTML = renderPVPills(nextBest.pv, 'next', 7);
+          const nextNav = document.getElementById('stepper-next-pv-nav');
+          if (nextNav) nextNav.classList.toggle('hidden', !(Array.isArray(nextBest.pv) && nextBest.pv.length > 0));
           if (Array.isArray(move.topLines) && move.topLines.length > 1) {
             reviewTopLines = move.topLines;
             renderAltLines(move.topLines, nextPlayer);
@@ -3854,6 +4128,112 @@
 
   function stepReview(delta) { renderReviewStep(currentReviewStep + delta, true); }
   function jumpReviewStep(idx) { renderReviewStep(idx, true); }
+
+  function toggleReviewRun3Highlight() {
+    showReviewRun3 = !showReviewRun3;
+    const btn = document.getElementById('btn-review-run3');
+    if (btn) btn.classList.toggle('active', showReviewRun3);
+    if (isWhatIfMode) renderWhatIfUI(false);
+    else renderReviewStep(currentReviewStep, false);
+  }
+
+  function jumpNextKeyMoment() {
+    if (!currentReviewMatch || !currentReviewMatch.moves || currentReviewMatch.moves.length === 0) return;
+    const moves = currentReviewMatch.moves;
+    const keySet = new Set(['blunder', 'inaccuracy', 'brilliant']);
+    const start = isWhatIfMode ? currentReviewStep : currentReviewStep;
+    for (let offset = 1; offset <= moves.length; offset++) {
+      const idx = (start + offset + moves.length) % moves.length;
+      if (keySet.has(moves[idx].classification)) {
+        jumpReviewStep(idx);
+        showToast(`Giliran ${idx + 1}: ${moves[idx].label || 'Poin Penting'}`);
+        return;
+      }
+    }
+    showToast('Belum ada blunder atau titik balik tercatat di laga ini.');
+  }
+
+  function stepReviewPV(source, delta) {
+    const actualSource = (source === 'next' && isWhatIfMode && activePVStep.source === 'whatif') ? 'whatif' : source;
+    if (delta < 0 && isWhatIfMode && whatIfSnapshots.length > 0) {
+      undoWhatIfMove();
+      if (activePVStep.idx > -1) activePVStep.idx--;
+      return;
+    }
+    const ctx = getPVContext(actualSource);
+    if (!ctx || !Array.isArray(ctx.pv) || ctx.pv.length === 0) return;
+    const nextIdx = (activePVStep.source === actualSource) ? (activePVStep.idx + delta) : 0;
+    if (nextIdx < 0) return;
+    if (nextIdx >= ctx.pv.length) {
+      showToast('Sudah di ujung jalur lanjutan.');
+      return;
+    }
+    activePVStep = { source: actualSource, idx: nextIdx };
+    previewReviewPV(actualSource, nextIdx);
+  }
+
+  function continueReviewVsBot() {
+    if (!currentReviewMatch) return;
+    let baseGrid, rf, yf, nextSide, nextTurn, rLeft, yLeft;
+    if (isWhatIfMode) {
+      if (check4InARow(whatIfGrid)) { showToast('Posisi sudah berakhir lewat deret empat.'); return; }
+      baseGrid = cloneGrid(whatIfGrid);
+      rf = whatIfRedFactor;
+      yf = whatIfYellowFactor;
+      nextSide = whatIfTurnPlayer;
+      nextTurn = Math.max(2, whatIfBaseStep + 2 + whatIfMovesTrail.length);
+      const baseMoves = whatIfBaseStep >= 0 ? currentReviewMatch.moves.slice(0, whatIfBaseStep + 1) : [];
+      rLeft = Math.max(0, 16 - baseMoves.filter(x => x.player === RED).length - whatIfMovesTrail.filter(x => x.player === RED).length);
+      yLeft = Math.max(0, 16 - baseMoves.filter(x => x.player === YELLOW).length - whatIfMovesTrail.filter(x => x.player === YELLOW).length);
+    } else {
+      if (currentReviewStep < 0) { showToast('Pilih minimal Giliran 1 untuk dilanjutkan.'); return; }
+      const m = currentReviewMatch.moves[currentReviewStep];
+      if (!m || check4InARow(m.gridAfter)) { showToast('Posisi ini sudah selesai.'); return; }
+      baseGrid = cloneGrid(m.gridAfter);
+      rf = m.redFactor;
+      yf = m.yellowFactor;
+      nextSide = m.player === RED ? YELLOW : RED;
+      nextTurn = (m.turn || currentReviewStep + 1) + 1;
+      const soFar = currentReviewMatch.moves.slice(0, currentReviewStep + 1);
+      rLeft = Math.max(0, 16 - soFar.filter(x => x.player === RED).length);
+      yLeft = Math.max(0, 16 - soFar.filter(x => x.player === YELLOW).length);
+    }
+    if (rLeft <= 0 && yLeft <= 0) { showToast('Semua pion sudah habis.'); return; }
+
+    const srcTitle = currentReviewMatch.customTitle || `${currentReviewMatch.p1Title} vs ${currentReviewMatch.p2Title}`;
+    closeGameReview();
+    gameMode = 'ai';
+    document.getElementById('btn-mode-ai').classList.add('active');
+    document.getElementById('btn-mode-pvp').classList.remove('active');
+
+    restartGame();
+    ensureGameWorker();
+    isGameStarted = true;
+    document.getElementById('start-overlay').classList.add('hidden');
+    aiStartedAsRed = (nextSide === YELLOW);
+    updatePlayerLabels();
+
+    grid = baseGrid;
+    redFactor = rf;
+    yellowFactor = yf;
+    redMarksLeft = rLeft;
+    yellowMarksLeft = yLeft;
+    turnCount = nextTurn;
+    isOvertime = nextTurn > 20;
+    currentPlayer = nextSide;
+    pendingFirstTurnStage = 'place_mark';
+    targetProduct = null;
+    pawnMovedThisTurn = false;
+    lastMoveCoord = null;
+
+    const logEl = document.getElementById('move-log');
+    if (logEl) logEl.innerHTML = '';
+    logEvent(`<strong>Lanjutan Analisis:</strong> ${escapeHtml(srcTitle)} (mulai Giliran ${nextTurn} sebagai ${nextSide === RED ? 'Merah' : 'Kuning'}).`);
+    updateUI();
+    if (mainLiveEvalEnabled) triggerMainLiveEval();
+    showToast(`Melanjutkan sebagai ${nextSide === RED ? 'Merah' : 'Kuning'} dari Giliran ${nextTurn}!`);
+    startTurnClock();
+  }
 
   function toggleReviewAutoplay() {
     if (reviewAutoplayTimer) {
@@ -4082,6 +4462,7 @@
     const win = check4InARow(whatIfGrid);
     const turnEst = Math.max(2, whatIfBaseStep + 2 + whatIfMovesTrail.length);
     const { redThreatCells, yelThreatCells, gapCells } = computeThreatSets(whatIfGrid);
+    const wiRun3 = showReviewRun3 ? getRun3CellSets(whatIfGrid) : null;
 
     for (let i = 0; i < reviewCellEls.length; i++) {
       const cell = reviewCellEls[i];
@@ -4096,6 +4477,10 @@
       if (p === RED && redThreatCells.has(key)) cls += ' is-threat-red';
       else if (p === YELLOW && yelThreatCells.has(key)) cls += ' is-threat-yellow';
       else if (p === EMPTY && gapCells.has(key)) cls += ' is-threat-gap';
+      if (wiRun3) {
+        if (wiRun3.red3Set.has(key)) cls += ' is-run3-red';
+        else if (wiRun3.yel3Set.has(key)) cls += ' is-run3-yellow';
+      }
 
       const directF = (!win && p === EMPTY) ? getDirectFactorForCell(r, c, whatIfGrid, curFac, oppFac) : null;
       if (directF !== null && targetProd === null) {
@@ -4274,14 +4659,19 @@
     const isPuz = tab === 'puzzles';
     const isDrill = tab === 'drill';
     const isScen = tab === 'scenarios';
+    const isMis = tab === 'mistakes';
 
     document.getElementById('tab-train-puzzles').classList.toggle('active', isPuz);
     document.getElementById('tab-train-drill').classList.toggle('active', isDrill);
     document.getElementById('tab-train-scenarios').classList.toggle('active', isScen);
+    const misBtn = document.getElementById('tab-train-mistakes');
+    if (misBtn) misBtn.classList.toggle('active', isMis);
 
     document.getElementById('train-tab-puzzles').classList.toggle('hidden', !isPuz);
     document.getElementById('train-tab-drill').classList.toggle('hidden', !isDrill);
     document.getElementById('train-tab-scenarios').classList.toggle('hidden', !isScen);
+    const misPanel = document.getElementById('train-tab-mistakes');
+    if (misPanel) misPanel.classList.toggle('hidden', !isMis);
 
     const pill = document.getElementById('puzzle-progress-pill');
     const sub = document.getElementById('training-modal-sub');
@@ -4289,13 +4679,212 @@
     if (sub) {
       if (isPuz) sub.textContent = 'Klik langsung angka bertitik di papan untuk menjawab. Pion faktor otomatis bergeser.';
       else if (isDrill) sub.textContent = 'Latih refleks 7 detik membaca peta 9×9 dan memutus jalur faktor ancaman lawan.';
-      else sub.textContent = 'Latihan langsung melawan Apex dari pembukaan populer sebagai Kuning atau babak penentuan Giliran 15 sampai 20.';
+      else if (isScen) sub.textContent = 'Latihan langsung melawan Apex dari pembukaan populer sebagai Kuning atau babak penentuan Giliran 15 sampai 20.';
+      else sub.textContent = 'Coba perbaiki blunder dan langkah kurang tepat yang diambil otomatis dari riwayat lagamu.';
     }
     if (isDrill) {
       initDrillDOM();
       updateDrillStatsUI();
+    } else if (isMis) {
+      initMistakeBoardDOM();
+      loadMistakesList(mistakesFilterMatchId);
     }
   }
+
+  // ── Perbaiki Kesalahanku (Auto-Retry Puzzles dari Riwayat Laga) ───────────
+  function openMistakesForCurrentMatch() {
+    if (!currentReviewMatch) return;
+    mistakesFilterMatchId = currentReviewMatch.id;
+    closeGameReview();
+    openPuzzlesModal('mistakes');
+  }
+
+  function initMistakeBoardDOM() {
+    const gridEl = document.getElementById('mistake-grid-container');
+    if (gridEl && mistakeCellEls.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const d = document.createElement('div');
+          d.className = 'review-cell';
+          d.textContent = BOARD_DATA[r][c];
+          d.onclick = () => onMistakeCellClicked(r, c);
+          frag.appendChild(d);
+          mistakeCellEls.push(d);
+        }
+      }
+      gridEl.appendChild(frag);
+    }
+    const trackEl = document.getElementById('mistake-factor-track');
+    if (trackEl && mistakeFactorBtns.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let f = 1; f <= 9; f++) {
+        const d = document.createElement('div');
+        d.className = 'review-factor-btn';
+        d.innerHTML = `<span>${f}</span><div class="pawn-slot" style="height:10px;"></div>`;
+        frag.appendChild(d);
+        mistakeFactorBtns.push(d);
+      }
+      trackEl.appendChild(frag);
+    }
+  }
+
+  function extractMistakesFromMatches(matches, onlyHumanSide = true) {
+    const out = [];
+    for (const match of matches) {
+      if (!match || !Array.isArray(match.moves)) continue;
+      const title = match.customTitle || `${match.p1Title || 'Merah'} vs ${match.p2Title || 'Kuning'}`;
+      for (let i = 1; i < match.moves.length; i++) {
+        const m = match.moves[i];
+        const prev = match.moves[i - 1];
+        if (!m || !prev || m.isSkippedTurn || !m.bestMove || m.r === null) continue;
+        if (m.classification !== 'blunder' && m.classification !== 'inaccuracy') continue;
+        if (onlyHumanSide && match.gameMode === 'ai') {
+          const humanSide = match.aiStartedAsRed ? YELLOW : RED;
+          if (m.player !== humanSide) continue;
+        }
+        out.push({
+          matchId: match.id,
+          matchTitle: title,
+          turn: m.turn || (i + 1),
+          player: m.player,
+          gridBefore: prev.gridAfter,
+          rf: prev.redFactor,
+          yf: prev.yellowFactor,
+          played: { factor: m.player === RED ? m.redFactor : m.yellowFactor, r: m.r, c: m.c, val: m.val },
+          best: m.bestMove,
+          bestIntent: m.bestIntent || '',
+          commentary: m.commentary || '',
+          cls: m.classification,
+          label: m.label || 'Blunder'
+        });
+        if (out.length >= 24) return out;
+      }
+    }
+    return out;
+  }
+
+  function loadMistakesList(matchId = null) {
+    mistakesFilterMatchId = matchId;
+    let source = getStoredMatches();
+    let onlyHuman = true;
+    if (matchId) {
+      const found = source.find(x => x.id === matchId) || getOlympiadMatches().find(x => x.id === matchId);
+      source = found ? [found] : [];
+      onlyHuman = false;
+    }
+    mistakesPool = extractMistakesFromMatches(source, onlyHuman);
+    if (mistakesPool.length === 0 && !matchId) {
+      mistakesPool = extractMistakesFromMatches(getStoredMatches(), false);
+    }
+    const emptyEl = document.getElementById('mistakes-empty-state');
+    const wsEl = document.getElementById('mistakes-workspace');
+    const allBtn = document.getElementById('btn-mistakes-show-all');
+    if (allBtn) allBtn.classList.toggle('hidden', !matchId);
+    if (mistakesPool.length === 0) {
+      if (emptyEl) emptyEl.classList.remove('hidden');
+      if (wsEl) wsEl.classList.add('hidden');
+      return;
+    }
+    if (emptyEl) emptyEl.classList.add('hidden');
+    if (wsEl) wsEl.classList.remove('hidden');
+    const listEl = document.getElementById('mistakes-list');
+    if (listEl) {
+      listEl.innerHTML = mistakesPool.map((item, idx) =>
+        `<div class="move-row ${idx === 0 ? 'active' : ''}" onclick="loadMistake(${idx})"><span><span class="q-dot q-${item.cls}"></span><strong>G${item.turn}</strong> · ${escapeHtml(item.matchTitle)}</span><span class="mono" style="color:var(--ink-muted);">${item.player === RED ? 'M' : 'K'} ${item.played.val}</span></div>`
+      ).join('');
+    }
+    loadMistake(0);
+  }
+
+  function renderMistakeBoard(reveal = false, wrongCoord = null) {
+    const item = mistakesPool[currentMistakeIdx];
+    if (!item || mistakeCellEls.length === 0) return;
+    const curFac = item.player === RED ? item.rf : item.yf;
+    const oppFac = item.player === RED ? item.yf : item.rf;
+    for (let i = 0; i < 81; i++) {
+      const r = (i / 9) | 0, c = i % 9;
+      const p = item.gridBefore[r][c];
+      let cls = 'review-cell';
+      if (p === RED) cls += ' is-red';
+      else if (p === YELLOW) cls += ' is-yellow';
+      const df = p === EMPTY ? getDirectFactorForCell(r, c, item.gridBefore, curFac, oppFac) : null;
+      if (df !== null) cls += ' is-reachable';
+      if (wrongCoord && wrongCoord.r === r && wrongCoord.c === c) cls += ' is-wrong-attempt';
+      if (reveal && p === EMPTY && item.best.r === r && item.best.c === c) cls += ' is-recommended';
+      mistakeCellEls[i].className = cls;
+    }
+    for (let i = 0; i < 9; i++) {
+      const f = i + 1;
+      const btn = mistakeFactorBtns[i];
+      btn.classList.toggle('is-next-anchor', f === oppFac);
+      const slot = btn.querySelector('.pawn-slot');
+      slot.innerHTML = '';
+      if (item.rf === f) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;"></span>';
+      if (item.yf === f) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;"></span>';
+    }
+    const sideTxt = item.player === RED ? 'MERAH' : 'KUNING';
+    document.getElementById('mistake-turn-role').textContent = `GILIRAN ${sideTxt} · KUNCI ${oppFac}`;
+    document.getElementById('mistake-factors-status').textContent = `M:${item.rf} × K:${item.yf}`;
+  }
+
+  function loadMistake(idx) {
+    if (mistakesPool.length === 0) return;
+    currentMistakeIdx = (idx + mistakesPool.length) % mistakesPool.length;
+    mistakeSolvedThis = false;
+    const item = mistakesPool[currentMistakeIdx];
+    const badge = document.getElementById('mistake-badge');
+    badge.className = `badge-pill q-pill-${item.cls}`;
+    badge.textContent = item.label;
+    document.getElementById('mistake-counter').textContent = `${currentMistakeIdx + 1} / ${mistakesPool.length}`;
+    document.getElementById('mistake-title').textContent = `${item.matchTitle} (Giliran ${item.turn})`;
+    document.getElementById('mistake-prompt').textContent = `Di laga asli kamu main faktor ${item.played.factor} ke ${item.played.val} [${item.played.r + 1},${item.played.c + 1}]. Cari langkah yang lebih baik!`;
+    const fb = document.getElementById('mistake-feedback');
+    fb.className = 'hidden';
+    fb.textContent = '';
+    document.querySelectorAll('#mistakes-list .move-row').forEach((row, i) => row.classList.toggle('active', i === currentMistakeIdx));
+    renderMistakeBoard(false);
+  }
+
+  function onMistakeCellClicked(r, c) {
+    const item = mistakesPool[currentMistakeIdx];
+    if (!item || mistakeSolvedThis) return;
+    const curFac = item.player === RED ? item.rf : item.yf;
+    const oppFac = item.player === RED ? item.yf : item.rf;
+    const f = getDirectFactorForCell(r, c, item.gridBefore, curFac, oppFac);
+    if (f === null) return;
+    const fb = document.getElementById('mistake-feedback');
+    if (r === item.best.r && c === item.best.c && f === item.best.factor) {
+      mistakeSolvedThis = true;
+      playBeep(880, 0.14, 'triangle');
+      fb.className = 'fb-ok';
+      fb.textContent = `Benar! Faktor ${f}→${item.best.val} [${r + 1},${c + 1}]. ${item.bestIntent}`;
+      renderMistakeBoard(true);
+    } else if (r === item.played.r && c === item.played.c) {
+      playBeep(220, 0.14, 'sawtooth');
+      fb.className = 'fb-err';
+      fb.textContent = `Itu langkah yang dulu kamu mainkan. ${item.commentary}`;
+      renderMistakeBoard(false, { r, c });
+    } else {
+      playBeep(220, 0.12, 'sawtooth');
+      fb.className = 'fb-err';
+      fb.textContent = `Belum tepat. Coba cari langkah yang lebih kuat daripada ${f}×${oppFac}=${BOARD_DATA[r][c]}.`;
+      renderMistakeBoard(false, { r, c });
+    }
+  }
+
+  function revealMistakeSolution() {
+    const item = mistakesPool[currentMistakeIdx];
+    if (!item) return;
+    mistakeSolvedThis = true;
+    const oppFac = item.player === RED ? item.yf : item.rf;
+    const fb = document.getElementById('mistake-feedback');
+    fb.className = 'fb-ok';
+    fb.textContent = `Saran Apex: faktor ${item.best.factor}×${oppFac}=${item.best.val} di [${item.best.r + 1},${item.best.c + 1}]. ${item.bestIntent}`;
+    renderMistakeBoard(true);
+  }
+
+  function stepMistake(delta) { loadMistake(currentMistakeIdx + delta); }
 
   // ── Drill Kilat 7 Detik ───────────────────────────────────────────────────
   function loadDrillBestMap() {
@@ -5118,17 +5707,192 @@
     const isBook = tab === 'book';
     const isCounter = tab === 'counter';
     const isGuide = tab === 'guide';
+    const isCourse = tab === 'course';
     document.getElementById('tab-book-openings').classList.toggle('active', isBook);
     document.getElementById('tab-book-counter').classList.toggle('active', isCounter);
     document.getElementById('tab-book-guide').classList.toggle('active', isGuide);
+    const cBtn = document.getElementById('tab-book-course');
+    if (cBtn) cBtn.classList.toggle('active', isCourse);
     document.getElementById('book-tab-panel').classList.toggle('hidden', !isBook);
     document.getElementById('counter-tab-panel').classList.toggle('hidden', !isCounter);
     document.getElementById('guide-tab-panel').classList.toggle('hidden', !isGuide);
+    const cPanel = document.getElementById('course-tab-panel');
+    if (cPanel) cPanel.classList.toggle('hidden', !isCourse);
     if (isCounter) {
       initCounterFinderDOM();
       refreshCounterFinder();
+    } else if (isCourse) {
+      initCourseBoardDOM();
+      renderCourseList();
+      loadCourseLesson(currentCourseIdx);
     }
   }
+
+  // ── Kursus Interaktif 5 Bab ───────────────────────────────────────────────
+  function getDoneCourseIds() {
+    try { const raw = localStorage.getItem(COURSE_STORAGE_KEY); return new Set(raw ? JSON.parse(raw) : []); }
+    catch (e) { return new Set(); }
+  }
+  function markCourseDone(id) {
+    const s = getDoneCourseIds();
+    s.add(id);
+    try { localStorage.setItem(COURSE_STORAGE_KEY, JSON.stringify([...s])); } catch (e) { /* noop */ }
+  }
+  function initCourseBoardDOM() {
+    const gridEl = document.getElementById('course-grid-container');
+    if (gridEl && courseCellEls.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const d = document.createElement('div');
+          d.className = 'review-cell';
+          d.textContent = BOARD_DATA[r][c];
+          d.onclick = () => onCourseCellClicked(r, c);
+          frag.appendChild(d);
+          courseCellEls.push(d);
+        }
+      }
+      gridEl.appendChild(frag);
+    }
+    const trackEl = document.getElementById('course-factor-track');
+    if (trackEl && courseFactorBtns.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let f = 1; f <= 9; f++) {
+        const d = document.createElement('div');
+        d.className = 'review-factor-btn';
+        d.innerHTML = `<span>${f}</span><div class="pawn-slot" style="height:10px;"></div>`;
+        frag.appendChild(d);
+        courseFactorBtns.push(d);
+      }
+      trackEl.appendChild(frag);
+    }
+  }
+  function buildCourseGrid(lesson) {
+    const g = createEmptyGrid();
+    (lesson.red || []).forEach(([r, c]) => { g[r][c] = RED; });
+    (lesson.yel || []).forEach(([r, c]) => { g[r][c] = YELLOW; });
+    return g;
+  }
+  function renderCourseList() {
+    const lessons = window.LRPCourseLessons || [];
+    const done = getDoneCourseIds();
+    const prog = document.getElementById('course-progress-text');
+    if (prog) prog.textContent = `${done.size} / ${lessons.length} Selesai`;
+    const listEl = document.getElementById('course-list');
+    if (!listEl) return;
+    listEl.innerHTML = lessons.map((ls, i) =>
+      `<div class="puzzle-item ${i === currentCourseIdx ? 'active' : ''}" onclick="loadCourseLesson(${i})" style="cursor:pointer;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <strong style="font-size:12px;">${ls.num}. ${escapeHtml(ls.title)}</strong>
+          <span class="mono" style="font-size:11px; color:${done.has(ls.id) ? 'var(--accent)' : 'var(--ink-faint)'};">${done.has(ls.id) ? '✓' : '○'}</span>
+        </div>
+        <div style="font-size:10.5px; color:var(--ink-muted); margin-top:2px;">${escapeHtml(ls.tag)}</div>
+      </div>`
+    ).join('');
+  }
+  function renderCourseBoard(reveal = false, wrongCoord = null) {
+    const lessons = window.LRPCourseLessons || [];
+    const ls = lessons[currentCourseIdx];
+    if (!ls || courseCellEls.length === 0) return;
+    const g = buildCourseGrid(ls);
+    const curFac = ls.player === RED ? ls.redFactor : ls.yellowFactor;
+    const oppFac = ls.player === RED ? ls.yellowFactor : ls.redFactor;
+    const { gapCells } = computeThreatSets(g);
+    for (let i = 0; i < 81; i++) {
+      const r = (i / 9) | 0, c = i % 9;
+      const p = g[r][c];
+      let cls = 'review-cell';
+      if (p === RED) cls += ' is-red';
+      else if (p === YELLOW) cls += ' is-yellow';
+      else if (gapCells.has(`${r},${c}`)) cls += ' is-threat-gap';
+      const df = p === EMPTY ? getDirectFactorForCell(r, c, g, curFac, oppFac) : null;
+      if (df !== null) cls += ' is-reachable';
+      if (wrongCoord && wrongCoord.r === r && wrongCoord.c === c) cls += ' is-wrong-attempt';
+      if (reveal && ls.solution && !ls.solution.isStand && r === ls.solution.r && c === ls.solution.c) cls += ' is-recommended';
+      courseCellEls[i].className = cls;
+    }
+    for (let i = 0; i < 9; i++) {
+      const f = i + 1;
+      const btn = courseFactorBtns[i];
+      btn.classList.toggle('is-next-anchor', f === oppFac);
+      const slot = btn.querySelector('.pawn-slot');
+      slot.innerHTML = '';
+      if (ls.redFactor === f) slot.innerHTML += '<span class="pawn-token red" style="width:9px;height:9px;"></span>';
+      if (ls.yellowFactor === f) slot.innerHTML += '<span class="pawn-token yellow" style="width:9px;height:9px;"></span>';
+    }
+    document.getElementById('course-turn-role').textContent = `GILIRAN ${ls.player === RED ? 'MERAH' : 'KUNING'} · KUNCI ${oppFac}`;
+    document.getElementById('course-factors-status').textContent = `M:${ls.redFactor} × K:${ls.yellowFactor}`;
+  }
+  function loadCourseLesson(idx) {
+    const lessons = window.LRPCourseLessons || [];
+    if (lessons.length === 0) return;
+    currentCourseIdx = (idx + lessons.length) % lessons.length;
+    courseSolvedThis = false;
+    const ls = lessons[currentCourseIdx];
+    document.getElementById('course-tag').textContent = `Bab ${ls.num} · ${ls.tag}`;
+    document.getElementById('course-title').textContent = ls.title;
+    document.getElementById('course-summary').textContent = ls.summary;
+    document.getElementById('course-task').textContent = ls.task;
+    const fb = document.getElementById('course-feedback');
+    fb.className = 'hidden'; fb.textContent = '';
+    const standBtn = document.getElementById('btn-course-stand');
+    if (standBtn) standBtn.classList.toggle('hidden', !(ls.solution && ls.solution.isStand));
+    renderCourseList();
+    renderCourseBoard(false);
+  }
+  function onCourseCellClicked(r, c) {
+    const lessons = window.LRPCourseLessons || [];
+    const ls = lessons[currentCourseIdx];
+    if (!ls || courseSolvedThis) return;
+    const g = buildCourseGrid(ls);
+    const curFac = ls.player === RED ? ls.redFactor : ls.yellowFactor;
+    const oppFac = ls.player === RED ? ls.yellowFactor : ls.redFactor;
+    const f = getDirectFactorForCell(r, c, g, curFac, oppFac);
+    if (f === null) return;
+    const fb = document.getElementById('course-feedback');
+    const okFactor = Array.isArray(ls.acceptFactors) && ls.acceptFactors.includes(f);
+    const okExact = ls.solution && !ls.solution.isStand && r === ls.solution.r && c === ls.solution.c && f === ls.solution.factor;
+    if (okFactor || okExact) {
+      courseSolvedThis = true;
+      markCourseDone(ls.id);
+      playBeep(880, 0.14, 'triangle');
+      fb.className = 'fb-ok';
+      fb.textContent = ls.successMsg;
+      renderCourseList();
+      renderCourseBoard(true);
+    } else {
+      playBeep(220, 0.14, 'sawtooth');
+      fb.className = 'fb-err';
+      fb.textContent = ls.failMsg;
+      renderCourseBoard(false, { r, c });
+    }
+  }
+  function submitCourseStandstill() {
+    const lessons = window.LRPCourseLessons || [];
+    const ls = lessons[currentCourseIdx];
+    if (!ls || !ls.solution || !ls.solution.isStand) return;
+    courseSolvedThis = true;
+    markCourseDone(ls.id);
+    playBeep(880, 0.14, 'triangle');
+    const fb = document.getElementById('course-feedback');
+    fb.className = 'fb-ok';
+    fb.textContent = ls.successMsg;
+    renderCourseList();
+    renderCourseBoard(false);
+  }
+  function revealCourseSolution() {
+    const lessons = window.LRPCourseLessons || [];
+    const ls = lessons[currentCourseIdx];
+    if (!ls) return;
+    courseSolvedThis = true;
+    const fb = document.getElementById('course-feedback');
+    fb.className = 'fb-ok';
+    fb.textContent = ls.solution && ls.solution.isStand
+      ? `Jawaban: Pilih Diam (-1 pion) agar tetap terkunci di faktor 7. ${ls.successMsg}`
+      : `Jawaban: faktor ${ls.solution.factor} ke [${ls.solution.r + 1},${ls.solution.c + 1}]. ${ls.successMsg}`;
+    renderCourseBoard(true);
+  }
+  function stepCourseLesson(delta) { loadCourseLesson(currentCourseIdx + delta); }
 
   // ── Penangkal Kuning (Semua 208 Pembukaan Merah Giliran 1) ────────────────
   const COUNTER_PRESETS = [
@@ -5608,6 +6372,7 @@
     executePendingImport,
     shareCurrentReviewMatch,
     closeShareMatchModal,
+    copyShareCompactCode,
     copyShareMatchJSON,
     downloadSingleMatchFile,
     openGameReview,
@@ -5620,6 +6385,21 @@
     startMoveReview,
     stepReview,
     jumpReviewStep,
+    toggleReviewRun3Highlight,
+    jumpNextKeyMoment,
+    continueReviewVsBot,
+    stepReviewPV,
+    toggleRun3Highlight,
+    toggleMainLiveEval,
+    openMistakesForCurrentMatch,
+    loadMistakesList,
+    loadMistake,
+    revealMistakeSolution,
+    stepMistake,
+    loadCourseLesson,
+    submitCourseStandstill,
+    revealCourseSolution,
+    stepCourseLesson,
     toggleReviewAutoplay,
     toggleWhatIfMode,
     tryEngineMoveInWhatIf,

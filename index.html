@@ -91,11 +91,17 @@
 
       <div class="card board-shell">
         <div class="board-top-bar">
-          <span class="board-label">Papan Perkalian · 9×9</span>
-          <span id="board-lock-status-badge" class="lock-pill">
-            <span class="lock-pill-dot"></span>
-            <span id="board-lock-text">Terkunci · Waktu Berpikir</span>
-          </span>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="board-label">Papan Perkalian · 9×9</span>
+            <span id="t20-countdown-pill" class="t20-pill hidden">G20: -</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <button id="btn-toggle-run3" class="mini-toggle-btn" onclick="toggleRun3Highlight()" title="Sorot semua deret tiga di papan">3-Deret</button>
+            <span id="board-lock-status-badge" class="lock-pill">
+              <span class="lock-pill-dot"></span>
+              <span id="board-lock-text">Terkunci · Waktu Berpikir</span>
+            </span>
+          </div>
         </div>
 
         <div class="board-wrapper">
@@ -310,6 +316,13 @@
           </div>
           <button id="btn-coach-toggle" class="coach-pill-btn" onclick="toggleCoachMode()">Mati</button>
         </div>
+        <div class="live-eval-row">
+          <div style="display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap;">
+            <span class="side-elo-label">Eval Langsung</span>
+            <span id="main-live-eval-pill" class="mono live-eval-pill hidden">0.0</span>
+          </div>
+          <button id="btn-live-eval-toggle" class="coach-pill-btn" onclick="toggleMainLiveEval()">Mati</button>
+        </div>
         <div id="side-elo-row" class="side-elo-row">
           <div class="side-elo-head">
             <span class="side-elo-label">Rating Bot</span>
@@ -521,6 +534,7 @@
                 <span><i class="leg-dot leg-missed"></i>Seharusnya</span>
                 <span><i class="leg-dot leg-reach"></i>Bisa diklik</span>
                 <span><i class="leg-dot leg-gap"></i>Celah 4</span>
+                <button id="btn-review-run3" class="mini-toggle-btn" style="margin-left:auto;" onclick="toggleReviewRun3Highlight()">3-Deret</button>
               </div>
             </div>
 
@@ -615,7 +629,10 @@
                 </table>
               </div>
 
-              <button class="btn btn-accent" style="width:100%; padding:10px;" onclick="startMoveReview(0)">Buka Langkah per Langkah</button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-accent" style="flex:1; padding:10px;" onclick="startMoveReview(0)">Buka Langkah per Langkah</button>
+                <button id="btn-review-retry-mistakes" class="btn btn-outline hidden" style="flex:1; padding:10px;" onclick="openMistakesForCurrentMatch()">Latih Kesalahan Laga Ini</button>
+              </div>
             </div>
 
             <!-- Tab Per Langkah -->
@@ -634,7 +651,13 @@
                   </div>
                   <div id="stepper-prev-best-text" class="mono stepper-card-move">-</div>
                   <div id="stepper-prev-best-intent" class="stepper-card-intent"></div>
-                  <div id="stepper-prev-pv-line" class="pv-pills"></div>
+                  <div class="pv-row-wrap">
+                    <div id="stepper-prev-pv-line" class="pv-pills"></div>
+                    <div id="stepper-prev-pv-nav" class="pv-nav-btns hidden">
+                      <button type="button" class="pv-nav-btn" onclick="stepReviewPV('prev', -1)" aria-label="Mundur PV">‹</button>
+                      <button type="button" class="pv-nav-btn" onclick="stepReviewPV('prev', 1)" aria-label="Maju PV">›</button>
+                    </div>
+                  </div>
                 </div>
 
                 <div id="stepper-best-move-box" class="stepper-card stepper-card-next hidden">
@@ -647,13 +670,20 @@
                   </div>
                   <div id="stepper-best-move-text" class="mono stepper-card-move">-</div>
                   <div id="stepper-best-intent" class="stepper-card-intent"></div>
-                  <div id="stepper-pv-line" class="pv-pills"></div>
+                  <div class="pv-row-wrap">
+                    <div id="stepper-pv-line" class="pv-pills"></div>
+                    <div id="stepper-next-pv-nav" class="pv-nav-btns hidden">
+                      <button type="button" class="pv-nav-btn" onclick="stepReviewPV('next', -1)" aria-label="Mundur PV">‹</button>
+                      <button type="button" class="pv-nav-btn" onclick="stepReviewPV('next', 1)" aria-label="Maju PV">›</button>
+                    </div>
+                  </div>
                   <div id="stepper-alt-lines" class="alt-lines"></div>
                 </div>
 
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px;">
-                  <span style="font-size:11px; color:var(--ink-muted);">Klik kotak bertitik di papan untuk uji variasi.</span>
-                  <button id="btn-start-whatif" class="btn btn-outline" style="padding:4px 9px; font-size:11px; flex-shrink:0;" onclick="toggleWhatIfMode()">
+                <div class="stepper-action-bar">
+                  <button id="btn-next-key-moment" class="btn btn-outline stepper-act-btn" onclick="jumpNextKeyMoment()" title="Lompat ke blunder atau titik balik berikutnya">Poin Penting ▸</button>
+                  <button id="btn-continue-vs-bot" class="btn btn-outline stepper-act-btn" onclick="continueReviewVsBot()" title="Lanjutkan posisi ini melawan Bot di papan utama">Lanjut vs Bot</button>
+                  <button id="btn-start-whatif" class="btn btn-outline stepper-act-btn" onclick="toggleWhatIfMode()">
                     <span id="whatif-toggle-label">Simulasi</span>
                   </button>
                 </div>
@@ -700,6 +730,7 @@
             <button id="tab-train-puzzles" class="seg-btn active" onclick="setTrainingTab('puzzles')">Puzzle Taktis</button>
             <button id="tab-train-drill" class="seg-btn" onclick="setTrainingTab('drill')">Drill 7 Detik</button>
             <button id="tab-train-scenarios" class="seg-btn" onclick="setTrainingTab('scenarios')">Sparring</button>
+            <button id="tab-train-mistakes" class="seg-btn" onclick="setTrainingTab('mistakes')">Kesalahanku</button>
           </div>
           <button class="btn-icon" onclick="closePuzzlesModal()" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -852,6 +883,49 @@
             <div id="scenario-endgame-grid" class="scenario-grid"></div>
           </div>
         </div>
+
+        <!-- Tab 4: Perbaiki Kesalahanku -->
+        <div id="train-tab-mistakes" class="hidden">
+          <div id="mistakes-empty-state" class="olympiad-empty hidden">
+            Belum ada kesalahan yang tersimpan. Mainkan dan buka Analisis Pertandingan terlebih dahulu agar kesalahanmu muncul otomatis di sini.
+          </div>
+          <div id="mistakes-workspace" class="review-layout hidden">
+            <div class="review-board-col">
+              <div class="review-board-row" style="max-width:440px;">
+                <div id="mistake-grid-container" class="review-grid"></div>
+              </div>
+              <div class="review-factor-box" style="max-width:440px;">
+                <div class="review-factor-head">
+                  <span id="mistake-turn-role">JALUR FAKTOR</span>
+                  <span id="mistake-factors-status" class="mono">-</span>
+                </div>
+                <div id="mistake-factor-track" class="review-factor-track"></div>
+              </div>
+            </div>
+            <div class="review-side-col">
+              <div class="review-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                  <span id="mistake-badge" class="badge-pill q-pill-blunder">Blunder</span>
+                  <span id="mistake-counter" class="mono" style="font-size:11px; color:var(--ink-muted);">1 / 1</span>
+                </div>
+                <h3 id="mistake-title" style="font-size:14px; font-weight:700; margin-bottom:4px;">-</h3>
+                <p id="mistake-prompt" style="font-size:12px; color:var(--ink-secondary); margin-bottom:8px;"></p>
+                <div id="mistake-feedback" class="hidden" style="padding:8px 10px; border-radius:6px; font-size:12px; margin-bottom:8px;"></div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-outline" style="flex:1; font-size:11.5px;" onclick="revealMistakeSolution()">Lihat Jawaban</button>
+                  <button class="btn btn-accent" style="flex:1; font-size:11.5px;" onclick="stepMistake(1)">Berikutnya</button>
+                </div>
+              </div>
+              <div class="review-box" style="padding:10px 12px;">
+                <div class="review-box-title">
+                  <span>Daftar Kesalahan</span>
+                  <button id="btn-mistakes-show-all" class="hidden" style="font-size:10px; color:var(--accent); text-decoration:underline; text-transform:none;" onclick="loadMistakesList(null)">Semua laga</button>
+                </div>
+                <div id="mistakes-list" class="moves-sheet"></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -869,6 +943,7 @@
             <button id="tab-book-openings" class="seg-btn active" onclick="setOpeningModalTab('book')">Buku Pembukaan</button>
             <button id="tab-book-counter" class="seg-btn" onclick="setOpeningModalTab('counter')">Penangkal Kuning</button>
             <button id="tab-book-guide" class="seg-btn" onclick="setOpeningModalTab('guide')">Cara Berpikir Apex</button>
+            <button id="tab-book-course" class="seg-btn" onclick="setOpeningModalTab('course')">Kursus (5)</button>
           </div>
           <button class="btn-icon" onclick="closeOpeningBookModal()" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -1069,6 +1144,45 @@
 
           <div id="guide-cards-container" class="guide-grid"></div>
         </div>
+
+        <!-- Tab 4: Kursus Interaktif 5 Bab -->
+        <div id="course-tab-panel" class="hidden">
+          <div class="review-layout">
+            <div class="review-board-col">
+              <div class="review-board-row" style="max-width:440px;">
+                <div id="course-grid-container" class="review-grid"></div>
+              </div>
+              <div class="review-factor-box" style="max-width:440px;">
+                <div class="review-factor-head">
+                  <span id="course-turn-role">JALUR FAKTOR</span>
+                  <span id="course-factors-status" class="mono">-</span>
+                </div>
+                <div id="course-factor-track" class="review-factor-track"></div>
+              </div>
+            </div>
+            <div class="review-side-col">
+              <div class="review-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                  <span id="course-tag" class="badge-pill q-pill-best">Bab 1</span>
+                  <span id="course-progress-text" class="mono" style="font-size:11px; color:var(--ink-muted);">0 / 5 Selesai</span>
+                </div>
+                <h3 id="course-title" style="font-size:15px; font-weight:700; margin-bottom:4px;">-</h3>
+                <p id="course-summary" style="font-size:12px; color:var(--ink-secondary); margin-bottom:8px;"></p>
+                <div id="course-task" style="padding:8px 10px; border-radius:6px; background:var(--surface-muted); border:1px solid var(--border); font-size:12px; font-weight:600; margin-bottom:8px;"></div>
+                <div id="course-feedback" class="hidden" style="padding:8px 10px; border-radius:6px; font-size:12px; margin-bottom:8px;"></div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button id="btn-course-stand" class="btn btn-outline hidden" style="flex:1; font-size:11.5px; border-color:var(--warn); color:var(--warn);" onclick="submitCourseStandstill()">Pilih Diam (-1 pion)</button>
+                  <button class="btn btn-outline" style="font-size:11.5px;" onclick="revealCourseSolution()">Tunjukkan</button>
+                  <button class="btn btn-accent" style="flex:1; font-size:11.5px;" onclick="stepCourseLesson(1)">Bab Berikutnya</button>
+                </div>
+              </div>
+              <div class="review-box" style="padding:10px 12px;">
+                <div class="review-box-title"><span>Daftar Bab Kursus</span></div>
+                <div id="course-list" class="puzzle-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1142,7 +1256,7 @@
       <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
         <div class="segmented" style="width:100%;">
           <button id="btn-import-tab-file" class="seg-btn active" style="flex:1;" onclick="setImportTab('file')">Unggah Berkas</button>
-          <button id="btn-import-tab-text" class="seg-btn" style="flex:1;" onclick="setImportTab('text')">Tempel JSON</button>
+          <button id="btn-import-tab-text" class="seg-btn" style="flex:1;" onclick="setImportTab('text')">Kode / JSON</button>
         </div>
 
         <div id="import-panel-file">
@@ -1154,8 +1268,8 @@
         </div>
 
         <div id="import-panel-text" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
-          <textarea id="import-json-textarea" class="input mono" rows="5" placeholder="Tempel JSON hasil ekspor di sini..."></textarea>
-          <button class="btn btn-outline" onclick="handleImportTextSubmit()">Periksa JSON</button>
+          <textarea id="import-json-textarea" class="input mono" rows="5" placeholder="Tempel kode singkat LRP1:... atau JSON hasil ekspor di sini..."></textarea>
+          <button class="btn btn-outline" onclick="handleImportTextSubmit()">Periksa Data</button>
         </div>
 
         <div id="import-preview-box" class="hidden review-box" style="display:flex; flex-direction:column; gap:10px;">
@@ -1181,7 +1295,17 @@
         <button class="btn-icon" onclick="closeShareMatchModal()" aria-label="Tutup">✕</button>
       </div>
       <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
-        <textarea id="share-json-output" class="input mono" rows="6" readonly></textarea>
+        <div>
+          <label class="field-label" for="share-compact-code">Kode Singkat (mudah kirim via WhatsApp)</label>
+          <div style="display:flex; gap:6px;">
+            <input id="share-compact-code" class="input mono" type="text" readonly style="font-size:11px;">
+            <button class="btn btn-accent" style="flex-shrink:0;" onclick="copyShareCompactCode()">Salin Kode</button>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="share-json-output">Data Lengkap (JSON)</label>
+          <textarea id="share-json-output" class="input mono" rows="5" readonly></textarea>
+        </div>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-outline" style="flex:1;" onclick="copyShareMatchJSON()">Salin JSON</button>
           <button class="btn btn-primary" style="flex:1;" onclick="downloadSingleMatchFile()">Unduh .json</button>

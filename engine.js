@@ -294,30 +294,38 @@
     }
     const t = (e - 800) / 1700; // 0.0 at 800 -> 1.0 at 2500
     let tier = 'Pemula';
-    if (e >= 2400) tier = 'Grandmaster';
-    else if (e >= 2000) tier = 'Finalis UNESA';
+    if (e >= 2500) tier = 'Super GM';
+    else if (e >= 2300) tier = 'Grandmaster';
+    else if (e >= 2100) tier = 'Master Nasional';
+    else if (e >= 1800) tier = 'Finalis UNESA';
     else if (e >= 1600) tier = 'Semifinalis UNESA';
     else if (e >= 1200) tier = 'Pemain Klub';
 
     let depth = 1;
-    if (e >= 2500) depth = 7;
-    else if (e >= 2300) depth = 5;
-    else if (e >= 2100) depth = 4;
-    else if (e >= 1600) depth = 3;
+    if (e >= 2500) depth = 6;
+    else if (e >= 2400) depth = 5;
+    else if (e >= 2200) depth = 4;
+    else if (e >= 1700) depth = 3;
     else if (e >= 1100) depth = 2;
 
     // Evaluation scale: 2-line ~350, 3-in-a-row ~1600, fork ~4000+.
-    // Calibrated so 2000 plays like a real UNESA Finalist (~70-75% acc) and 2600 dominates 2000 (~90%+).
-    const noise = Math.round(6200 * Math.pow(1 - t, 1.55) + 120);
-    const bookChance = e >= 2400 ? 0.90 : (e >= 2200 ? 0.60 : (e >= 1900 ? 0.30 : 0));
-    const allowInstantBlunder = e >= 1500 ? 0 : (e >= 1300 ? 0.08 : (e >= 1100 ? 0.16 : (e >= 900 ? 0.26 : 0.34)));
-    const missWinChance = e <= 900 ? 0.12 : 0;
-    const openingPool = e >= 2400 ? 'apex' : (e >= 1800 ? 'tournament' : (e >= 1200 ? 'creative' : 'wild'));
+    // Calibrated against 17 verified UNESA 2025-2026 semifinal & final matches (~81.7% acc, ~11.9% blunder, ~3.3% 1-move blunder).
+    const noiseTable = {
+      800: 6600, 900: 5900, 1000: 5300, 1100: 4700,
+      1200: 4100, 1300: 3600, 1400: 3100, 1500: 2700,
+      1600: 2300, 1700: 1950, 1800: 1650, 1900: 1400, 2000: 1180,
+      2100: 940, 2200: 760, 2300: 560, 2400: 380, 2500: 190
+    };
+    const noise = noiseTable[e] !== undefined ? noiseTable[e] : Math.round(6200 * Math.pow(1 - t, 1.55) + 180);
+    const bookChance = e >= 2500 ? 0.95 : (e >= 2400 ? 0.85 : (e >= 2300 ? 0.70 : (e >= 2100 ? 0.50 : (e >= 2000 ? 0.40 : (e >= 1800 ? 0.20 : 0)))));
+    const allowInstantBlunder = e >= 2000 ? 0 : (e >= 1800 ? 0.02 : (e >= 1600 ? 0.04 : (e >= 1400 ? 0.08 : (e >= 1200 ? 0.14 : (e >= 1000 ? 0.24 : 0.34)))));
+    const missWinChance = e <= 900 ? 0.12 : (e <= 1100 ? 0.05 : 0);
+    const openingPool = e >= 2300 ? 'apex' : (e >= 1800 ? 'tournament' : (e >= 1200 ? 'creative' : 'wild'));
 
     return {
       elo: e, isFullApex: false, tier,
       depth, noise, bookChance,
-      allowStanding: e >= 2300,
+      allowStanding: e >= 2400,
       allowInstantBlunder, missWinChance, openingPool
     };
   }

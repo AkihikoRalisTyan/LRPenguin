@@ -215,3 +215,92 @@ window.LRPScenarios = {
     }
   ]
 };
+
+window.LRPCourseLessons = [
+  {
+    id: 'lesson_1',
+    num: 1,
+    title: 'Kunci Faktor dan Putus Prima',
+    tag: 'Pertahanan Dasar',
+    summary: 'Saat lawan punya tiga pion beruntun, kamu tidak selalu harus menutup kotaknya. Pindahkan pionmu ke faktor yang tidak bisa membagi angka celah lawan.',
+    task: 'Merah mengancam menang di [5,1] (12) dan [5,5] (1). Giliranmu (Kuning) dari faktor 2, kunci Merah di 9. Pilih faktor aman agar Merah tidak bisa membagi 12 atau 1.',
+    player: 2,
+    redFactor: 9,
+    yellowFactor: 2,
+    turnCount: 6,
+    red: [[4, 1], [4, 2], [4, 3]],
+    yel: [[0, 0], [8, 8]],
+    acceptFactors: [5, 7, 8, 9],
+    solution: { factor: 8, r: 6, c: 6 },
+    successMsg: 'Tepat! Karena 12 dan 1 tidak habis dibagi faktor pilihanmu, Merah tidak bisa menyelesaikan deret empat di giliran berikutnya.',
+    failMsg: 'Hati-hati! Faktor itu masih bisa dikalikan Merah untuk membentuk 12 atau 1. Pilih 5, 7, 8, atau 9.'
+  },
+  {
+    id: 'lesson_2',
+    num: 2,
+    title: 'Membuat Garpu Dua Ancaman',
+    tag: 'Serangan',
+    summary: 'Tiga pion beruntun dengan dua ujung terbuka memaksa lawan menjaga dua angka sekaligus. Di area tengah, satu langkah bisa mengunci faktor lawan.',
+    task: 'Kamu (Merah) punya dua pion tegak di [4,4] (8) dan [5,4] (4). Kunci Kuning di 4. Geser pionmu dari 3 untuk membuat garpu menuju 56 [2,4] dan 25 [6,4].',
+    player: 1,
+    redFactor: 3,
+    yellowFactor: 4,
+    turnCount: 7,
+    red: [[3, 3], [4, 3], [3, 4]],
+    yel: [[0, 7], [2, 5], [7, 7]],
+    solution: { factor: 7, r: 2, c: 3 },
+    successMsg: 'Bagus! Langkah 7×4=28 di [3,4] langsung membuka dua celah menang sekaligus: 56 dan 25.',
+    failMsg: 'Belum tepat. Cari kelipatan 4 yang menyambung tepat di atas [4,4] untuk membentuk deret tiga terbuka.'
+  },
+  {
+    id: 'lesson_3',
+    num: 3,
+    title: 'Bertahan sebagai Pemain Kedua',
+    tag: 'Pembukaan Kuning',
+    summary: 'Menjadi Kuning terasa sulit karena Merah memilih pusat dulu. Fokus utamamu di Giliran 2 adalah merebut kotak tengah sambil memberi faktor yang tidak memudahkan garpu Merah.',
+    task: 'Merah membuka dengan 35 (5×7) di [5,6]. Kamu (Kuning) di faktor 7, kunci Merah di 5. Pilih balasan utama buku Apex untuk merebut pusat 25.',
+    player: 2,
+    redFactor: 5,
+    yellowFactor: 7,
+    turnCount: 2,
+    red: [[4, 5]],
+    yel: [],
+    solution: { factor: 5, r: 5, c: 3 },
+    successMsg: 'Mantap! 5×5=25 di [6,4] menguasai jantung papan dan membatasi pilihan serang Merah hanya ke kelipatan 5.',
+    failMsg: 'Coba lagi. Cari kotak 25 (5×5) di tengah bawah untuk mengimbangi tekanan Merah.'
+  },
+  {
+    id: 'lesson_4',
+    num: 4,
+    title: 'Menang Instan Tiebreak Giliran 20',
+    tag: 'Aturan UNESA',
+    summary: 'Setelah Giliran 20 selesai, laga langsung berakhir jika jumlah deret tiga tidak imbang. Pemain yang unggul deret tiga langsung menang sebelum lawan sempat melangkah lagi.',
+    task: 'Giliran 20 (penutup reguler). Skor deret tiga imbang 1 lawan 1. Kunci Merah di 7, kamu (Kuning) di 8. Buat deret tiga diagonal kedua untuk menang instan 2 lawan 1.',
+    player: 2,
+    redFactor: 7,
+    yellowFactor: 8,
+    turnCount: 20,
+    red: [[0, 1], [1, 1], [1, 3], [3, 1], [3, 3], [3, 4], [4, 1], [4, 2], [4, 3]],
+    yel: [[0, 3], [0, 7], [2, 5], [3, 6], [3, 8], [4, 7], [7, 6], [7, 7], [8, 1]],
+    solution: { factor: 6, r: 5, c: 6 },
+    successMsg: 'Sempurna! 6×7=42 di [6,7] membentuk diagonal (4,9)-(5,8)-(6,7). Skor menjadi 2 lawan 1 dan laga langsung selesai!',
+    failMsg: 'Cari kelipatan 7 yang menyambung diagonal dengan [4,9] (16) dan [5,8] (12) untuk menang tiebreak.'
+  },
+  {
+    id: 'lesson_5',
+    num: 5,
+    title: 'Kapan Harus Diam (Pengorbanan Pion)',
+    tag: 'Taktik Lanjutan',
+    summary: 'Sesuai aturan UNESA 2026, jika setiap angka faktor lain membuatmu langsung kalah deret empat dan bobot pelanggaranmu masih 0, kamu boleh memilih diam (+2 bobot, 1 pion hangus) agar pion tetap mengunci faktor aman.',
+    task: 'Merah mengancam 1, 12, 40, dan 81 sekaligus. Posisimu (Kuning) terkunci di 7, Merah di 7. Coba cek semua faktor 1 sampai 9, lalu ambil keputusan yang menyelamatkan laga.',
+    player: 2,
+    redFactor: 7,
+    yellowFactor: 7,
+    turnCount: 14,
+    red: [[4, 1], [4, 2], [4, 3], [5, 1], [7, 1], [8, 1], [5, 8], [6, 8], [7, 8]],
+    yel: [[0, 0], [0, 4], [1, 6], [2, 2], [6, 4], [7, 3], [8, 5]],
+    solution: { isStand: true },
+    successMsg: 'Brilian! Semua faktor selain 7 memberi Merah menang instan. Dengan memilih diam di 7, Merah tidak bisa membagi 1, 12, 40, maupun 81.',
+    failMsg: 'Faktor itu langsung memberi Merah deret empat! Gunakan tombol Pilih Diam di panel kanan untuk bertahan.'
+  }
+];
