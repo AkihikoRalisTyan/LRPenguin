@@ -1274,7 +1274,7 @@
   }
 
   function playMoveSfx(kind = 'move', throttled = false) {
-    if (!isSoundEnabled) return;
+    // Suara langkah pion selalu aktif dan terpisah dari mute alarm jam
     const nowMs = Date.now();
     if (throttled && nowMs - lastSfxMs < 16) return;
     lastSfxMs = nowMs;
@@ -1391,8 +1391,21 @@
     if (!isSoundEnabled) stopAllActiveAudio();
     document.getElementById('sound-icon-on').classList.toggle('hidden', !isSoundEnabled);
     document.getElementById('sound-icon-off').classList.toggle('hidden', isSoundEnabled);
-    showToast(isSoundEnabled ? 'Suara jam aktif' : 'Suara jam dimatikan');
+    showToast(isSoundEnabled ? 'Alarm jam aktif' : 'Alarm jam dimatikan (suara pion tetap aktif)');
   }
+
+  // Buka AudioContext pada interaksi pertama agar suara pion tidak terblokir browser
+  (function unlockAudioOnFirstGesture() {
+    const unlock = () => {
+      try { initAudioContext(); } catch (e) { /* noop */ }
+      if (audioCtx && audioCtx.state === 'running') {
+        document.removeEventListener('pointerdown', unlock, true);
+        document.removeEventListener('keydown', unlock, true);
+      }
+    };
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('keydown', unlock, true);
+  })();
 
   // ── Inisialisasi Papan Utama ──────────────────────────────────────────────
   function initBoardDOM() {
