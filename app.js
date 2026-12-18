@@ -5650,19 +5650,22 @@
     populateAllBoardCoords();
   }
 
-  // ── Hafalan Papan Kosong (81 Kotak) ──────────────────────────────────────
-  const MEMORY_BEST_KEY = 'lrp_memory_best_v1';
+  // ── Hafalan Papan Kosong (36 Angka Unik / 81 Kotak) ──────────────────────
+  const MEMORY_BEST_KEY = 'lrp_memory_best_v2';
   let memoryCellEls = [];
-  let memoryOrder = 'shuffle'; // 'shuffle' | 'asc'
-  let memoryQueue = [];        // remaining cell indices (0..80)
-  let memoryBoardState = null; // Uint8Array(81): 0 blank, 1 correct, 2 missed
-  let memorySelectedCi = -1;
-  let memoryPhase = 'idle';    // 'idle' | 'pick' | 'wrong' | 'done'
-  let memoryWrongCi = -1;
-  let memoryRevealCi = -1;
+  let memoryOrder = 'shuffle';     // 'shuffle' | 'asc'
+  let memoryNumQueue = [];         // remaining unique numbers (36 total)
+  let memoryBoardState = null;     // Uint8Array(81): 0 blank, 1 correct, 2 missed
+  let memorySelectedSet = new Set();
+  let memoryPhase = 'idle';        // 'idle' | 'pick' | 'wrong' | 'done'
+  let memoryWrongSet = new Set();
+  let memoryRevealSet = new Set();
+  let memoryHitSet = new Set();
+  let memoryReviewVal = null;
   let memoryCorrectCount = 0;
-  let memoryStreak = 0;
-  let memoryBestStreak = 0;
+  let memoryWrongPicksTotal = 0;
+  let memoryPerfectRounds = 0;
+  let memoryTotalUnique = 36;
   let memoryAccumulatedMs = 0;
   let memoryRunStartedAt = 0;
   let memoryTimerId = null;
@@ -5719,6 +5722,11 @@
     if (memoryTimerId) { clearInterval(memoryTimerId); memoryTimerId = null; }
   }
 
+  function computeMemoryAccuracy(correct, assigned, wrongPicks) {
+    const denom = assigned + wrongPicks;
+    return denom > 0 ? Math.round((correct / denom) * 100) : 0;
+  }
+
   function loadMemoryBest() {
     try {
       const raw = localStorage.getItem(MEMORY_BEST_KEY);
@@ -5726,12 +5734,14 @@
     } catch (e) { return null; }
   }
 
-  function saveMemoryBest(correct, ms) {
+  function saveMemoryBest(correct, wrongPicks, ms) {
     try {
+      const acc = computeMemoryAccuracy(correct, 81, wrongPicks);
       const prev = loadMemoryBest();
-      const isBetter = !prev || correct > prev.correct || (correct === prev.correct && ms < prev.ms);
+      const prevAcc = prev ? (typeof prev.acc === 'number' ? prev.acc : computeMemoryAccuracy(prev.correct || 0, 81, prev.wrongPicks || 0)) : -1;
+      const isBetter = !prev || acc > prevAcc || (acc === prevAcc && correct > prev.correct) || (acc === prevAcc && correct === prev.correct && ms < prev.ms);
       if (isBetter) {
-        localStorage.setItem(MEMORY_BEST_KEY, JSON.stringify({ correct, ms }));
+        localStorage.setItem(MEMORY_BEST_KEY, JSON.stringify({ correct, wrongPicks, acc, ms }));
       }
     } catch (e) { /* noop */ }
   }
@@ -5744,23 +5754,18 @@
       el.textContent = 'Rekor terbaik: belum ada.';
       return;
     }
-    const pct = Math.round((best.correct / 81) * 100);
-    el.textContent = `Rekor terbaik: ${best.correct} / 81 (${pct}%) · ${formatMemoryTime(best.ms)}`;
+    const acc = typeof best.acc === 'number' ? best.acc : computeMemoryAccuracy(best.correct || 0, 81, best.wrongPicks || 0);
+    el.textContent = `Rekor terbaik: ${acc}% (${best.correct}/81 benar, ${best.wrongPicks || 0} salah) · ${formatMemoryTime(best.ms)}`;
   }
 
-  function countMemoryTotalCopies(val) {
-    let n = 0;
-    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (BOARD_DATA[r][c] === val) n++;
-    return n;
-  }
-
-  function countMemoryRemainingCopies(val) {
-    let n = 0;
-    for (let i = 0; i < memoryQueue.length; i++) {
-      const ci = memoryQueue[i];
-      if (BOARD_DATA[Math.floor(ci / 9)][ci % 9] === val) n++;
+  function getMemoryCellsForValue(val) {
+    const out = [];
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (BOARD_DATA[r][c] === val) out.push(r * 9 + c);
+      }
     }
-    return n;
+    return out;
   }
 
   function setMemoryOrder(order) {
@@ -5785,27 +5790,32 @@
     pauseMemoryTimer();
     initMemoryDOM();
     memoryBoardState = new Uint8Array(81);
-    memoryQueue = [];
-    for (let ci = 0; ci < 81; ci++) memoryQueue.push(ci);
+    const seen = new Set();
+    memoryNumQueue = [];
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const v = BOARD_DATA[r][c];
+        if (!seen.has(v)) { seen.add(v); memoryNumQueue.push(v); }
+      }
+    }
+    memoryTotalUnique = memoryNumQueue.length;
     if (memoryOrder === 'shuffle') {
-      for (let i = memoryQueue.length - 1; i > 0; i--) {
+      for (let i = memoryNumQueue.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        const tmp = memoryQueue[i]; memoryQueue[i] = memoryQueue[j]; memoryQueue[j] = tmp;
+        const tmp = memoryNumQueue[i]; memoryNumQueue[i] = memoryNumQueue[j]; memoryNumQueue[j] = tmp;
       }
     } else {
-      memoryQueue.sort((a, b) => {
-        const va = BOARD_DATA[Math.floor(a / 9)][a % 9];
-        const vb = BOARD_DATA[Math.floor(b / 9)][b % 9];
-        return va !== vb ? va - vb : a - b;
-      });
+      memoryNumQueue.sort((a, b) => a - b);
     }
-    memorySelectedCi = -1;
-    memoryWrongCi = -1;
-    memoryRevealCi = -1;
+    memorySelectedSet = new Set();
+    memoryWrongSet = new Set();
+    memoryRevealSet = new Set();
+    memoryHitSet = new Set();
+    memoryReviewVal = null;
     memoryPhase = 'pick';
     memoryCorrectCount = 0;
-    memoryStreak = 0;
-    memoryBestStreak = 0;
+    memoryWrongPicksTotal = 0;
+    memoryPerfectRounds = 0;
     memoryAccumulatedMs = 0;
     memoryRunStartedAt = 0;
     setMemoryFeedback('', '');
@@ -5824,85 +5834,103 @@
   }
 
   function getMemoryCurrentTargetVal() {
-    if (!memoryQueue.length) return null;
-    const ci = memoryQueue[0];
-    return BOARD_DATA[Math.floor(ci / 9)][ci % 9];
+    if (!memoryNumQueue.length) return null;
+    return memoryNumQueue[0];
   }
 
   function onMemoryCellClick(ci) {
     if (memoryPhase !== 'pick' || !memoryBoardState) return;
     if (memoryBoardState[ci] !== 0) return;
-    memorySelectedCi = ci;
+    if (memorySelectedSet.has(ci)) memorySelectedSet.delete(ci);
+    else memorySelectedSet.add(ci);
     renderMemoryUI();
   }
 
+  function clearMemorySelection() {
+    if (memoryPhase !== 'pick' || memorySelectedSet.size === 0) return;
+    memorySelectedSet.clear();
+    renderMemoryUI();
+  }
+
+  function fmtCiList(cis) {
+    return cis.map(ci => fmtCoord(Math.floor(ci / 9), ci % 9)).join(', ');
+  }
+
   function confirmMemoryGuess() {
-    if (memoryPhase !== 'pick' || memorySelectedCi < 0 || !memoryQueue.length) return;
+    if (memoryPhase !== 'pick' || memorySelectedSet.size === 0 || !memoryNumQueue.length) return;
     if (memoryNextTimer) { clearTimeout(memoryNextTimer); memoryNextTimer = null; }
-    const targetVal = getMemoryCurrentTargetVal();
-    const ci = memorySelectedCi;
-    const r = Math.floor(ci / 9), c = ci % 9;
-    const coord = fmtCoord(r, c);
-    const actualVal = BOARD_DATA[r][c];
+    const targetVal = memoryNumQueue.shift();
+    const truthCells = getMemoryCellsForValue(targetVal);
+    const truthSet = new Set(truthCells);
 
-    if (actualVal === targetVal) {
-      // Remove the exact square the player clicked (fair for duplicate numbers)
-      const qIdx = memoryQueue.indexOf(ci);
-      if (qIdx >= 0) memoryQueue.splice(qIdx, 1);
-      memoryBoardState[ci] = 1;
-      memoryCorrectCount++;
-      memoryStreak++;
-      if (memoryStreak > memoryBestStreak) memoryBestStreak = memoryStreak;
-      memorySelectedCi = -1;
+    const hits = [];
+    const wrongPicks = [];
+    const missed = [];
+    for (const ci of memorySelectedSet) {
+      if (truthSet.has(ci)) hits.push(ci);
+      else wrongPicks.push(ci);
+    }
+    for (const ci of truthCells) {
+      if (!memorySelectedSet.has(ci)) missed.push(ci);
+    }
+
+    memorySelectedSet.clear();
+    memoryCorrectCount += hits.length;
+    memoryWrongPicksTotal += wrongPicks.length;
+
+    if (wrongPicks.length === 0 && missed.length === 0) {
+      for (const ci of hits) memoryBoardState[ci] = 1;
+      memoryPerfectRounds++;
       playMoveSfx('move');
-      setMemoryFeedback(`Tepat! ${targetVal} ada di ${coord}.`, 'ok');
+      const msg = truthCells.length === 1
+        ? `Tepat! ${targetVal} ada di ${fmtCiList(hits)}.`
+        : `Sempurna! Semua ${truthCells.length} kotak ${targetVal} tepat (${fmtCiList(hits)}).`;
+      setMemoryFeedback(msg, 'ok');
 
-      if (memoryQueue.length === 0) {
+      if (memoryNumQueue.length === 0) {
         finishMemorySession();
       } else {
         renderMemoryUI();
         memoryNextTimer = setTimeout(() => {
           memoryNextTimer = null;
           if (memoryPhase === 'pick') setMemoryFeedback('', '');
-        }, 700);
+        }, 900);
       }
     } else {
-      // Wrong guess: pick the nearest remaining copy of targetVal to reveal
-      let bestIdx = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i < memoryQueue.length; i++) {
-        const qci = memoryQueue[i];
-        const qr = Math.floor(qci / 9), qc = qci % 9;
-        if (BOARD_DATA[qr][qc] !== targetVal) continue;
-        const d = Math.abs(qr - r) + Math.abs(qc - c);
-        if (d < bestDist) { bestDist = d; bestIdx = i; }
-      }
-      const revealCi = memoryQueue.splice(bestIdx, 1)[0];
-      const rr = Math.floor(revealCi / 9), rc = revealCi % 9;
-      const revealCoord = fmtCoord(rr, rc);
-      const othersLeft = countMemoryRemainingCopies(targetVal);
-
-      memoryStreak = 0;
-      memoryWrongCi = ci;
-      memoryRevealCi = revealCi;
-      memorySelectedCi = -1;
+      memoryReviewVal = targetVal;
+      memoryHitSet = new Set(hits);
+      memoryWrongSet = new Set(wrongPicks);
+      memoryRevealSet = new Set(missed);
       memoryPhase = 'wrong';
       playMoveSfx('pass');
-      const extra = othersLeft > 0 ? ` (masih ada ${othersLeft} kotak ${targetVal} lain)` : '';
-      setMemoryFeedback(`Belum tepat. ${coord} bukan ${targetVal}. Letaknya di ${revealCoord}${extra}.`, 'bad');
+      const parts = [];
+      if (hits.length === 0) {
+        parts.push(`Belum ada yang tepat (${wrongPicks.length} salah pilih).`);
+      } else if (missed.length === 0) {
+        parts.push(`Semua ${truthCells.length} kotak ketemu, tapi ada ${wrongPicks.length} pilihan salah.`);
+      } else {
+        parts.push(`Benar ${hits.length}/${truthCells.length}` + (wrongPicks.length > 0 ? `, salah pilih ${wrongPicks.length}.` : '.'));
+      }
+      if (missed.length > 0) {
+        parts.push(`Seharusnya di: ${fmtCiList(missed)}.`);
+      }
+      setMemoryFeedback(parts.join(' '), 'bad');
       renderMemoryUI();
     }
   }
 
   function nextMemoryPrompt() {
     if (memoryPhase !== 'wrong') return;
-    if (memoryRevealCi >= 0 && memoryBoardState) {
-      memoryBoardState[memoryRevealCi] = 2;
+    if (memoryBoardState) {
+      for (const ci of memoryHitSet) memoryBoardState[ci] = 1;
+      for (const ci of memoryRevealSet) memoryBoardState[ci] = 2;
     }
-    memoryWrongCi = -1;
-    memoryRevealCi = -1;
+    memoryHitSet.clear();
+    memoryWrongSet.clear();
+    memoryRevealSet.clear();
+    memoryReviewVal = null;
     setMemoryFeedback('', '');
-    if (memoryQueue.length === 0) {
+    if (memoryNumQueue.length === 0) {
       finishMemorySession();
     } else {
       memoryPhase = 'pick';
@@ -5914,16 +5942,19 @@
     pauseMemoryTimer();
     memoryPhase = 'done';
     const ms = getMemoryElapsedMs();
-    saveMemoryBest(memoryCorrectCount, ms);
-    const pct = Math.round((memoryCorrectCount / 81) * 100);
+    saveMemoryBest(memoryCorrectCount, memoryWrongPicksTotal, ms);
+    const acc = computeMemoryAccuracy(memoryCorrectCount, 81, memoryWrongPicksTotal);
     playMoveSfx('win');
-    setMemoryFeedback(`Selesai! Benar ${memoryCorrectCount} / 81 (${pct}%), beruntun terbaik ${memoryBestStreak}, waktu ${formatMemoryTime(ms)}.`, 'ok');
+    setMemoryFeedback(`Selesai! ${memoryCorrectCount}/81 benar, ${memoryWrongPicksTotal} salah pilih (${acc}%), ${memoryPerfectRounds}/${memoryTotalUnique} angka sempurna, waktu ${formatMemoryTime(ms)}.`, 'ok');
     renderMemoryUI();
   }
 
   function renderMemoryUI() {
     const targetVal = getMemoryCurrentTargetVal();
-    const filled = 81 - memoryQueue.length - (memoryPhase === 'wrong' ? 1 : 0);
+    let filled = 0;
+    if (memoryBoardState) {
+      for (let i = 0; i < 81; i++) if (memoryBoardState[i] !== 0) filled++;
+    }
 
     for (let ci = 0; ci < memoryCellEls.length; ci++) {
       const btn = memoryCellEls[ci];
@@ -5932,15 +5963,15 @@
       const st = memoryBoardState ? memoryBoardState[ci] : 0;
       btn.classList.remove('mem-selected', 'mem-correct', 'mem-missed', 'mem-wrong', 'mem-reveal');
 
-      if (ci === memoryWrongCi) {
+      if (memoryWrongSet.has(ci)) {
         btn.classList.add('mem-wrong');
         btn.textContent = '×';
         btn.disabled = true;
-      } else if (ci === memoryRevealCi) {
+      } else if (memoryRevealSet.has(ci)) {
         btn.classList.add('mem-reveal');
         btn.textContent = String(val);
         btn.disabled = true;
-      } else if (st === 1) {
+      } else if (memoryHitSet.has(ci) || st === 1) {
         btn.classList.add('mem-correct');
         btn.textContent = String(val);
         btn.disabled = true;
@@ -5948,7 +5979,7 @@
         btn.classList.add('mem-missed');
         btn.textContent = String(val);
         btn.disabled = true;
-      } else if (ci === memorySelectedCi && memoryPhase === 'pick') {
+      } else if (memoryPhase === 'pick' && memorySelectedSet.has(ci)) {
         btn.classList.add('mem-selected');
         btn.textContent = targetVal !== null ? String(targetVal) : '';
         btn.disabled = false;
@@ -5963,6 +5994,7 @@
     const hintEl = document.getElementById('mem-selection-hint');
     const btnConfirm = document.getElementById('btn-mem-confirm');
     const btnNext = document.getElementById('btn-mem-next');
+    const btnClear = document.getElementById('btn-mem-clear');
 
     if (memoryPhase === 'done') {
       if (numEl) numEl.textContent = '81 / 81';
@@ -5970,42 +6002,44 @@
       if (hintEl) hintEl.textContent = 'Semua kotak papan sudah terisi.';
       if (btnConfirm) { btnConfirm.classList.add('hidden'); btnConfirm.disabled = true; }
       if (btnNext) btnNext.classList.add('hidden');
+      if (btnClear) btnClear.classList.add('hidden');
     } else if (memoryPhase === 'wrong') {
-      const shownVal = memoryRevealCi >= 0 ? BOARD_DATA[Math.floor(memoryRevealCi / 9)][memoryRevealCi % 9] : targetVal;
-      if (numEl) numEl.textContent = shownVal !== null ? String(shownVal) : '-';
+      if (numEl) numEl.textContent = memoryReviewVal !== null ? String(memoryReviewVal) : '-';
       if (badgeEl) badgeEl.textContent = 'Koreksi';
-      if (hintEl) hintEl.textContent = 'Perhatikan kotak hijau, lalu tekan Lanjut.';
+      if (hintEl) hintEl.textContent = 'Merah = salah pilih, hijau terang = posisi yang terlewat.';
       if (btnConfirm) { btnConfirm.classList.add('hidden'); btnConfirm.disabled = true; }
       if (btnNext) btnNext.classList.remove('hidden');
+      if (btnClear) btnClear.classList.add('hidden');
     } else {
+      const doneNums = memoryTotalUnique - memoryNumQueue.length;
       if (numEl) numEl.textContent = targetVal !== null ? String(targetVal) : '-';
-      if (badgeEl && targetVal !== null) {
-        const total = countMemoryTotalCopies(targetVal);
-        const rem = countMemoryRemainingCopies(targetVal);
-        badgeEl.textContent = total === 1 ? 'Unik · 1 kotak' : `Sisa ${rem} dari ${total}`;
-      }
+      if (badgeEl) badgeEl.textContent = `Angka ${doneNums + 1} / ${memoryTotalUnique}`;
+      const selCount = memorySelectedSet.size;
       if (hintEl) {
-        if (memorySelectedCi >= 0) {
-          const sr = Math.floor(memorySelectedCi / 9), sc = memorySelectedCi % 9;
-          hintEl.textContent = `Pilihanmu: ${fmtCoord(sr, sc)}. Klik Konfirmasi untuk mengunci.`;
-        } else {
-          hintEl.textContent = 'Pilih satu kotak kosong di papan.';
-        }
+        hintEl.textContent = selCount > 0
+          ? `Dipilih: ${selCount} kotak. Tandai semua posisi ${targetVal}, lalu klik Konfirmasi.`
+          : `Klik semua kotak kosong yang berisi ${targetVal} (bisa pilih lebih dari satu).`;
       }
-      if (btnConfirm) { btnConfirm.classList.remove('hidden'); btnConfirm.disabled = memorySelectedCi < 0; }
+      if (btnConfirm) {
+        btnConfirm.classList.remove('hidden');
+        btnConfirm.disabled = selCount === 0;
+        btnConfirm.textContent = selCount > 0 ? `Konfirmasi (${selCount})` : 'Konfirmasi';
+      }
       if (btnNext) btnNext.classList.add('hidden');
+      if (btnClear) btnClear.classList.toggle('hidden', selCount === 0);
     }
 
     const pEl = document.getElementById('mem-stat-progress');
     const cEl = document.getElementById('mem-stat-correct');
-    const sEl = document.getElementById('mem-stat-streak');
+    const wEl = document.getElementById('mem-stat-wrong');
     const tEl = document.getElementById('mem-stat-time');
     const fEl = document.getElementById('mem-bar-fill');
+    const displayedFilled = filled + (memoryPhase === 'wrong' ? (memoryHitSet.size + memoryRevealSet.size) : 0);
     if (pEl) pEl.textContent = `${filled} / 81`;
-    if (cEl) cEl.textContent = filled > 0 ? `${memoryCorrectCount} (${Math.round((memoryCorrectCount / filled) * 100)}%)` : '0';
-    if (sEl) sEl.textContent = String(memoryStreak);
+    if (cEl) cEl.textContent = String(memoryCorrectCount);
+    if (wEl) wEl.textContent = String(memoryWrongPicksTotal);
     if (tEl) tEl.textContent = formatMemoryTime(getMemoryElapsedMs());
-    if (fEl) fEl.style.width = `${Math.round((filled / 81) * 100)}%`;
+    if (fEl) fEl.style.width = `${Math.round((displayedFilled / 81) * 100)}%`;
     renderMemoryBestLine();
   }
 
@@ -7874,7 +7908,7 @@
         onDrillFactorClicked(parseInt(e.key, 10));
       } else if (activeTrainingTab === 'memory' && e.key === 'Enter') {
         e.preventDefault();
-        if (memoryPhase === 'pick' && memorySelectedCi >= 0) confirmMemoryGuess();
+        if (memoryPhase === 'pick' && memorySelectedSet.size > 0) confirmMemoryGuess();
         else if (memoryPhase === 'wrong') nextMemoryPrompt();
       }
       return;
@@ -8578,6 +8612,7 @@
     proceedCoachWarning,
     setTrainingTab,
     setMemoryOrder,
+    clearMemorySelection,
     confirmMemoryGuess,
     nextMemoryPrompt,
     restartMemorySession,

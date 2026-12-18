@@ -1702,7 +1702,8 @@ button:disabled {
   width: 100%;
   aspect-ratio: 1 / 1;
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
   gap: 4px;
   padding: 6px;
   background: var(--bg-subtle);
@@ -6010,12 +6011,19 @@ a.btn {
 
 .mem-cell {
   padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  line-height: 1;
+  box-sizing: border-box;
   font-size: 12px;
   font-weight: 700;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--ink);
-  transition: background-color 110ms ease, border-color 110ms ease, transform 90ms ease;
+  transition: background-color 110ms ease, border-color 110ms ease;
 }
 
 .mem-cell:not(:disabled):hover {
@@ -6025,9 +6033,9 @@ a.btn {
 
 .mem-cell.mem-selected {
   background: var(--accent-soft);
-  border: 2px solid var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
-  transform: scale(1.03);
   z-index: 3;
 }
 

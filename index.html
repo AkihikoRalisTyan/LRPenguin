@@ -1177,6 +1177,7 @@
                 <div class="mem-actions">
                   <button id="btn-mem-confirm" class="btn btn-accent" style="flex:1;" onclick="confirmMemoryGuess()" disabled>Konfirmasi</button>
                   <button id="btn-mem-next" class="btn btn-primary hidden" style="flex:1;" onclick="nextMemoryPrompt()">Lanjut</button>
+                  <button id="btn-mem-clear" class="btn btn-outline hidden" onclick="clearMemorySelection()">Batal Pilih</button>
                   <button class="btn btn-outline" onclick="restartMemorySession()">Ulang</button>
                 </div>
               </div>
@@ -1191,8 +1192,8 @@
                   <div id="mem-stat-correct" class="hm-stat-v mono">0</div>
                 </div>
                 <div class="hm-stat-tile">
-                  <div class="hm-stat-k">Beruntun</div>
-                  <div id="mem-stat-streak" class="hm-stat-v mono">0</div>
+                  <div class="hm-stat-k">Salah</div>
+                  <div id="mem-stat-wrong" class="hm-stat-v mono">0</div>
                 </div>
                 <div class="hm-stat-tile">
                   <div class="hm-stat-k">Waktu</div>
