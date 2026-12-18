@@ -4230,3 +4230,110 @@ button:disabled {
   border-color: var(--danger);
   color: var(--danger);
 }
+
+/* ==========================================================================
+   Chess.com-Style Quality Icons, Clickable Counts & Full-Column Graph Hitbox
+   ========================================================================== */
+
+.q-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 99px;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-right: 7px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.q-ico.q-sm {
+  width: 15px;
+  height: 15px;
+  font-size: 8.5px;
+  margin-right: 5px;
+}
+
+.q-label-cell {
+  cursor: pointer;
+  transition: color 100ms ease;
+}
+
+.q-label-cell:hover {
+  color: var(--accent);
+}
+
+.quality-table td.q-count-active {
+  cursor: pointer;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+  transition: background 100ms ease, color 100ms ease;
+}
+
+.quality-table td.q-count-active:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.review-cell.is-active[data-q-sym] {
+  overflow: visible;
+  contain: layout style;
+}
+
+.review-cell.is-active[data-q-sym]::after {
+  content: attr(data-q-sym);
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 99px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-size: 8px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  border: 1.5px solid var(--surface);
+  z-index: 9;
+  pointer-events: none;
+}
+
+.review-cell.is-active[data-q-cls="brilliant"]::after { background: #0891b2; }
+.review-cell.is-active[data-q-cls="great"]::after { background: #2563eb; }
+.review-cell.is-active[data-q-cls="best"]::after { background: #1f6f54; }
+.review-cell.is-active[data-q-cls="excellent"]::after { background: #0d9488; }
+.review-cell.is-active[data-q-cls="inaccuracy"]::after { background: #d97706; }
+.review-cell.is-active[data-q-cls="blunder"]::after { background: #dc2626; }
+.review-cell.is-active[data-q-cls="pass"]::after { background: #ea580c; }
+
+@media (max-width: 640px) {
+  .review-cell.is-active[data-q-sym]::after {
+    width: 12px;
+    height: 12px;
+    font-size: 6.5px;
+    top: -3px;
+    right: -3px;
+    border-width: 1px;
+  }
+}
+
+.mg-col-hl {
+  opacity: 0;
+  transition: opacity 90ms ease;
+}
+
+.mg-hit:hover .mg-col-hl {
+  opacity: 0.14;
+}

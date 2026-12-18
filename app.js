@@ -3741,6 +3741,45 @@
     openHistoryModal(backTab);
   }
 
+  const QUALITY_GLYPHS = {
+    brilliant: { sym: '!!', color: '#0891b2' },
+    great: { sym: '!', color: '#2563eb' },
+    best: { sym: '★', color: '#1f6f54' },
+    excellent: { sym: '✓', color: '#0d9488' },
+    good: { sym: '•', color: '#78716c' },
+    inaccuracy: { sym: '?!', color: '#d97706' },
+    blunder: { sym: '??', color: '#dc2626' },
+    pass: { sym: '×', color: '#ea580c' }
+  };
+  let lastQualityJump = { key: null, idx: -1 };
+
+  function jumpToQualityMove(cls, side = 'any') {
+    if (!currentReviewMatch || !Array.isArray(currentReviewMatch.moves)) return;
+    const matches = [];
+    for (let i = 0; i < currentReviewMatch.moves.length; i++) {
+      const m = currentReviewMatch.moves[i];
+      if (!m || (m.classification || 'good') !== cls) continue;
+      if (side === 'red' && m.player !== RED) continue;
+      if (side === 'yellow' && m.player !== YELLOW) continue;
+      matches.push(i);
+    }
+    if (matches.length === 0) {
+      showToast('Tidak ada langkah dengan kategori itu.');
+      return;
+    }
+    const key = `${currentReviewMatch.id}_${cls}_${side}`;
+    let pos = 0;
+    if (lastQualityJump.key === key && lastQualityJump.idx >= 0) {
+      pos = (lastQualityJump.idx + 1) % matches.length;
+    }
+    lastQualityJump = { key, idx: pos };
+    const targetStep = matches[pos];
+    startMoveReview(targetStep);
+    const m = currentReviewMatch.moves[targetStep];
+    const sideTxt = m.player === RED ? 'Merah' : 'Kuning';
+    showToast(`${m.label || cls} ${sideTxt} (${pos + 1}/${matches.length}) · Giliran ${targetStep + 1}`);
+  }
+
   function refreshReviewStatsUI(match) {
     const redAcc = match.analysis ? match.analysis.redAccuracy : '-';
     const yelAcc = match.analysis ? match.analysis.yellowAccuracy : '-';
@@ -3752,8 +3791,20 @@
     const q = match.analysis && match.analysis.qualityCounts;
     if (q) {
       ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'blunder', 'pass'].forEach(k => {
-        document.getElementById(`count-${k}-red`).textContent = q.red[k] || 0;
-        document.getElementById(`count-${k}-yellow`).textContent = q.yellow[k] || 0;
+        const rv = q.red[k] || 0;
+        const yv = q.yellow[k] || 0;
+        const rEl = document.getElementById(`count-${k}-red`);
+        const yEl = document.getElementById(`count-${k}-yellow`);
+        if (rEl) {
+          rEl.textContent = rv;
+          rEl.classList.toggle('q-count-active', rv > 0);
+          rEl.title = rv > 0 ? 'Klik untuk langsung lihat di papan' : '';
+        }
+        if (yEl) {
+          yEl.textContent = yv;
+          yEl.classList.toggle('q-count-active', yv > 0);
+          yEl.title = yv > 0 ? 'Klik untuk langsung lihat di papan' : '';
+        }
       });
     }
     document.getElementById('coach-summary-msg').textContent = (match.analysis && match.analysis.coachSummary) || match.reason;
@@ -3769,6 +3820,7 @@
     if (!match) { showToast('Laga tidak ditemukan.'); return; }
 
     currentReviewMatch = match;
+    lastQualityJump = { key: null, idx: -1 };
     initReviewBoardDOM();
 
     const isOly = Boolean(match.isOlympiad);
@@ -3855,7 +3907,7 @@
 
   function renderMomentumGraphSVG(moves, activeIndex) {
     if (!moves || moves.length === 0) return '';
-    const w = 360, h = 74, mid = h / 2, padX = 10, padY = 9;
+    const w = 360, h = 94, mid = h / 2, padX = 12, padY = 14;
     const pts = moves.map((m, i) => {
       const x = moves.length === 1 ? w / 2 : (i / (moves.length - 1)) * (w - padX * 2) + padX;
       const ev = typeof m.evalAfter === 'number' ? m.evalAfter : 0;
@@ -3869,32 +3921,47 @@
       : '';
     const activePt = pts.find(p => p.i === activeIndex);
     const activeLine = activePt
-      ? `<line x1="${activePt.x.toFixed(1)}" y1="2" x2="${activePt.x.toFixed(1)}" y2="${h - 2}" stroke="#1c1917" stroke-width="1" stroke-dasharray="2,2" opacity="0.45"/>`
+      ? `<line x1="${activePt.x.toFixed(1)}" y1="2" x2="${activePt.x.toFixed(1)}" y2="${h - 2}" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="2.5,2.5" opacity="0.6"/>`
       : '';
-    const dots = pts.map(p => {
+    const dots = pts.map((p, idx) => {
       const active = p.i === activeIndex;
       const cls = p.m.classification || 'good';
-      let fill = '#57534e';
-      let r = active ? 4.4 : 2.3;
-      if (cls === 'blunder') { fill = '#dc2626'; r = active ? 5 : 3.4; }
-      else if (cls === 'inaccuracy') { fill = '#d97706'; r = active ? 4.8 : 3.0; }
-      else if (cls === 'brilliant') { fill = '#0891b2'; r = active ? 5 : 3.4; }
-      else if (cls === 'best') { fill = '#1f6f54'; }
-      if (active) fill = '#1c1917';
+      const qMeta = QUALITY_GLYPHS[cls] || QUALITY_GLYPHS.good;
+      const showGlyph = (cls === 'blunder' || cls === 'inaccuracy' || cls === 'brilliant' || cls === 'great' || cls === 'pass');
+      const prevX = idx === 0 ? 0 : (pts[idx - 1].x + p.x) / 2;
+      const nextX = idx === pts.length - 1 ? w : (p.x + pts[idx + 1].x) / 2;
+      const colW = Math.max(8, nextX - prevX);
+
       const side = p.m.player === RED ? 'Merah' : 'Kuning';
       const desc = p.m.isSkippedTurn ? 'Lewat' : `${p.m.redFactor}×${p.m.yellowFactor}=${p.m.val}`;
       const lbl = p.m.label || 'Langkah';
-      const tip = escapeHtml(`G${p.i + 1} · ${side} ${desc} · ${lbl} · Eval ${formatEvalScore(p.ev)}`);
-      return `<g style="cursor:pointer" onclick="jumpReviewStep(${p.i})"><title>${tip}</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="8" fill="transparent"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="#ffffff" stroke-width="${active ? 1.5 : 0.9}"/></g>`;
+      const tip = escapeHtml(`G${p.i + 1} · ${side} ${desc} · ${lbl} (${qMeta.sym}) · Eval ${formatEvalScore(p.ev)}`);
+
+      let marker;
+      if (showGlyph) {
+        const r = active ? 8.8 : 7.4;
+        marker = `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${qMeta.color}" stroke="${active ? 'var(--ink)' : '#ffffff'}" stroke-width="${active ? 2 : 1.1}"/>
+          <text x="${p.x.toFixed(1)}" y="${(p.y + 2.8).toFixed(1)}" text-anchor="middle" font-size="${active ? 8.2 : 7.2}" font-weight="800" fill="#ffffff" font-family="system-ui,sans-serif" style="pointer-events:none">${qMeta.sym}</text>`;
+      } else {
+        const r = active ? 5.2 : 2.8;
+        marker = `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${active ? 'var(--ink)' : qMeta.color}" stroke="#ffffff" stroke-width="${active ? 1.8 : 0.9}"/>`;
+      }
+
+      return `<g class="mg-hit" style="cursor:pointer" onclick="jumpReviewStep(${p.i})">
+        <title>${tip}</title>
+        <rect class="mg-col-hl" x="${prevX.toFixed(1)}" y="0" width="${colW.toFixed(1)}" height="${h}" fill="var(--ink)"/>
+        <rect x="${prevX.toFixed(1)}" y="0" width="${colW.toFixed(1)}" height="${h}" fill="transparent"/>
+        ${marker}
+      </g>`;
     }).join('');
     return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
       <defs>
         <clipPath id="mg-clip-red"><rect x="0" y="0" width="${w}" height="${mid}"/></clipPath>
         <clipPath id="mg-clip-yel"><rect x="0" y="${mid}" width="${w}" height="${mid}"/></clipPath>
       </defs>
-      <rect x="0" y="0" width="${w}" height="${mid}" fill="#c83e2b" opacity="0.04"/>
-      <rect x="0" y="${mid}" width="${w}" height="${mid}" fill="#eab308" opacity="0.05"/>
-      ${areaD ? `<path d="${areaD}" fill="#c83e2b" opacity="0.18" clip-path="url(#mg-clip-red)"/><path d="${areaD}" fill="#eab308" opacity="0.24" clip-path="url(#mg-clip-yel)"/>` : ''}
+      <rect x="0" y="0" width="${w}" height="${mid}" fill="#c83e2b" opacity="0.06"/>
+      <rect x="0" y="${mid}" width="${w}" height="${mid}" fill="#eab308" opacity="0.07"/>
+      ${areaD ? `<path d="${areaD}" fill="#c83e2b" opacity="0.20" clip-path="url(#mg-clip-red)"/><path d="${areaD}" fill="#eab308" opacity="0.26" clip-path="url(#mg-clip-yel)"/>` : ''}
       <line x1="0" y1="${mid}" x2="${w}" y2="${mid}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3,3"/>
       ${activeLine}
       <path d="${lineD}" fill="none" stroke="var(--ink-secondary)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -3906,9 +3973,10 @@
     const list = document.getElementById('review-moves-list');
     if (!currentReviewMatch || !currentReviewMatch.moves) { list.innerHTML = ''; return; }
     list.innerHTML = currentReviewMatch.moves.map((m, idx) => {
-      const dotCls = `q-${m.classification || 'good'}`;
+      const cls = m.classification || 'good';
+      const qMeta = QUALITY_GLYPHS[cls] || QUALITY_GLYPHS.good;
       const desc = m.isSkippedTurn ? 'Lewat / Habis' : `[${m.r + 1},${m.c + 1}] · ${m.val} (${m.redFactor}×${m.yellowFactor})`;
-      return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})" onmouseenter="showMoveRowHover(event, ${idx})" onmouseleave="hidePVHover()"><span><span class="q-dot ${dotCls}"></span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
+      return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})" onmouseenter="showMoveRowHover(event, ${idx})" onmouseleave="hidePVHover()"><span><span class="q-ico q-sm q-${cls}">${qMeta.sym}</span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
     }).join('');
   }
 
@@ -3996,7 +4064,21 @@
         else if (revRun3.yel3Set.has(key)) cls += ' is-run3-yellow';
       }
 
-      if (move && move.r === r && move.c === c) cls += ' is-active';
+      if (move && move.r === r && move.c === c) {
+        cls += ' is-active';
+        const qCls = move.classification || 'good';
+        const qMeta = QUALITY_GLYPHS[qCls];
+        if (qMeta && qCls !== 'good' && move.label !== 'Menganalisis...') {
+          cell.dataset.qSym = qMeta.sym;
+          cell.dataset.qCls = qCls;
+        } else {
+          delete cell.dataset.qSym;
+          delete cell.dataset.qCls;
+        }
+      } else {
+        delete cell.dataset.qSym;
+        delete cell.dataset.qCls;
+      }
 
       const directF = (!isTerminal && p === EMPTY && nextCurFac && nextOppFac)
         ? getDirectFactorForCell(r, c, gridToShow, nextCurFac, nextOppFac)
@@ -4069,8 +4151,11 @@
 
     if (move) {
       const qCls = move.classification || 'good';
+      const qMeta = QUALITY_GLYPHS[qCls];
       badgeEl.className = `badge-pill q-pill-${qCls}`;
-      badgeEl.textContent = move.label || 'Langkah';
+      badgeEl.textContent = (qMeta && qCls !== 'good' && move.label !== 'Menganalisis...')
+        ? `${qMeta.sym} ${move.label || 'Langkah'}`
+        : (move.label || 'Langkah');
       document.getElementById('stepper-turn-title').textContent = `Giliran ${turnNum} · ${move.playerName}`;
       document.getElementById('stepper-commentary').textContent = move.commentary || '';
 
@@ -4145,7 +4230,9 @@
     drawReviewBoardOverlay(overlayOpts);
     document.getElementById('review-graph-container').innerHTML = renderMomentumGraphSVG(moves, currentReviewStep);
     document.querySelectorAll('#review-moves-list .move-row').forEach(row => {
-      row.classList.toggle('active', parseInt(row.dataset.step, 10) === currentReviewStep);
+      const isAct = parseInt(row.dataset.step, 10) === currentReviewStep;
+      row.classList.toggle('active', isAct);
+      if (isAct && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
     });
   }
 
@@ -4516,7 +4603,10 @@
       if (whatIfCurrentBest && whatIfCurrentBest.r === r && whatIfCurrentBest.c === c && p === EMPTY && targetProd === null) {
         cls += ' is-recommended';
       }
+
       cell.className = cls;
+      delete cell.dataset.qSym;
+      delete cell.dataset.qCls;
     }
 
     for (let i = 0; i < reviewFactorBtns.length; i++) {
@@ -6935,6 +7025,7 @@
     startMoveReview,
     stepReview,
     jumpReviewStep,
+    jumpToQualityMove,
     toggleReviewRun3Highlight,
     jumpNextKeyMoment,
     continueReviewVsBot,

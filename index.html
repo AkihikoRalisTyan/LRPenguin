@@ -612,7 +612,7 @@
                   <span style="color:var(--yellow-deep);">Bawah: Kuning</span>
                 </span>
               </div>
-              <div id="review-graph-container" style="height:74px; width:100%;"></div>
+              <div id="review-graph-container" style="height:94px; width:100%;"></div>
             </div>
 
             <!-- Tab Ringkasan -->
@@ -643,14 +643,14 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr><td><span class="q-dot q-brilliant"></span>Menang</td><td id="count-brilliant-red">0</td><td id="count-brilliant-yellow">0</td></tr>
-                    <tr><td><span class="q-dot q-great"></span>Tajam</td><td id="count-great-red">0</td><td id="count-great-yellow">0</td></tr>
-                    <tr><td><span class="q-dot q-best"></span>Terbaik</td><td id="count-best-red">0</td><td id="count-best-yellow">0</td></tr>
-                    <tr><td><span class="q-dot q-excellent"></span>Bagus</td><td id="count-excellent-red">0</td><td id="count-excellent-yellow">0</td></tr>
-                    <tr><td><span class="q-dot q-good"></span>Wajar</td><td id="count-good-red">0</td><td id="count-good-yellow">0</td></tr>
-                    <tr><td><span class="q-dot q-inaccuracy"></span>Kurang Tepat</td><td id="count-inaccuracy-red">0</td><td id="count-inaccuracy-yellow">0</td></tr>
-                    <tr><td><span class="q-dot q-blunder"></span>Blunder</td><td id="count-blunder-red">0</td><td id="count-blunder-yellow">0</td></tr>
-                    <tr><td><span class="q-dot q-pass"></span>Lewat / Habis</td><td id="count-pass-red">0</td><td id="count-pass-yellow">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('brilliant','any')"><span class="q-ico q-brilliant">!!</span>Menang</td><td id="count-brilliant-red" onclick="jumpToQualityMove('brilliant','red')">0</td><td id="count-brilliant-yellow" onclick="jumpToQualityMove('brilliant','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('great','any')"><span class="q-ico q-great">!</span>Tajam</td><td id="count-great-red" onclick="jumpToQualityMove('great','red')">0</td><td id="count-great-yellow" onclick="jumpToQualityMove('great','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('best','any')"><span class="q-ico q-best">★</span>Terbaik</td><td id="count-best-red" onclick="jumpToQualityMove('best','red')">0</td><td id="count-best-yellow" onclick="jumpToQualityMove('best','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('excellent','any')"><span class="q-ico q-excellent">✓</span>Bagus</td><td id="count-excellent-red" onclick="jumpToQualityMove('excellent','red')">0</td><td id="count-excellent-yellow" onclick="jumpToQualityMove('excellent','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('good','any')"><span class="q-ico q-good">•</span>Wajar</td><td id="count-good-red" onclick="jumpToQualityMove('good','red')">0</td><td id="count-good-yellow" onclick="jumpToQualityMove('good','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('inaccuracy','any')"><span class="q-ico q-inaccuracy">?!</span>Kurang Tepat</td><td id="count-inaccuracy-red" onclick="jumpToQualityMove('inaccuracy','red')">0</td><td id="count-inaccuracy-yellow" onclick="jumpToQualityMove('inaccuracy','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('blunder','any')"><span class="q-ico q-blunder">??</span>Blunder</td><td id="count-blunder-red" onclick="jumpToQualityMove('blunder','red')">0</td><td id="count-blunder-yellow" onclick="jumpToQualityMove('blunder','yellow')">0</td></tr>
+                    <tr><td class="q-label-cell" onclick="jumpToQualityMove('pass','any')"><span class="q-ico q-pass">×</span>Lewat / Habis</td><td id="count-pass-red" onclick="jumpToQualityMove('pass','red')">0</td><td id="count-pass-yellow" onclick="jumpToQualityMove('pass','yellow')">0</td></tr>
                   </tbody>
                 </table>
               </div>
