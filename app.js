@@ -271,7 +271,7 @@
   function formatPV(pv) {
     if (!pv || pv.length === 0) return '';
     return 'Lanjutan: ' + pv.slice(0, 5).map(m =>
-      `${m.player === RED ? 'M' : 'K'} ${m.factor}→[${m.r + 1},${m.c + 1}](${m.product})`
+      `${m.player === RED ? 'M' : 'K'} ${m.factor}→${fmtCoord(m.r, m.c)}(${m.product})`
     ).join(' · ');
   }
 
@@ -306,6 +306,12 @@
     if (evRed >= 750000) return 96;
     if (evRed <= -750000) return 4;
     return Math.max(5, Math.min(95, 50 + Math.tanh(evRed / 7500) * 44));
+  }
+
+  const COORD_FILES = 'ABCDEFGHI';
+  function fmtCoord(r, c) {
+    if (typeof r !== 'number' || typeof c !== 'number' || c < 0 || c > 8 || r < 0 || r > 8) return '-';
+    return `${COORD_FILES[c]}${r + 1}`;
   }
 
   function normalizeBestMove(res) {
@@ -392,7 +398,7 @@
 
     const win = check4InARow(after);
     if (win && win.winner === player) {
-      return { summary: `Menang langsung 4 beruntun di [${r + 1},${c + 1}] (${val}).`, targetGap: null, refuteCell: null };
+      return { summary: `Menang langsung 4 beruntun di ${fmtCoord(r, c)} (${val}).`, targetGap: null, refuteCell: null };
     }
 
     const r3After = countRuns(after, RED, 3);
@@ -437,7 +443,7 @@
         const wc = wci % 9;
         refuteCell = { r: wr, c: wc, factor: wf, val: BOARD_DATA[wr][wc] };
         return {
-          summary: `Membuka menang instan lawan: faktor ${wf} × ${factor} = ${BOARD_DATA[wr][wc]} di [${wr + 1},${wc + 1}].`,
+          summary: `Membuka menang instan lawan: faktor ${wf} × ${factor} = ${BOARD_DATA[wr][wc]} di ${fmtCoord(wr, wc)}.`,
           targetGap: null,
           refuteCell
         };
@@ -448,7 +454,7 @@
     let targetGap = null;
 
     if (blocked) {
-      parts.push(`Menutup celah menang lawan di [${r + 1},${c + 1}] (${val})`);
+      parts.push(`Menutup celah menang lawan di ${fmtCoord(r, c)} (${val})`);
     }
 
     const oppThreatsAfter = getThreatLines(after, opp);
@@ -481,11 +487,11 @@
     }
     if (newUniqueGaps.length >= 2) {
       const g1 = newUniqueGaps[0], g2 = newUniqueGaps[1];
-      parts.push(`membuat garpu 2 ancaman ke ${g1.gapVal} [${g1.gap.r + 1},${g1.gap.c + 1}] dan ${g2.gapVal} [${g2.gap.r + 1},${g2.gap.c + 1}]`);
+      parts.push(`membuat garpu 2 ancaman ke ${g1.gapVal} ${fmtCoord(g1.gap.r, g1.gap.c)} dan ${g2.gapVal} ${fmtCoord(g2.gap.r, g2.gap.c)}`);
       if (!targetGap) targetGap = { r: g1.gap.r, c: g1.gap.c };
     } else if (newUniqueGaps.length === 1) {
       const g = newUniqueGaps[0];
-      parts.push(`membuka ancaman 4 beruntun ke ${g.gapVal} di [${g.gap.r + 1},${g.gap.c + 1}]`);
+      parts.push(`membuka ancaman 4 beruntun ke ${g.gapVal} di ${fmtCoord(g.gap.r, g.gap.c)}`);
       if (!targetGap) targetGap = { r: g.gap.r, c: g.gap.c };
     }
 
@@ -516,7 +522,7 @@
       const sideCls = m.player === RED ? 'pv-pill-red' : 'pv-pill-yellow';
       const sideTxt = m.player === RED ? 'M' : 'K';
       const prod = m.product || BOARD_DATA[m.r][m.c];
-      return `<button type="button" class="pv-pill ${sideCls}" onclick="previewReviewPV('${source}', ${i})" onmouseenter="showPVHover(event, '${source}', ${i})" onmouseleave="hidePVHover()" onfocus="showPVHover(event, '${source}', ${i})" onblur="hidePVHover()" title="Arahkan kursor untuk intip papan, klik untuk mainkan">${i + 1}. ${sideTxt} ${m.factor}→${prod} [${m.r + 1},${m.c + 1}]</button>`;
+      return `<button type="button" class="pv-pill ${sideCls}" onclick="previewReviewPV('${source}', ${i})" onmouseenter="showPVHover(event, '${source}', ${i})" onmouseleave="hidePVHover()" onfocus="showPVHover(event, '${source}', ${i})" onblur="hidePVHover()" title="Arahkan kursor untuk intip papan, klik untuk mainkan">${i + 1}. ${sideTxt} ${m.factor}→${prod} ${fmtCoord(m.r, m.c)}</button>`;
     }).join('');
   }
 
@@ -695,7 +701,7 @@
     if (!last) return;
     const sideTxt = last.side === RED ? 'Merah' : 'Kuning';
     const prod = last.product || BOARD_DATA[last.r][last.c];
-    const title = `${sideTxt} ${last.factor}→${prod} [${last.r + 1},${last.c + 1}]`;
+    const title = `${sideTxt} ${last.factor}→${prod} ${fmtCoord(last.r, last.c)}`;
     const anchor = evt && (evt.currentTarget || evt.target);
     renderMiniPopover(anchor, g, rf, yf, title, `G${last.turn}`, last.r, last.c, pvSet);
   }
@@ -706,7 +712,7 @@
     if (stepIdx === currentReviewStep && !isWhatIfMode) return;
     const m = currentReviewMatch.moves[stepIdx];
     const sideTxt = m.player === RED ? 'Merah' : 'Kuning';
-    const title = m.isSkippedTurn ? `${sideTxt} Lewat` : `${sideTxt} ${m.redFactor}×${m.yellowFactor}=${m.val} [${m.r + 1},${m.c + 1}]`;
+    const title = m.isSkippedTurn ? `${sideTxt} Lewat` : `${sideTxt} ${m.redFactor}×${m.yellowFactor}=${m.val} ${fmtCoord(m.r, m.c)}`;
     const anchor = evt && (evt.currentTarget || evt.target);
     renderMiniPopover(anchor, m.gridAfter, m.redFactor, m.yellowFactor, title, `G${m.turn || stepIdx + 1}`, m.r, m.c);
   }
@@ -1246,6 +1252,107 @@
     } catch (e) { /* noop */ }
   }
 
+  let sfxNoiseBuffer = null;
+  let lastSfxMs = 0;
+
+  function getSfxNoiseBuffer() {
+    if (sfxNoiseBuffer || !audioCtx) return sfxNoiseBuffer;
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.06));
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    sfxNoiseBuffer = buf;
+    return buf;
+  }
+
+  function playMoveSfx(kind = 'move', throttled = false) {
+    if (!isSoundEnabled) return;
+    const nowMs = Date.now();
+    if (throttled && nowMs - lastSfxMs < 45) return;
+    lastSfxMs = nowMs;
+    try {
+      initAudioContext();
+      if (!audioCtx || typeof audioCtx.createOscillator !== 'function') return;
+      const now = audioCtx.currentTime;
+
+      const addNoise = (freq, q, dur, vol, delay = 0) => {
+        if (typeof audioCtx.createBuffer !== 'function') return;
+        const buf = getSfxNoiseBuffer();
+        if (!buf) return;
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const flt = audioCtx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(freq, now + delay);
+        flt.Q.setValueAtTime(q, now + delay);
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(vol, now + delay);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+        src.connect(flt); flt.connect(g); g.connect(audioCtx.destination);
+        src.start(now + delay); src.stop(now + delay + dur + 0.01);
+      };
+
+      const addTone = (type, fStart, fEnd, dur, vol, delay = 0) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(fStart, now + delay);
+        if (fEnd !== fStart) osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), now + delay + dur);
+        g.gain.setValueAtTime(vol, now + delay);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now + delay); osc.stop(now + delay + dur + 0.01);
+      };
+
+      if (kind === 'win') {
+        addNoise(1100, 1.4, 0.032, 0.22);
+        addTone('triangle', 220, 95, 0.06, 0.18);
+        addTone('triangle', 523.25, 523.25, 0.22, 0.11, 0.04);
+        addTone('triangle', 659.25, 659.25, 0.24, 0.10, 0.10);
+        addTone('triangle', 783.99, 783.99, 0.28, 0.11, 0.16);
+      } else if (kind === 'threat') {
+        addNoise(1550, 1.8, 0.026, 0.26);
+        addTone('triangle', 310, 130, 0.055, 0.20);
+        addNoise(2100, 2.2, 0.018, 0.12, 0.022);
+        addTone('sine', 580, 420, 0.028, 0.06, 0.02);
+      } else if (kind === 'blunder') {
+        addNoise(520, 1.2, 0.032, 0.16);
+        addTone('triangle', 142, 62, 0.07, 0.20);
+      } else if (kind === 'pass') {
+        addNoise(680, 1.5, 0.02, 0.10);
+        addTone('sine', 240, 175, 0.035, 0.09);
+      } else if (kind === 'undo') {
+        addTone('sine', 260, 340, 0.028, 0.07);
+      } else {
+        addNoise(920, 1.5, 0.028, 0.20);
+        addTone('triangle', 188, 76, 0.052, 0.18);
+      }
+    } catch (e) { /* noop */ }
+  }
+
+  function playReviewMoveSfx(stepIdx, throttled = false) {
+    if (!currentReviewMatch || !Array.isArray(currentReviewMatch.moves)) return;
+    if (stepIdx < 0 || stepIdx >= currentReviewMatch.moves.length) {
+      playMoveSfx('undo', throttled);
+      return;
+    }
+    const m = currentReviewMatch.moves[stepIdx];
+    if (!m) return;
+    if (m.isSkippedTurn || m.r === null) { playMoveSfx('pass', throttled); return; }
+    if (m.classification === 'brilliant' || (m.gridAfter && check4InARow(m.gridAfter))) {
+      playMoveSfx('win', throttled);
+      return;
+    }
+    if (m.classification === 'blunder') { playMoveSfx('blunder', throttled); return; }
+    if (m.gridAfter && stepIdx > 0 && currentReviewMatch.moves[stepIdx - 1]?.gridAfter) {
+      const ebPrev = new EngineBoard(); ebPrev.loadFromMatrix(currentReviewMatch.moves[stepIdx - 1].gridAfter);
+      const ebCur = new EngineBoard(); ebCur.loadFromMatrix(m.gridAfter);
+      const gained3 = m.player === RED ? (ebCur.red3Runs > ebPrev.red3Runs) : (ebCur.yel3Runs > ebPrev.yel3Runs);
+      if (gained3) { playMoveSfx('threat', throttled); return; }
+    }
+    playMoveSfx('move', throttled);
+  }
+
   function playThreatCue() {
     if (!isSoundEnabled) return;
     playBeep(620, 0.06, 'sine');
@@ -1276,7 +1383,7 @@
     const colFrag = document.createDocumentFragment();
     const rowFrag = document.createDocumentFragment();
     for (let i = 1; i <= 9; i++) {
-      const cDiv = document.createElement('div'); cDiv.className = 'coord-label'; cDiv.textContent = i; colFrag.appendChild(cDiv);
+      const cDiv = document.createElement('div'); cDiv.className = 'coord-label'; cDiv.textContent = COORD_FILES[i - 1]; colFrag.appendChild(cDiv);
       const rDiv = document.createElement('div'); rDiv.className = 'coord-label'; rDiv.textContent = i; rowFrag.appendChild(rDiv);
     }
     colCoords.appendChild(colFrag);
@@ -1819,7 +1926,7 @@
   function applyAIMarker(r, c, player) {
     grid[r][c] = player;
     lastMoveCoord = { r, c };
-    playBeep(player === RED ? 750 : 880, 0.1, 'triangle');
+    playMoveSfx(check4InARow(grid) ? 'win' : 'move');
 
     if (player === RED) redMarksLeft--;
     else yellowMarksLeft--;
@@ -1906,7 +2013,7 @@
       coachHighlightCell = { r: w.r, c: w.c, kind: 'win' };
       banner.classList.add('is-win');
       titleEl.textContent = 'Peluang Menang Langsung Terlewat';
-      descEl.textContent = `Kamu bisa langsung menyusun deret empat lewat faktor ${w.factor} (angka ${w.prod} di kotak [${w.r + 1},${w.c + 1}]). Periksa kotak hijau di papan.`;
+      descEl.textContent = `Kamu bisa langsung menyusun deret empat lewat faktor ${w.factor} (angka ${w.prod} di kotak ${fmtCoord(w.r, w.c)}). Periksa kotak hijau di papan.`;
     } else if (safety.status === 'allows_win' && safety.oppWinMove) {
       const ow = safety.oppWinMove;
       const oppName = currentPlayer === RED ? 'Kuning' : 'Merah';
@@ -1917,9 +2024,9 @@
         ? ` Masih ada ${safety.safeFactorCount} pilihan faktor yang aman.`
         : '';
       if (action.type === 'factor') {
-        descEl.textContent = `Geser ke faktor ${action.num} membuat ${oppName} bisa langsung menang di kotak [${ow.r + 1},${ow.c + 1}] (angka ${ow.prod}, faktor ${ow.factor}).${hintSafe} Coba faktor lain yang memutus perkalian ${ow.prod}.`;
+        descEl.textContent = `Geser ke faktor ${action.num} membuat ${oppName} bisa langsung menang di kotak ${fmtCoord(ow.r, ow.c)} (angka ${ow.prod}, faktor ${ow.factor}).${hintSafe} Coba faktor lain yang memutus perkalian ${ow.prod}.`;
       } else {
-        descEl.textContent = `Kotak ini tetap membiarkan ${oppName} menang di kotak [${ow.r + 1},${ow.c + 1}] (angka ${ow.prod}, faktor ${ow.factor}). Cek kotak lain atau pilih faktor pemutus.`;
+        descEl.textContent = `Kotak ini tetap membiarkan ${oppName} menang di kotak ${fmtCoord(ow.r, ow.c)} (angka ${ow.prod}, faktor ${ow.factor}). Cek kotak lain atau pilih faktor pemutus.`;
       }
     }
     banner.classList.remove('hidden');
@@ -2084,7 +2191,7 @@
     }
     grid[r][c] = player;
     lastMoveCoord = { r, c };
-    playBeep(player === RED ? 750 : 880, 0.1, 'triangle');
+    playMoveSfx(check4InARow(grid) ? 'win' : 'move');
 
     if (player === RED) redMarksLeft--;
     else yellowMarksLeft--;
@@ -2498,7 +2605,7 @@
     const color = player === RED ? 'var(--red)' : 'var(--yellow-deep)';
     logEvent(
       `<span style="color:${color}; font-weight:700;">${name}</span> ` +
-      `<span class="mono">[${r + 1},${c + 1}]</span> · <strong>${product}</strong> ` +
+      `<span class="mono">${fmtCoord(r, c)}</span> · <strong>${product}</strong> ` +
       `<span class="mono" style="color:var(--ink-muted);">(${redFactor}×${yellowFactor})</span>`
     );
 
@@ -2800,7 +2907,7 @@
         m.classification = bi ? 'book' : (i === 0 ? 'best' : 'good');
         m.label = bi ? 'Buku' : (i === 0 ? 'Pembukaan' : 'Menganalisis...');
         if (bi) m.bookName = bi.name || '';
-        m.commentary = `Mengisi ${m.val} di [${m.r + 1},${m.c + 1}]. Menghitung kedalaman Apex...`;
+        m.commentary = `Mengisi ${m.val} di ${fmtCoord(m.r, m.c)}. Menghitung kedalaman Apex...`;
         qc[pKey][m.classification]++;
       }
       m.evalAfter = evaluatePositionForReview(m.gridAfter, m.redFactor, m.yellowFactor, m.player === RED ? YELLOW : RED, (m.turn || i + 1) + 1, 12, 12, (m.turn || i + 1) > 20);
@@ -2881,12 +2988,12 @@
           m.label = 'Buku';
           m.bookName = bi.name || '';
           m.accScore = 100;
-          m.commentary = `Langkah buku: ${bi.name}${bi.tier ? ` (Tier ${bi.tier})` : ''}. Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`;
+          m.commentary = `Langkah buku: ${bi.name}${bi.tier ? ` (Tier ${bi.tier})` : ''}. Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di ${fmtCoord(m.r, m.c)}.`;
         } else {
           m.classification = 'best';
           m.label = 'Pembukaan';
           m.bookName = '';
-          m.commentary = `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`;
+          m.commentary = `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di ${fmtCoord(m.r, m.c)}.`;
         }
       }
 
@@ -3102,7 +3209,7 @@
       ? { summary: `Menahan pion faktor tetap di ${curFacBefore} (+2 bobot, 1 pion hangus).`, refuteCell: null }
       : (prev
           ? describeMoveIntent(prev.gridAfter, player, curFacBefore, oppFacBefore, playedFactor, m.r, m.c, turn, redLeftAfter, yelLeftAfter, isOT)
-          : { summary: `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di [${m.r + 1},${m.c + 1}].`, refuteCell: null });
+          : { summary: `Membuka dengan ${m.val} (${m.redFactor}×${m.yellowFactor}) di ${fmtCoord(m.r, m.c)}.`, refuteCell: null });
     const bestInfo = (best && best.isStandingExploit)
       ? { summary: `Menahan pion tetap di faktor ${curFacBefore} (+2 bobot, 1 pion hangus) untuk menghindari jebakan lawan.` }
       : ((prev && best)
@@ -3127,12 +3234,12 @@
         m.commentary = `Langkah diam ini merugikan dan memberi ruang balik besar ke lawan. ${playedInfo.summary}`;
       }
     } else if (cls === 'brilliant') {
-      m.commentary = `Menyelesaikan deret empat di [${m.r + 1},${m.c + 1}] (${m.val}).`;
+      m.commentary = `Menyelesaikan deret empat di ${fmtCoord(m.r, m.c)} (${m.val}).`;
     } else if (cls === 'book' && bookInfo) {
       m.commentary = `Langkah buku${bookInfo.name ? ` (${bookInfo.name})` : ''}. ${bookInfo.note}. ${playedInfo.summary}`;
     } else if (cls === 'blunder') {
       if (turn === 19 && player === RED && effectiveEvalPlayed <= -750000 && nextBest) {
-        m.commentary = `Membiarkan lawan menang langsung tiebreak Giliran 20 lewat ${nextBest.factor}×${playedFactor}=${nextBest.val} di [${nextBest.r + 1},${nextBest.c + 1}].`;
+        m.commentary = `Membiarkan lawan menang langsung tiebreak Giliran 20 lewat ${nextBest.factor}×${playedFactor}=${nextBest.val} di ${fmtCoord(nextBest.r, nextBest.c)}.`;
       } else if (playedInfo.refuteCell) {
         m.commentary = `Kesalahan fatal. ${playedInfo.summary}`;
       } else if (evalBest >= 900000 && effectiveEvalPlayed < 750000) {
@@ -3151,7 +3258,7 @@
         ? `Sedikit longgar, meski masih unggul. ${playedInfo.summary}`
         : `Kurang tajam. ${playedInfo.summary}`;
     } else if (cls === 'great') {
-      const altTxt = secondBest ? ` (terbaik ke-2 ${secondBest.val} di [${secondBest.r + 1},${secondBest.c + 1}] turun ke ${formatEvalScore(secondEval)})` : '';
+      const altTxt = secondBest ? ` (terbaik ke-2 ${secondBest.val} di ${fmtCoord(secondBest.r, secondBest.c)} turun ke ${formatEvalScore(secondEval)})` : '';
       m.commentary = `Satu-satunya langkah kuat! Pilihan lain jauh lebih lemah${altTxt}. ${playedInfo.summary}`;
     } else if (cls === 'best') {
       m.commentary = matchedBest
@@ -3364,7 +3471,7 @@
     if (lblEl) lblEl.textContent = isWhatIfMode ? `Saran Simulasi (${sideLabel}):` : `Saran Sekarang (${sideLabel}):`;
     document.getElementById('stepper-best-move-text').textContent = mv.isStandingExploit
       ? `Tahan Pion / Diam (tetap di faktor ${curFac}, +2 bobot, 1 pion hangus)`
-      : `Faktor ${curFac}→${mv.factor} (${mv.factor}×${oppFac}=${mv.val}) di [${mv.r + 1},${mv.c + 1}]`;
+      : `Faktor ${curFac}→${mv.factor} (${mv.factor}×${oppFac}=${mv.val}) di ${fmtCoord(mv.r, mv.c)}`;
     document.getElementById('stepper-best-tag').textContent = `D${mv.depth}${isFinalStage ? '' : '+'}`;
 
     const intent = mv.isStandingExploit
@@ -3419,7 +3526,7 @@
   function normalizeOpeningKey(g) {
     if (g.rawMoves && g.rawMoves.length > 0) {
       const [, rf, yf, r, c] = g.rawMoves[0];
-      return `${rf * yf} di [${r + 1},${c + 1}]`;
+      return `${rf * yf} di ${fmtCoord(r, c)}`;
     }
     return g.openingLabel || '';
   }
@@ -4053,7 +4160,147 @@
   }
 
   // ── Analisis Laga & Simulasi Satu Klik ────────────────────────────────────
+  let graphScrubberBound = false;
+  let isGraphScrubbing = false;
+
+  function initGraphScrubber() {
+    if (graphScrubberBound) return;
+    const box = document.getElementById('review-graph-container');
+    if (!box) return;
+    graphScrubberBound = true;
+
+    const scrubAt = (clientX) => {
+      if (!currentReviewMatch || !Array.isArray(currentReviewMatch.moves) || currentReviewMatch.moves.length === 0) return;
+      const rect = box.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return;
+      const svgW = 360, svgH = 94, padX = 12;
+      const scale = Math.min(rect.width / svgW, rect.height / svgH);
+      const drawnW = svgW * scale;
+      const offsetX = rect.left + (rect.width - drawnW) / 2;
+      const padPx = padX * scale;
+      const innerW = Math.max(1, drawnW - 2 * padPx);
+      const t = Math.max(0, Math.min(1, (clientX - (offsetX + padPx)) / innerW));
+      const idx = Math.round(t * (currentReviewMatch.moves.length - 1));
+      if (isWhatIfMode) exitWhatIfMode(false);
+      if (idx !== currentReviewStep) {
+        renderReviewStep(idx, false);
+        playReviewMoveSfx(idx, true);
+      }
+    };
+
+    box.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      isGraphScrubbing = true;
+      if (typeof box.setPointerCapture === 'function') {
+        try { box.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      scrubAt(e.clientX);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!isGraphScrubbing) return;
+      scrubAt(e.clientX);
+    });
+    const endScrub = () => {
+      if (!isGraphScrubbing) return;
+      isGraphScrubbing = false;
+      if (currentReviewMatch) renderReviewStep(currentReviewStep, true);
+    };
+    box.addEventListener('pointerup', endScrub);
+    box.addEventListener('pointercancel', endScrub);
+  }
+
+  function renderReviewMoveStrip() {
+    const track = document.getElementById('review-move-strip-track');
+    const bar = document.getElementById('review-move-strip-bar');
+    const backPill = document.getElementById('btn-strip-back-to-game');
+    if (!track || !currentReviewMatch || !Array.isArray(currentReviewMatch.moves)) return;
+    const moves = currentReviewMatch.moves;
+    const isBranch = isWhatIfMode && whatIfMovesTrail.length > 0;
+    if (bar) bar.classList.toggle('is-branching', isBranch);
+    if (backPill) backPill.classList.toggle('hidden', !isBranch);
+
+    const maxMain = isBranch ? Math.min(whatIfBaseStep, moves.length - 1) : moves.length - 1;
+    let html = '';
+    for (let i = 0; i <= maxMain; i++) {
+      const m = moves[i];
+      const cls = m.classification || 'good';
+      const qMeta = QUALITY_GLYPHS[cls];
+      const label = (m.isSkippedTurn || m.r === null) ? 'Diam' : fmtCoord(m.r, m.c);
+      const showIco = qMeta && cls !== 'good' && m.label !== 'Menganalisis...';
+      const ico = showIco ? `<span class="q-ico q-sm q-${cls}">${cls === 'book' ? '' : qMeta.sym}</span>` : '';
+      const active = !isBranch && i === currentReviewStep;
+      const numTxt = (i % 2 === 0) ? `<span class="strip-num">${Math.floor(i / 2) + 1}.</span>` : '';
+      html += `<button type="button" class="strip-chip${active ? ' is-active' : ''}" data-strip-idx="${i}" onclick="jumpFromStrip(${i})">${numTxt}${label}${ico}</button>`;
+    }
+
+    if (isBranch) {
+      html += `<span class="strip-branch-div" aria-hidden="true"></span>`;
+      for (let k = 0; k < whatIfMovesTrail.length; k++) {
+        const mv = whatIfMovesTrail[k];
+        const qMeta = mv.classification ? QUALITY_GLYPHS[mv.classification] : null;
+        const ico = qMeta ? `<span class="q-ico q-sm q-${mv.classification}">${mv.classification === 'book' ? '' : qMeta.sym}</span>` : '';
+        const active = k === whatIfMovesTrail.length - 1;
+        html += `<button type="button" class="strip-chip is-sim${active ? ' is-active' : ''}" data-sim-idx="${k}" onclick="jumpWhatIfTrail(${k})">${fmtCoord(mv.r, mv.c)}${ico}</button>`;
+      }
+    }
+
+    track.innerHTML = html;
+    if (typeof track.querySelector === 'function' && track.clientWidth > 0) {
+      const actEl = track.querySelector('.strip-chip.is-active');
+      if (actEl) {
+        const targetLeft = actEl.offsetLeft - track.clientWidth / 2 + actEl.offsetWidth / 2;
+        track.scrollLeft = Math.max(0, targetLeft);
+      }
+    }
+  }
+
+  function jumpFromStrip(idx) {
+    if (isWhatIfMode) exitWhatIfMode(false);
+    jumpReviewStep(idx);
+  }
+
+  function jumpWhatIfTrail(targetIdx) {
+    if (!isWhatIfMode) return;
+    while (whatIfMovesTrail.length - 1 > targetIdx && whatIfSnapshots.length > 0) {
+      const prev = whatIfSnapshots.pop();
+      whatIfGrid = prev.grid; whatIfRedFactor = prev.rf; whatIfYellowFactor = prev.yf; whatIfTurnPlayer = prev.turn;
+      whatIfMovesTrail.pop();
+    }
+    whatIfSelectedFactor = null;
+    whatIfCurrentBest = null;
+    playMoveSfx('undo');
+    renderWhatIfUI(true);
+  }
+
+  function stepReviewOrWhatIf(delta) {
+    if (isWhatIfMode) {
+      if (delta < 0) {
+        if (whatIfMovesTrail.length > 0) {
+          undoWhatIfMove();
+          return;
+        }
+        exitWhatIfMode(false);
+      } else {
+        exitWhatIfMode(false);
+      }
+    }
+    stepReview(delta);
+  }
+
   function initReviewBoardDOM() {
+    initGraphScrubber();
+    const rcCols = document.getElementById('review-coord-cols');
+    const rcRows = document.getElementById('review-coord-rows');
+    if (rcCols && rcCols.children.length === 0) {
+      for (let i = 0; i < 9; i++) {
+        const d = document.createElement('div'); d.className = 'coord-label'; d.textContent = COORD_FILES[i]; rcCols.appendChild(d);
+      }
+    }
+    if (rcRows && rcRows.children.length === 0) {
+      for (let i = 1; i <= 9; i++) {
+        const d = document.createElement('div'); d.className = 'coord-label'; d.textContent = i; rcRows.appendChild(d);
+      }
+    }
     const container = document.getElementById('review-grid-container');
     if (reviewCellEls.length === 0) {
       const frag = document.createDocumentFragment();
@@ -4339,9 +4586,10 @@
     list.innerHTML = currentReviewMatch.moves.map((m, idx) => {
       const cls = m.classification || 'good';
       const qMeta = QUALITY_GLYPHS[cls] || QUALITY_GLYPHS.good;
-      const desc = m.isSkippedTurn ? 'Diam / Lewat' : `[${m.r + 1},${m.c + 1}] · ${m.val} (${m.redFactor}×${m.yellowFactor})`;
+      const desc = m.isSkippedTurn ? 'Diam / Lewat' : `${fmtCoord(m.r, m.c)} · ${m.val} (${m.redFactor}×${m.yellowFactor})`;
       return `<div class="move-row ${idx === currentReviewStep ? 'active' : ''}" data-step="${idx}" onclick="jumpReviewStep(${idx})" onmouseenter="showMoveRowHover(event, ${idx})" onmouseleave="hidePVHover()"><span><span class="q-ico q-sm q-${cls}">${cls === 'book' ? '' : qMeta.sym}</span><strong class="mono">${idx + 1}.</strong> ${escapeHtml(m.playerName || '')}</span><span class="mono" style="color:var(--ink-muted);">${desc}</span></div>`;
     }).join('');
+    renderReviewMoveStrip();
   }
 
   function computeThreatSets(gridMat) {
@@ -4534,7 +4782,7 @@
         document.getElementById('stepper-prev-best-label').textContent = `Seharusnya (${moverLabel}, G${turnNum}):`;
         document.getElementById('stepper-prev-best-text').textContent = bestFromPrev.isStandingExploit
           ? `Tahan Pion / Diam (tetap di faktor ${prevPlayerFactor}, +2 bobot, 1 pion hangus)`
-          : `Faktor ${prevPlayerFactor}→${bestFromPrev.factor} (${bestFromPrev.factor}×${prevOppFactor}=${bestFromPrev.val}) di [${bestFromPrev.r + 1},${bestFromPrev.c + 1}]`;
+          : `Faktor ${prevPlayerFactor}→${bestFromPrev.factor} (${bestFromPrev.factor}×${prevOppFactor}=${bestFromPrev.val}) di ${fmtCoord(bestFromPrev.r, bestFromPrev.c)}`;
         const bestIntentText = move.bestIntent || (bestFromPrev.isStandingExploit
           ? `Menahan pion faktor tetap di ${prevPlayerFactor} untuk menghindari jebakan lawan.`
           : describeMoveIntent(prevMove.gridAfter, move.player, prevPlayerFactor, prevOppFactor, bestFromPrev.factor, bestFromPrev.r, bestFromPrev.c, turnNum, Math.max(0, 16 - redMarksPlayed), Math.max(0, 16 - yelMarksPlayed), turnNum > 20).summary);
@@ -4564,7 +4812,7 @@
         if (nextBest) {
           document.getElementById('stepper-best-move-text').textContent = nextBest.isStandingExploit
             ? `Tahan Pion / Diam (tetap di faktor ${nextCurFac}, +2 bobot, 1 pion hangus)`
-            : `Faktor ${nextCurFac}→${nextBest.factor} (${nextBest.factor}×${nextOppFac}=${nextBest.val}) di [${nextBest.r + 1},${nextBest.c + 1}]`;
+            : `Faktor ${nextCurFac}→${nextBest.factor} (${nextBest.factor}×${nextOppFac}=${nextBest.val}) di ${fmtCoord(nextBest.r, nextBest.c)}`;
           document.getElementById('stepper-best-tag').textContent = nextBest.depth ? `D${nextBest.depth}` : 'APEX';
           const nextIntent = nextBest.isStandingExploit
             ? { summary: `Menahan pion faktor tetap di ${nextCurFac} untuk menghindari jebakan lawan.` }
@@ -4606,10 +4854,19 @@
     document.querySelectorAll('#review-moves-list .move-row').forEach(row => {
       row.classList.toggle('active', parseInt(row.dataset.step, 10) === currentReviewStep);
     });
+    renderReviewMoveStrip();
   }
 
-  function stepReview(delta) { renderReviewStep(currentReviewStep + delta, true); }
-  function jumpReviewStep(idx) { renderReviewStep(idx, true); }
+  function stepReview(delta) {
+    const prev = currentReviewStep;
+    renderReviewStep(currentReviewStep + delta, true);
+    if (currentReviewStep !== prev) playReviewMoveSfx(currentReviewStep);
+  }
+  function jumpReviewStep(idx) {
+    const prev = currentReviewStep;
+    renderReviewStep(idx, true);
+    if (currentReviewStep !== prev) playReviewMoveSfx(currentReviewStep);
+  }
 
   function toggleReviewRun3Highlight() {
     showReviewRun3 = !showReviewRun3;
@@ -4799,7 +5056,7 @@
     renderWhatIfUI(true);
   }
 
-  function startWhatIfMode(baseStep, initialMove = null, shouldRender = true) {
+  function startWhatIfMode(baseStep, initialMove = null, shouldRender = true, initialIsEngine = true) {
     if (!currentReviewMatch) return;
     clearInterval(reviewAutoplayTimer); reviewAutoplayTimer = null; updateAutoplayBtn();
 
@@ -4815,7 +5072,7 @@
     whatIfSnapshots = [];
     whatIfCurrentBest = null;
 
-    if (initialMove) applyWhatIfMove(initialMove.factor, initialMove.r, initialMove.c, true);
+    if (initialMove) applyWhatIfMove(initialMove.factor, initialMove.r, initialMove.c, initialIsEngine);
 
     document.getElementById('review-whatif-banner').classList.remove('hidden');
     document.getElementById('whatif-variation-box').classList.remove('hidden');
@@ -4907,7 +5164,7 @@
           const ico = qMeta
             ? `<span class="q-ico q-sm q-${mv.classification}" style="width:13px;height:13px;font-size:7.5px;margin-right:3px;">${mv.classification === 'book' ? '' : qMeta.sym}</span>`
             : '';
-          return `<span style="display:inline-flex;align-items:center;padding:1px 5px; background:var(--surface); border:1px solid var(--border); border-radius:4px;">${ico}${i + 1}.${mv.player === RED ? 'M' : 'K'} ${mv.factor}→[${mv.r + 1},${mv.c + 1}](${mv.val})</span>`;
+          return `<span style="display:inline-flex;align-items:center;padding:1px 5px; background:var(--surface); border:1px solid var(--border); border-radius:4px;">${ico}${i + 1}.${mv.player === RED ? 'M' : 'K'} ${mv.factor}→${fmtCoord(mv.r, mv.c)}(${mv.val})</span>`;
         }).join('');
   }
 
@@ -4947,6 +5204,7 @@
       }
     }
     renderWhatIfTrailHTML();
+    renderReviewMoveStrip();
   }
 
   function applyWhatIfMove(factor, r, c, isEngineMove = false) {
@@ -4991,6 +5249,7 @@
     };
     gradeWhatIfEntry(entry, undefined);
     whatIfMovesTrail.push(entry);
+    playMoveSfx(entry.won4 ? 'win' : 'move');
     whatIfTurnPlayer = player === RED ? YELLOW : RED;
     whatIfSelectedFactor = null;
     whatIfCurrentBest = null;
@@ -5003,6 +5262,7 @@
     whatIfMovesTrail.pop();
     whatIfSelectedFactor = null;
     whatIfCurrentBest = null;
+    playMoveSfx('undo');
     renderWhatIfUI(true);
   }
 
@@ -5036,7 +5296,7 @@
         showToast(`Angka ini tidak bisa dibagi faktor kunci lawan (${oppFac}).`);
         return;
       }
-      startWhatIfMode(currentReviewStep, { factor: directF, r, c });
+      startWhatIfMode(currentReviewStep, { factor: directF, r, c }, true, false);
       return;
     }
 
@@ -5497,7 +5757,7 @@
       if (ci === heatmapSelectedCi) cls += ' is-selected';
       else if (peers && peers.has(ci)) cls += ' is-line-hl';
       el.className = cls;
-      el.title = `Angka ${it.val} [${it.r + 1},${it.c + 1}] · ${met.full}`;
+      el.title = `Angka ${it.val} ${fmtCoord(it.r, it.c)} · ${met.full}`;
       const rk = rankMap[ci] > 0 ? `<span class="hm-rank">#${rankMap[ci]}</span>` : '';
       el.innerHTML = `${rk}<span class="hm-val">${it.val}</span><span class="hm-sub">${met.sub}</span>`;
     }
@@ -5517,7 +5777,7 @@
         const met = getHeatmapMetric(it, heatmapMode, maxTourney, maxFactors);
         const lvl = normToHeatLevel(met.norm);
         const act = it.ci === heatmapSelectedCi ? 'active' : '';
-        return `<div class="move-row ${act}" onclick="selectHeatmapCell(${it.ci})"><span><span class="hm-swatch hm-lvl-${lvl}"></span><strong class="mono">#${idx + 1}</strong> ${it.val} <span style="color:var(--ink-muted);">[${it.r + 1},${it.c + 1}]</span></span><span class="mono" style="color:var(--ink-secondary);">${met.full}</span></div>`;
+        return `<div class="move-row ${act}" onclick="selectHeatmapCell(${it.ci})"><span><span class="hm-swatch hm-lvl-${lvl}"></span><strong class="mono">#${idx + 1}</strong> ${it.val} <span style="color:var(--ink-muted);">${fmtCoord(it.r, it.c)}</span></span><span class="mono" style="color:var(--ink-secondary);">${met.full}</span></div>`;
       }).join('');
     }
 
@@ -5528,7 +5788,7 @@
       const tierEl = document.getElementById('hm-sel-tier');
       if (tierEl) { tierEl.textContent = tier; tierEl.className = `badge-pill ${tierCls}`; }
       const titleEl = document.getElementById('hm-sel-title');
-      if (titleEl) titleEl.textContent = `Angka ${sel.val} · [${sel.r + 1},${sel.c + 1}]`;
+      if (titleEl) titleEl.textContent = `Angka ${sel.val} · ${fmtCoord(sel.r, sel.c)}`;
       const sEl = document.getElementById('hm-sel-score'); if (sEl) sEl.textContent = `${sel.priority} / 100`;
       const lEl = document.getElementById('hm-sel-lines'); if (lEl) lEl.textContent = `${sel.density} garis`;
       const fEl = document.getElementById('hm-sel-factors'); if (fEl) fEl.textContent = `${sel.pairLabel} (${sel.factorCount})`;
@@ -5697,7 +5957,7 @@
     badge.textContent = item.label;
     document.getElementById('mistake-counter').textContent = `${currentMistakeIdx + 1} / ${mistakesPool.length}`;
     document.getElementById('mistake-title').textContent = `${item.matchTitle} (Giliran ${item.turn})`;
-    document.getElementById('mistake-prompt').textContent = `Di laga asli kamu main faktor ${item.played.factor} ke ${item.played.val} [${item.played.r + 1},${item.played.c + 1}]. Cari langkah yang lebih baik!`;
+    document.getElementById('mistake-prompt').textContent = `Di laga asli kamu main faktor ${item.played.factor} ke ${item.played.val} ${fmtCoord(item.played.r, item.played.c)}. Cari langkah yang lebih baik!`;
     const fb = document.getElementById('mistake-feedback');
     fb.className = 'hidden';
     fb.textContent = '';
@@ -5717,7 +5977,7 @@
       mistakeSolvedThis = true;
       playBeep(880, 0.14, 'triangle');
       fb.className = 'fb-ok';
-      fb.textContent = `Benar! Faktor ${f}→${item.best.val} [${r + 1},${c + 1}]. ${item.bestIntent}`;
+      fb.textContent = `Benar! Faktor ${f}→${item.best.val} ${fmtCoord(r, c)}. ${item.bestIntent}`;
       renderMistakeBoard(true);
     } else if (r === item.played.r && c === item.played.c) {
       playBeep(220, 0.14, 'sawtooth');
@@ -5739,7 +5999,7 @@
     const oppFac = item.player === RED ? item.yf : item.rf;
     const fb = document.getElementById('mistake-feedback');
     fb.className = 'fb-ok';
-    fb.textContent = `Saran Apex: faktor ${item.best.factor}×${oppFac}=${item.best.val} di [${item.best.r + 1},${item.best.c + 1}]. ${item.bestIntent}`;
+    fb.textContent = `Saran Apex: faktor ${item.best.factor}×${oppFac}=${item.best.val} di ${fmtCoord(item.best.r, item.best.c)}. ${item.bestIntent}`;
     renderMistakeBoard(true);
   }
 
@@ -5978,7 +6238,7 @@
       const q = buildDisconnectQuestion();
       if (!q) { stopDrillSession(); return; }
       drillCurrentQ = q;
-      const gapNums = q.gaps.map(gp => `${gp.val} ([${gp.r + 1},${gp.c + 1}])`).join(' & ');
+      const gapNums = q.gaps.map(gp => `${gp.val} (${fmtCoord(gp.r, gp.c)})`).join(' & ');
       document.getElementById('drill-prompt-text').textContent =
         `Soal ${drillQIndex}/${drillTotalQ}: Putus ancaman Merah di ${gapNums}`;
       document.getElementById('drill-sub-text').textContent =
@@ -6067,7 +6327,7 @@
     if (val === drillCurrentQ.prod) {
       drillCellEls[idx].classList.add('is-drill-ok');
       const sec = ((Date.now() - drillQuestionStart) / 1000).toFixed(1).replace('.', ',');
-      finishDrillAnswer(true, `Tepat! Kotak [${r + 1},${c + 1}] bernilai ${val} (${sec} detik).`);
+      finishDrillAnswer(true, `Tepat! Kotak ${fmtCoord(r, c)} bernilai ${val} (${sec} detik).`);
     } else {
       drillCellEls[idx].classList.add('is-drill-bad');
       for (let i = 0; i < 81; i++) {
@@ -6075,7 +6335,7 @@
           drillCellEls[i].classList.add('is-drill-ok');
         }
       }
-      finishDrillAnswer(false, `Salah: kotak [${r + 1},${c + 1}] bernilai ${val}, bukan ${drillCurrentQ.prod}. Lokasi benar ditandai hijau.`);
+      finishDrillAnswer(false, `Salah: kotak ${fmtCoord(r, c)} bernilai ${val}, bukan ${drillCurrentQ.prod}. Lokasi benar ditandai hijau.`);
     }
   }
 
@@ -6373,7 +6633,7 @@
       if (my3 < opp3) {
         return {
           refutationCell: null,
-          html: `<strong>Kalah hitungan Giliran 20 (${my3} lawan ${opp3}).</strong> Menggeser Kuning ke faktor <strong>${factorUsed}</strong> di <strong>[${r + 1},${c + 1}] (${prod})</strong> hanya menghasilkan ${my3} deret tiga melawan ${opp3} milik Merah. Kamu butuh satu kotak persimpangan yang mencetak dua deret tiga sekaligus.`
+          html: `<strong>Kalah hitungan Giliran 20 (${my3} lawan ${opp3}).</strong> Menggeser Kuning ke faktor <strong>${factorUsed}</strong> di <strong>${fmtCoord(r, c)} (${prod})</strong> hanya menghasilkan ${my3} deret tiga melawan ${opp3} milik Merah. Kamu butuh satu kotak persimpangan yang mencetak dua deret tiga sekaligus.`
         };
       }
       if (my3 === opp3) {
@@ -6383,11 +6643,11 @@
           isOvertime: true, timeLimitMs: 110, maxDepth: 6, useBook: false
         });
         const refTxt = oppRes && oppRes.cell
-          ? ` Di babak penentuan, Merah langsung membalas lewat faktor <strong>${oppRes.factor}</strong> ke <strong>[${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong>.`
+          ? ` Di babak penentuan, Merah langsung membalas lewat faktor <strong>${oppRes.factor}</strong> ke <strong>${fmtCoord(oppRes.r, oppRes.c)} (${oppRes.product})</strong>.`
           : '';
         return {
           refutationCell: oppRes && oppRes.cell ? { r: oppRes.r, c: oppRes.c } : null,
-          html: `<strong>Hanya seri di Giliran 20 (${my3} sama).</strong> Memilih faktor <strong>${factorUsed}</strong> di <strong>[${r + 1},${c + 1}] (${prod})</strong> baru menambah satu deret tiga sehingga laga masuk babak penentuan.${refTxt} Cari satu kotak yang langsung memberi dua deret tiga.`
+          html: `<strong>Hanya seri di Giliran 20 (${my3} sama).</strong> Memilih faktor <strong>${factorUsed}</strong> di <strong>${fmtCoord(r, c)} (${prod})</strong> baru menambah satu deret tiga sehingga laga masuk babak penentuan.${refTxt} Cari satu kotak yang langsung memberi dua deret tiga.`
         };
       }
     }
@@ -6409,7 +6669,7 @@
     if (!oppRes || !oppRes.cell) {
       return {
         refutationCell: null,
-        html: `<strong>Belum tepat.</strong> Menggeser ${myName} ke faktor ${factorUsed} di [${r + 1},${c + 1}] (${prod}) belum memaksa kemenangan.`
+        html: `<strong>Belum tepat.</strong> Menggeser ${myName} ke faktor ${factorUsed} di ${fmtCoord(r, c)} (${prod}) belum memaksa kemenangan.`
       };
     }
 
@@ -6421,21 +6681,21 @@
     if (oppRes.score >= 999999 || (oppRes.depth === 1 && oppRes.score >= 900000)) {
       return {
         refutationCell: refCell,
-        html: `<strong>Langsung kalah di giliran berikut.</strong> Menaruh ${myName} di faktor <strong>${factorUsed}</strong> membuat ${oppName} bisa pindah ke faktor <strong>${oppRes.factor}</strong> untuk mendapat <strong>${factorUsed}×${oppRes.factor} = ${oppRes.product}</strong> di <strong>[${oppRes.r + 1},${oppRes.c + 1}]</strong> (bertanda <em>BALAS</em>). ${oppName} langsung menutup deret empat.`
+        html: `<strong>Langsung kalah di giliran berikut.</strong> Menaruh ${myName} di faktor <strong>${factorUsed}</strong> membuat ${oppName} bisa pindah ke faktor <strong>${oppRes.factor}</strong> untuk mendapat <strong>${factorUsed}×${oppRes.factor} = ${oppRes.product}</strong> di <strong>${fmtCoord(oppRes.r, oppRes.c)}</strong> (bertanda <em>BALAS</em>). ${oppName} langsung menutup deret empat.`
       };
     }
 
     if (oppRes.score >= 900000) {
       return {
         refutationCell: refCell,
-        html: `<strong>Masuk perangkap kalah paksa.</strong> Setelah ${myName} memilih faktor <strong>${factorUsed}</strong> di <strong>[${r + 1},${c + 1}] (${prod})</strong>, ${oppName} membalas dengan faktor <strong>${oppRes.factor}</strong> di <strong>[${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong> (bertanda <em>BALAS</em>) lalu memaksa menang.${pvStr}`
+        html: `<strong>Masuk perangkap kalah paksa.</strong> Setelah ${myName} memilih faktor <strong>${factorUsed}</strong> di <strong>${fmtCoord(r, c)} (${prod})</strong>, ${oppName} membalas dengan faktor <strong>${oppRes.factor}</strong> di <strong>${fmtCoord(oppRes.r, oppRes.c)} (${oppRes.product})</strong> (bertanda <em>BALAS</em>) lalu memaksa menang.${pvStr}`
       };
     }
 
     const evalNum = (-(oppRes.score) / 500).toFixed(1);
     const body = p.category === 'Menang 1 Langkah'
-      ? `Kamu melewatkan deret empat langsung. ${oppName} sempat membalas lewat faktor <strong>${oppRes.factor}</strong> ke <strong>[${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong> (bertanda <em>BALAS</em>) dan selamat.`
-      : `Terlalu lambat, ${oppName} lolos. Setelah faktor <strong>${factorUsed}</strong> di <strong>[${r + 1},${c + 1}] (${prod})</strong>, ${oppName} bertahan memakai faktor <strong>${oppRes.factor}</strong> di <strong>[${oppRes.r + 1},${oppRes.c + 1}] (${oppRes.product})</strong> (bertanda <em>BALAS</em>, evaluasi turun ke ${evalNum}) sehingga ancamanmu gagal memaksa menang.`;
+      ? `Kamu melewatkan deret empat langsung. ${oppName} sempat membalas lewat faktor <strong>${oppRes.factor}</strong> ke <strong>${fmtCoord(oppRes.r, oppRes.c)} (${oppRes.product})</strong> (bertanda <em>BALAS</em>) dan selamat.`
+      : `Terlalu lambat, ${oppName} lolos. Setelah faktor <strong>${factorUsed}</strong> di <strong>${fmtCoord(r, c)} (${prod})</strong>, ${oppName} bertahan memakai faktor <strong>${oppRes.factor}</strong> di <strong>${fmtCoord(oppRes.r, oppRes.c)} (${oppRes.product})</strong> (bertanda <em>BALAS</em>, evaluasi turun ke ${evalNum}) sehingga ancamanmu gagal memaksa menang.`;
 
     return {
       refutationCell: refCell,
@@ -6492,7 +6752,7 @@
     puzzleWrongCell = null;
     puzzleRefutationCell = null;
     fb.className = 'puzzle-feedback';
-    fb.innerHTML = `<strong>Jawaban:</strong> Geser ${p.player === RED ? 'Merah' : 'Kuning'} ke faktor <strong>${p.solution.f}</strong> untuk mengambil <strong>[${p.solution.r + 1},${p.solution.c + 1}] (${p.solution.prod})</strong>. ${escapeHtml(p.explanation)}`;
+    fb.innerHTML = `<strong>Jawaban:</strong> Geser ${p.player === RED ? 'Merah' : 'Kuning'} ke faktor <strong>${p.solution.f}</strong> untuk mengambil <strong>${fmtCoord(p.solution.r, p.solution.c)} (${p.solution.prod})</strong>. ${escapeHtml(p.explanation)}`;
     renderPuzzleUI(true);
   }
 
@@ -6756,7 +7016,7 @@
     fb.className = 'fb-ok';
     fb.textContent = ls.solution && ls.solution.isStand
       ? `Jawaban: Pilih Diam (-1 pion) agar tetap terkunci di faktor 7. ${ls.successMsg}`
-      : `Jawaban: faktor ${ls.solution.factor} ke [${ls.solution.r + 1},${ls.solution.c + 1}]. ${ls.successMsg}`;
+      : `Jawaban: faktor ${ls.solution.factor} ke ${fmtCoord(ls.solution.r, ls.solution.c)}. ${ls.successMsg}`;
     renderCourseBoard(true);
   }
   function stepCourseLesson(delta) { loadCourseLesson(currentCourseIdx + delta); }
@@ -6906,11 +7166,11 @@
     if (hintEl) {
       hintEl.textContent = dupCells.length > 1
         ? `Angka ${prod} muncul di ${dupCells.length} kotak (bingkai merah). Klik kotak yang dipilih lawan.`
-        : `Angka ${prod} hanya ada di satu kotak [${counterRedR + 1},${counterRedC + 1}].`;
+        : `Angka ${prod} hanya ada di satu kotak ${fmtCoord(counterRedR, counterRedC)}.`;
     }
 
     document.getElementById('counter-red-summary').textContent =
-      `${counterRedFac}×${counterYelFac} = ${prod} di [${counterRedR + 1},${counterRedC + 1}]`;
+      `${counterRedFac}×${counterYelFac} = ${prod} di ${fmtCoord(counterRedR, counterRedC)}`;
 
     const an = counterCurrentAnalysis;
     if (!an || !an.bestCounter) return;
@@ -6935,7 +7195,7 @@
     }
 
     document.getElementById('counter-best-formula').textContent =
-      `Geser Kuning ke ${activeCtr.factor} -> ${counterRedFac}×${activeCtr.factor} = ${activeCtr.prod} di [${activeCtr.r + 1},${activeCtr.c + 1}]`;
+      `Geser Kuning ke ${activeCtr.factor} -> ${counterRedFac}×${activeCtr.factor} = ${activeCtr.prod} di ${fmtCoord(activeCtr.r, activeCtr.c)}`;
     document.getElementById('counter-stat-density').textContent = `${activeCtr.cellDensity}/16`;
     document.getElementById('counter-stat-redmob').textContent = `${activeCtr.redTurn3Mob} opsi`;
     const adjVal = activeCtr.adjacentRedMoves !== undefined ? activeCtr.adjacentRedMoves : '-';
@@ -6944,7 +7204,7 @@
     // Bangun penjelasan taktis konkret dari data papan
     const reasons = [];
     if (activeCtr.blocksRedLine) {
-      reasons.push(`Kotak [${activeCtr.r + 1},${activeCtr.c + 1}] langsung memotong jalur garis tanda pertama Merah.`);
+      reasons.push(`Kotak ${fmtCoord(activeCtr.r, activeCtr.c)} langsung memotong jalur garis tanda pertama Merah.`);
     }
     if (activeCtr.redTurn3Mob <= 16) {
       reasons.push(`Menggeser ke faktor ${activeCtr.factor} mencekik pilihan Merah di Giliran 3 menjadi hanya ${activeCtr.redTurn3Mob} langkah sah.`);
@@ -6964,7 +7224,7 @@
     const red3El = document.getElementById('counter-red3-text');
     const red3Btn = document.getElementById('btn-counter-show-red3');
     if (an.redTurn3) {
-      red3El.textContent = `Merah geser ke ${an.redTurn3.factor} -> ${an.redTurn3.factor}×${an.bestCounter.factor} = ${an.redTurn3.prod} di [${an.redTurn3.r + 1},${an.redTurn3.c + 1}]`;
+      red3El.textContent = `Merah geser ke ${an.redTurn3.factor} -> ${an.redTurn3.factor}×${an.bestCounter.factor} = ${an.redTurn3.prod} di ${fmtCoord(an.redTurn3.r, an.redTurn3.c)}`;
       if (red3Btn) red3Btn.textContent = counterShowRed3 ? 'Sembunyikan' : 'Tampilkan di Papan';
     } else {
       red3El.textContent = '-';
@@ -6973,13 +7233,13 @@
     const altsBox = document.getElementById('counter-alts-row');
     altsBox.innerHTML = an.alternatives.map((alt, idx) => `
       <button class="counter-chip ${counterSelectedAltIdx === idx ? 'active' : ''}" onclick="selectCounterAltPreview(${idx})">
-        Alt #${idx + 1}: f=${alt.factor} -> ${alt.prod} [${alt.r + 1},${alt.c + 1}]
+        Alt #${idx + 1}: f=${alt.factor} -> ${alt.prod} ${fmtCoord(alt.r, alt.c)}
       </button>
     `).join('');
   }
 
   function practiceCounterVsApex() {
-    const label = `${counterRedFac * counterYelFac} (${counterRedFac}×${counterYelFac}) di [${counterRedR + 1},${counterRedC + 1}]`;
+    const label = `${counterRedFac * counterYelFac} (${counterRedFac}×${counterYelFac}) di ${fmtCoord(counterRedR, counterRedC)}`;
     launchCustomYellowOpening(counterRedFac, counterYelFac, counterRedR, counterRedC, label);
   }
 
@@ -6996,7 +7256,7 @@
           <span class="mono" style="font-size:12px; font-weight:700; color:${op.redScorePct >= 70 ? 'var(--accent)' : (op.redScorePct >= 50 ? 'var(--ink)' : 'var(--danger)')};">${op.redScorePct.toFixed(1)}%</span>
         </div>
         <div class="opening-row-meta mono">
-          <span>${op.prod} (${op.f1}×${op.f2}) [${op.r + 1},${op.c + 1}]</span>
+          <span>${op.prod} (${op.f1}×${op.f2}) ${fmtCoord(op.r, op.c)}</span>
           <span>D8 ${op.depth8Eval >= 0 ? '+' : ''}${op.depth8Eval} · Gerak ${op.yelTurn2Mob}</span>
         </div>
       </button>
@@ -7034,7 +7294,7 @@
     tierEl.textContent = op.tier;
     tierEl.className = `tier-badge tier-${op.tier}`;
     document.getElementById('book-sel-name').textContent = op.name;
-    document.getElementById('book-sel-formula').textContent = `${op.prod} (${op.f1}×${op.f2}) di [${op.r + 1},${op.c + 1}]`;
+    document.getElementById('book-sel-formula').textContent = `${op.prod} (${op.f1}×${op.f2}) di ${fmtCoord(op.r, op.c)}`;
 
     document.getElementById('book-stat-win').textContent = `${op.redScorePct.toFixed(1)}%`;
     document.getElementById('book-stat-eval').textContent = `${op.depth8Eval >= 0 ? '+' : ''}${op.depth8Eval}`;
@@ -7060,9 +7320,9 @@
         g[ctr.redReply.r][ctr.redReply.c] = RED;
         rf = ctr.redReply.f;
         activeCoord = { r: ctr.redReply.r, c: ctr.redReply.c };
-        stepDesc = `Balasan: K f=${ctr.f}→[${ctr.r + 1},${ctr.c + 1}] · Jawab M: f=${ctr.redReply.f}→[${ctr.redReply.r + 1},${ctr.redReply.c + 1}]`;
+        stepDesc = `Balasan: K f=${ctr.f}→${fmtCoord(ctr.r, ctr.c)} · Jawab M: f=${ctr.redReply.f}→${fmtCoord(ctr.redReply.r, ctr.redReply.c)}`;
       } else {
-        stepDesc = `Balasan: K f=${ctr.f}→[${ctr.r + 1},${ctr.c + 1}](${ctr.prod})`;
+        stepDesc = `Balasan: K f=${ctr.f}→${fmtCoord(ctr.r, ctr.c)}(${ctr.prod})`;
       }
     } else {
       for (let i = 0; i <= bookMainlineStep && i < op.mainline.length; i++) {
@@ -7071,7 +7331,7 @@
         rf = mv.rf;
         yf = mv.yf;
         activeCoord = { r: mv.r, c: mv.c };
-        stepDesc = `Giliran ${mv.turn} / ${op.mainline.length} · ${mv.player === RED ? 'Merah' : 'Kuning'} f=${mv.f}→[${mv.r + 1},${mv.c + 1}](${mv.prod})`;
+        stepDesc = `Giliran ${mv.turn} / ${op.mainline.length} · ${mv.player === RED ? 'Merah' : 'Kuning'} f=${mv.f}→${fmtCoord(mv.r, mv.c)}(${mv.prod})`;
       }
     }
 
@@ -7100,7 +7360,7 @@
 
     document.getElementById('book-counters-row').innerHTML = op.topCounters.map((ctr, ci) => `
       <button class="counter-chip ${bookPreviewCounterIdx === ci ? 'active' : ''}" onclick="previewBookCounter(${ci})">
-        #${ci + 1} K f=${ctr.f}→[${ctr.r + 1},${ctr.c + 1}](${ctr.prod})
+        #${ci + 1} K f=${ctr.f}→${fmtCoord(ctr.r, ctr.c)}(${ctr.prod})
       </button>
     `).join('');
   }
@@ -7660,7 +7920,7 @@
     } else if (ch.type === 'standstill') {
       fb.textContent = `Jawaban: Pilih Diam (-1 pion). ${ch.ok}`;
     } else if (ch.solution) {
-      fb.textContent = `Jawaban: faktor ${ch.solution.factor} ke [${ch.solution.r + 1},${ch.solution.c + 1}]. ${ch.ok}`;
+      fb.textContent = `Jawaban: faktor ${ch.solution.factor} ke ${fmtCoord(ch.solution.r, ch.solution.c)}. ${ch.ok}`;
       drawAcademyBoardState(ch.red, ch.yel, ch.rf, ch.yf, ch.player, [], [], null, ch.solution);
     }
   }
@@ -7802,6 +8062,9 @@
     startMoveReview,
     stepReview,
     jumpReviewStep,
+    jumpFromStrip,
+    jumpWhatIfTrail,
+    stepReviewOrWhatIf,
     jumpToQualityMove,
     setSidePanelTab,
     setHeatmapMode,

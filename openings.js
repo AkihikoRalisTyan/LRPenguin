@@ -139,9 +139,9 @@ window.LRPOpeningBook = {
           "evalRed": 6751
         }
       ],
-      "whyBest": "Kotak [5,4] punya 16 jalur menang, jumlah maksimal di seluruh papan. Sekelilingnya berisi kotak bernilai strategis tinggi seperti 24, 8, 54, 1, 25, 10, dan 14. Kuning yang ditaruh di faktor 1 terpaksa bergeser keluar, sedangkan Merah tetap di 4 dan cepat menyusun segitiga rapat [4,3], [4,4], [5,4] pada Giliran 5. Rata-rata Merah mencetak 2,38 deret tiga berbanding 0,88 milik Kuning.",
+      "whyBest": "Kotak D5 punya 16 jalur menang, jumlah maksimal di seluruh papan. Sekelilingnya berisi kotak bernilai strategis tinggi seperti 24, 8, 54, 1, 25, 10, dan 14. Kuning yang ditaruh di faktor 1 terpaksa bergeser keluar, sedangkan Merah tetap di 4 dan cepat menyusun segitiga rapat [4,3], [4,4], D5 pada Giliran 5. Rata-rata Merah mencetak 2,38 deret tiga berbanding 0,88 milik Kuning.",
       "redPlan": "Kumpulkan pion sejak awal di baris 4 sampai 6 dan kolom 3 sampai 5 (42, 8, 54, 14). Pakai ancaman deret empat untuk memaksa Kuning membuang giliran, lalu kunci dua atau tiga deret tiga sebelum Giliran 20.",
-      "yellowPlan": "Rebut kolom 4 atau baris 3 pada Giliran 2 lewat 4×7 = 28 di [3,4] atau 4×9 = 36 di [8,6]. Jika kamu lari ke pinggir papan, segitiga tengah Merah langsung jadi."
+      "yellowPlan": "Rebut kolom 4 atau baris 3 pada Giliran 2 lewat 4×7 = 28 di D3 atau 4×9 = 36 di F8. Jika kamu lari ke pinggir papan, segitiga tengah Merah langsung jadi."
     },
     {
       "rank": 2,
@@ -272,9 +272,9 @@ window.LRPOpeningBook = {
           "evalRed": 3328
         }
       ],
-      "whyBest": "Merah berdiri di faktor prima 7 sehingga pilihan Kuning pada Giliran 2 menyusut menjadi 16 kotak saja. Kotak [6,7] juga memegang poros kanan bawah yang berdekatan dengan 5, 72, 35, 63, 12, dan 28. Di jalur utama, Merah sudah mengamankan satu deret tiga tegak ([5,7], [6,7], [7,7]) pada Giliran 5.",
-      "redPlan": "Jika Kuning membalas lewat faktor 5 (35 di [5,6]), langsung tekan dengan 1×5 = 5 di [5,7]. Langkah itu menyambung jalur tegak sekaligus menjebak Kuning di faktor 1.",
-      "yellowPlan": "Balas di pusat lewat 7×4 = 28 di [3,4] atau 7×5 = 35 di [5,6] supaya Merah gagal menumpuk kolom 7 dengan bebas."
+      "whyBest": "Merah berdiri di faktor prima 7 sehingga pilihan Kuning pada Giliran 2 menyusut menjadi 16 kotak saja. Kotak G6 juga memegang poros kanan bawah yang berdekatan dengan 5, 72, 35, 63, 12, dan 28. Di jalur utama, Merah sudah mengamankan satu deret tiga tegak ([5,7], [6,7], G7) pada Giliran 5.",
+      "redPlan": "Jika Kuning membalas lewat faktor 5 (35 di F5), langsung tekan dengan 1×5 = 5 di G5. Langkah itu menyambung jalur tegak sekaligus menjebak Kuning di faktor 1.",
+      "yellowPlan": "Balas di pusat lewat 7×4 = 28 di D3 atau 7×5 = 35 di F5 supaya Merah gagal menumpuk kolom 7 dengan bebas."
     },
     {
       "rank": 3,
@@ -405,9 +405,9 @@ window.LRPOpeningBook = {
           "evalRed": 594
         }
       ],
-      "whyBest": "Menumpuk kedua pion di faktor 5 mengambil kotak [6,4] yang dilalui 16 jalur menang. Kuning tinggal punya 15 pilihan sah pada Giliran 2 karena dilarang bertahan di 5. Posisi ini menguasai persimpangan tengah bawah di sekitar 4, 1, 10, 14, 2, 27, dan 40.",
-      "redPlan": "Saat Kuning bergeser ke 2 (10 di [6,3]), rebut 3×2 = 6 di [7,3] lalu 2×7 = 14 di [6,5] untuk mengurung posisi Kuning dan menguasai diagonal bawah.",
-      "yellowPlan": "Ambil 5×2 = 10 di [6,3] tepat di samping 25 milik Merah agar pengembangan mendatar baris 6 langsung terpotong."
+      "whyBest": "Menumpuk kedua pion di faktor 5 mengambil kotak D6 yang dilalui 16 jalur menang. Kuning tinggal punya 15 pilihan sah pada Giliran 2 karena dilarang bertahan di 5. Posisi ini menguasai persimpangan tengah bawah di sekitar 4, 1, 10, 14, 2, 27, dan 40.",
+      "redPlan": "Saat Kuning bergeser ke 2 (10 di C6), rebut 3×2 = 6 di C7 lalu 2×7 = 14 di E6 untuk mengurung posisi Kuning dan menguasai diagonal bawah.",
+      "yellowPlan": "Ambil 5×2 = 10 di C6 tepat di samping 25 milik Merah agar pengembangan mendatar baris 6 langsung terpotong."
     },
     {
       "rank": 4,
@@ -538,9 +538,9 @@ window.LRPOpeningBook = {
           "evalRed": 1092
         }
       ],
-      "whyBest": "Pembukaan ini meraih nilai evaluasi kedalaman 8 tertinggi (+1463) dan rasio menang deret empat paling tajam di turnamen (7 dari 16 laga tuntas lewat deret empat). Menaruh Merah di faktor 9 membatasi Kuning pada 18 kotak jarang, sementara [4,5] tepat di atas titik tengah 1.",
-      "redPlan": "Sambungkan mendatar ke [4,4] (angka 8) pada Giliran 3 memakai faktor 1, sehingga Kuning ikut terjepit di kelipatan 1. Rata-rata Merah menghasilkan 3,00 deret tiga di laga ini.",
-      "yellowPlan": "Tahan sayap kiri dengan 9×2 = 18 di [5,2] atau 9×8 = 72 di [7,7]. Waspadai baris 4 dan diagonal tengah sejak Giliran 5."
+      "whyBest": "Pembukaan ini meraih nilai evaluasi kedalaman 8 tertinggi (+1463) dan rasio menang deret empat paling tajam di turnamen (7 dari 16 laga tuntas lewat deret empat). Menaruh Merah di faktor 9 membatasi Kuning pada 18 kotak jarang, sementara E4 tepat di atas titik tengah 1.",
+      "redPlan": "Sambungkan mendatar ke D4 (angka 8) pada Giliran 3 memakai faktor 1, sehingga Kuning ikut terjepit di kelipatan 1. Rata-rata Merah menghasilkan 3,00 deret tiga di laga ini.",
+      "yellowPlan": "Tahan sayap kiri dengan 9×2 = 18 di B5 atau 9×8 = 72 di G7. Waspadai baris 4 dan diagonal tengah sejak Giliran 5."
     },
     {
       "rank": 5,
@@ -671,9 +671,9 @@ window.LRPOpeningBook = {
           "evalRed": 1223
         }
       ],
-      "whyBest": "Kombinasi 5×2 memberi tekanan gerak paling sempit di papan: Kuning hanya punya 14 kotak terbuka pada Giliran 2. Kotak [6,3] terhubung langsung ke 24, 4, 25, 6, dan 48.",
-      "redPlan": "Saat Kuning masuk ke 5×5 = 25 di [6,4], alihkan ke 8×5 = 40 di [8,5] dan 6×3 = 18 di [5,2] untuk memegang sisi kiri bawah dan diagonal pusat.",
-      "yellowPlan": "Segera ambil 5×5 = 25 di [6,4] supaya Merah gagal menguasai seluruh jalur baris 6."
+      "whyBest": "Kombinasi 5×2 memberi tekanan gerak paling sempit di papan: Kuning hanya punya 14 kotak terbuka pada Giliran 2. Kotak C6 terhubung langsung ke 24, 4, 25, 6, dan 48.",
+      "redPlan": "Saat Kuning masuk ke 5×5 = 25 di D6, alihkan ke 8×5 = 40 di E8 dan 6×3 = 18 di B5 untuk memegang sisi kiri bawah dan diagonal pusat.",
+      "yellowPlan": "Segera ambil 5×5 = 25 di D6 supaya Merah gagal menguasai seluruh jalur baris 6."
     },
     {
       "rank": 6,
@@ -804,9 +804,9 @@ window.LRPOpeningBook = {
           "evalRed": 774
         }
       ],
-      "whyBest": "Mengambil poros kiri atas [4,3] dengan Merah di faktor komposit 6. Merah punya banyak pilihan lanjutan, walau Kuning ikut diberi 25 kotak terbuka sehingga posisinya lebih tajam dibandingkan versi 7×6.",
-      "redPlan": "Arahkan tekanan tegak dan diagonal dari [4,3] menuju 24 ([5,3]), 10 ([6,3]), dan 8 ([4,4]).",
-      "yellowPlan": "Langsung rebut [4,5] (6×9 = 54) pada Giliran 2 untuk mengambil kotak tengah paling kuat sebelum Merah."
+      "whyBest": "Mengambil poros kiri atas C4 dengan Merah di faktor komposit 6. Merah punya banyak pilihan lanjutan, walau Kuning ikut diberi 25 kotak terbuka sehingga posisinya lebih tajam dibandingkan versi 7×6.",
+      "redPlan": "Arahkan tekanan tegak dan diagonal dari C4 menuju 24 (C5), 10 (C6), dan 8 (D4).",
+      "yellowPlan": "Langsung rebut E4 (6×9 = 54) pada Giliran 2 untuk mengambil kotak tengah paling kuat sebelum Merah."
     },
     {
       "rank": 7,
@@ -937,9 +937,9 @@ window.LRPOpeningBook = {
           "evalRed": 2167
         }
       ],
-      "whyBest": "Versi kiri atas dari Kunci Prima 7 di [4,3]. Ruang gerak Kuning turun menjadi 16 kotak dengan evaluasi taktis kedalaman 8 sebesar +1361.",
-      "redPlan": "Batasi akses Kuning ke kelipatan 7 di tengah, lalu lanjut masuk ke [5,3] (24) atau [4,4] (8) begitu Kuning bergeser ke faktor genap.",
-      "yellowPlan": "Balas tegas lewat 7×7 = 49 di [2,6] atau 7×9 = 63 di [6,6] untuk memutus diagonal tengah Merah."
+      "whyBest": "Versi kiri atas dari Kunci Prima 7 di C4. Ruang gerak Kuning turun menjadi 16 kotak dengan evaluasi taktis kedalaman 8 sebesar +1361.",
+      "redPlan": "Batasi akses Kuning ke kelipatan 7 di tengah, lalu lanjut masuk ke C5 (24) atau D4 (8) begitu Kuning bergeser ke faktor genap.",
+      "yellowPlan": "Balas tegas lewat 7×7 = 49 di F2 atau 7×9 = 63 di F6 untuk memutus diagonal tengah Merah."
     },
     {
       "rank": 8,
@@ -1070,9 +1070,9 @@ window.LRPOpeningBook = {
           "evalRed": 975
         }
       ],
-      "whyBest": "Menancap di inti kanan bawah [6,6] yang menempel langsung dengan 1, 35, 14, 42, 27, 12, dan 72. Faktor 7 membatasi balasan Kuning hanya 16 kotak.",
-      "redPlan": "Pasangkan [6,6] dengan [5,6] (35) atau [6,5] (14), lalu bentuk kelompok deret tiga bersilang di baris 5 sampai 7.",
-      "yellowPlan": "Mainkan 7×5 = 35 di [5,6] tepat di atas 63 milik Merah agar kolom 6 tertahan dan diagonal tengah pindah ke tangan Kuning."
+      "whyBest": "Menancap di inti kanan bawah F6 yang menempel langsung dengan 1, 35, 14, 42, 27, 12, dan 72. Faktor 7 membatasi balasan Kuning hanya 16 kotak.",
+      "redPlan": "Pasangkan F6 dengan F5 (35) atau E6 (14), lalu bentuk kelompok deret tiga bersilang di baris 5 sampai 7.",
+      "yellowPlan": "Mainkan 7×5 = 35 di F5 tepat di atas 63 milik Merah agar kolom 6 tertahan dan diagonal tengah pindah ke tangan Kuning."
     },
     {
       "rank": 9,
@@ -1203,9 +1203,9 @@ window.LRPOpeningBook = {
           "evalRed": 4751
         }
       ],
-      "whyBest": "Menempati kotak tengah [4,5], tetapi Merah berdiri di faktor 6 sehingga Kuning mendapat 24 pilihan bebas (dibanding 18 kotak saat Merah di 9). Selisih skornya (59,4% vs 75,0%) memperlihatkan besarnya pengaruh urutan faktor di kotak yang sama.",
-      "redPlan": "Bila ingin menguasai [4,5], pilih urutan 9×6 agar ruang gerak Kuning lebih sempit sejak Giliran 2.",
-      "yellowPlan": "Manfaatkan longgarnya faktor 6 dengan 6×5 = 30 di [3,2] atau 6×4 = 24 di [5,3]."
+      "whyBest": "Menempati kotak tengah E4, tetapi Merah berdiri di faktor 6 sehingga Kuning mendapat 24 pilihan bebas (dibanding 18 kotak saat Merah di 9). Selisih skornya (59,4% vs 75,0%) memperlihatkan besarnya pengaruh urutan faktor di kotak yang sama.",
+      "redPlan": "Bila ingin menguasai E4, pilih urutan 9×6 agar ruang gerak Kuning lebih sempit sejak Giliran 2.",
+      "yellowPlan": "Manfaatkan longgarnya faktor 6 dengan 6×5 = 30 di B3 atau 6×4 = 24 di C5."
     },
     {
       "rank": 10,
@@ -1336,9 +1336,9 @@ window.LRPOpeningBook = {
           "evalRed": 2567
         }
       ],
-      "whyBest": "Mengambil tepat titik tengah [5,5] (16 jalur) sambil memaksa Kuning bergerak di kelipatan 1 (angka 2 sampai 9). Kontrol wilayahnya stabil, walau angka 1 hanya punya satu pasangan faktor.",
-      "redPlan": "Pakai [5,5] sebagai sumbu utama untuk merangkai deret tiga dari arah mendatar, tegak, dan dua diagonal.",
-      "yellowPlan": "Langsung klaim [4,4] (1×8 = 8) di sebelah titik tengah untuk memotong kedua diagonal Merah."
+      "whyBest": "Mengambil tepat titik tengah E5 (16 jalur) sambil memaksa Kuning bergerak di kelipatan 1 (angka 2 sampai 9). Kontrol wilayahnya stabil, walau angka 1 hanya punya satu pasangan faktor.",
+      "redPlan": "Pakai E5 sebagai sumbu utama untuk merangkai deret tiga dari arah mendatar, tegak, dan dua diagonal.",
+      "yellowPlan": "Langsung klaim D4 (1×8 = 8) di sebelah titik tengah untuk memotong kedua diagonal Merah."
     },
     {
       "rank": 11,
@@ -1469,9 +1469,9 @@ window.LRPOpeningBook = {
           "evalRed": 48
         }
       ],
-      "whyBest": "Pembukaan klasik di [5,3] yang masih seimbang (53,1%) bila Merah berdiri di 4. Menaruh Merah di 6 atau 8 hanya menghasilkan 37,5% karena Kuning lebih leluasa merebut tengah.",
-      "redPlan": "Jadikan [5,3] jangkar untuk merambat ke kanan [5,4] (4) dan ke atas [4,3] (42). Selalu dahulukan 4×6 ketimbang 6×4 atau 8×3.",
-      "yellowPlan": "Balas dengan 4×7 = 28 di [3,4] untuk mengembalikan kunci faktor prima 7 ke arah Merah."
+      "whyBest": "Pembukaan klasik di C5 yang masih seimbang (53,1%) bila Merah berdiri di 4. Menaruh Merah di 6 atau 8 hanya menghasilkan 37,5% karena Kuning lebih leluasa merebut tengah.",
+      "redPlan": "Jadikan C5 jangkar untuk merambat ke kanan D5 (4) dan ke atas C4 (42). Selalu dahulukan 4×6 ketimbang 6×4 atau 8×3.",
+      "yellowPlan": "Balas dengan 4×7 = 28 di D3 untuk mengembalikan kunci faktor prima 7 ke arah Merah."
     },
     {
       "rank": 12,
@@ -1604,7 +1604,7 @@ window.LRPOpeningBook = {
       ],
       "whyBest": "Pembukaan populer ini justru tumbang di uji tanding dalam (hanya 31,3% untuk Merah). Meski faktor 5 menahan Kuning di 14 kotak, balasan Kuning lewat 5×8 = 40 atau 5×5 = 25 membuat Kuning mengontrol paritas langkah terakhir di Giliran 20 sementara kotak 35 mudah terisolasi.",
       "redPlan": "Hindari membuka dengan 35 saat melawan pemain kuat. Bila menyukai kunci faktor 5, pilih 25 (5×5 di [6,4], 81,3%) atau 10 (5×2 di [6,3], 75,0%).",
-      "yellowPlan": "Hukum 35 (5×7) dengan 5×8 = 40 di [7,2] atau 5×5 = 25 di [6,4]. Kuning unggul jauh di perebutan deret tiga Giliran 20."
+      "yellowPlan": "Hukum 35 (5×7) dengan 5×8 = 40 di B7 atau 5×5 = 25 di D6. Kuning unggul jauh di perebutan deret tiga Giliran 20."
     }
   ],
   "guide": [
@@ -1612,7 +1612,7 @@ window.LRPOpeningBook = {
       "number": "01",
       "title": "Urutan faktor mengubah hasil pembukaan",
       "takeaway": "Pada Giliran 1, pion Merah diam di faktor pertama sementara Kuning wajib keluar dari faktor kedua.",
-      "body": "Lihat bedanya membuka di kotak [4,5] angka 54 lewat 9×6 (menang 75,0%, evaluasi +1463) dibanding 6×9 (menang 59,4%, evaluasi +489). Kotaknya sama persis, tetapi skornya terpaut 15,6%. Menaruh pionmu di faktor yang kelipatannya sedikit (5, 7, 9, atau 1) memangkas pilihan Kuning pada Giliran 2 menjadi 14 sampai 18 kotak. Menaruh pion di 6 memberi lawan 24 sampai 25 kotak untuk menyerang balik.",
+      "body": "Lihat bedanya membuka di kotak E4 angka 54 lewat 9×6 (menang 75,0%, evaluasi +1463) dibanding 6×9 (menang 59,4%, evaluasi +489). Kotaknya sama persis, tetapi skornya terpaut 15,6%. Menaruh pionmu di faktor yang kelipatannya sedikit (5, 7, 9, atau 1) memangkas pilihan Kuning pada Giliran 2 menjadi 14 sampai 18 kotak. Menaruh pion di 6 memberi lawan 24 sampai 25 kotak untuk menyerang balik.",
       "ruleOfThumb": "Saat satu kotak punya dua pasangan faktor (seperti 42 = 7×6 vs 6×7, atau 54 = 9×6 vs 6×9), simpan pionmu di angka yang lebih jarang (7, 5, atau 9) bila kamu ingin mengunci lawan."
     },
     {
@@ -1633,7 +1633,7 @@ window.LRPOpeningBook = {
       "number": "04",
       "title": "Kelompok rapat di pusat menang atas pion yang menyebar",
       "takeaway": "Gambit Tengah 4 (4×1 di [5,4], 93,8%) mendominasi karena kepadatan garis papan.",
-      "body": "Kotak di area inti 3×3 (baris 4 sampai 6, kolom 4 sampai 6) dilalui hingga 16 garis deret empat, lima kali lipat dibanding sudut papan yang cuma punya 3 garis. Saat Merah mengambil [5,4] lalu menyambung ke [4,3] dan [4,4] pada Giliran 5, setiap kotak tetangganya membuka ancaman mendatar, tegak, dan diagonal secara bersamaan.",
+      "body": "Kotak di area inti 3×3 (baris 4 sampai 6, kolom 4 sampai 6) dilalui hingga 16 garis deret empat, lima kali lipat dibanding sudut papan yang cuma punya 3 garis. Saat Merah mengambil D5 lalu menyambung ke C4 dan D4 pada Giliran 5, setiap kotak tetangganya membuka ancaman mendatar, tegak, dan diagonal secara bersamaan.",
       "ruleOfThumb": "Taruh 3 sampai 4 pion pertamamu di dalam kotak 5×5 tengah (baris 3 sampai 7, kolom 3 sampai 7) dalam bentuk huruf L atau segitiga rapat."
     },
     {

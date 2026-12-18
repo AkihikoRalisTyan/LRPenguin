@@ -72,7 +72,7 @@ window.LRPAcademy = {
       takeaway: 'Satu langkah punya 2 tugas: isi kotak bagus DAN kasih patokan yang aman buat lawan!',
       demo: [
         {
-          caption: 'Merah mulai dengan 35 (5×7) di [5,6]. Pion Merah di 5, pion Kuning di 7.',
+          caption: 'Merah mulai dengan 35 (5×7) di F5. Pion Merah di 5, pion Kuning di 7.',
           rf: 5, yf: 7, red: [[4, 5]], yel: [],
           highlights: [{ r: 4, c: 5, kind: 'good' }]
         },
@@ -82,7 +82,7 @@ window.LRPAcademy = {
           highlights: [{ r: 4, c: 6, kind: 'good' }, { r: 5, c: 2, kind: 'good' }, { r: 5, c: 3, kind: 'good' }, { r: 4, c: 5, kind: 'bad' }]
         },
         {
-          caption: 'Kuning geser 7 ke 5 dan isi 25 (5×5) di [6,4]. Sekarang 5 jadi patokan baru buat Merah!',
+          caption: 'Kuning geser 7 ke 5 dan isi 25 (5×5) di D6. Sekarang 5 jadi patokan baru buat Merah!',
           rf: 5, yf: 5, red: [[4, 5]], yel: [[5, 3]],
           highlights: [{ r: 5, c: 3, kind: 'good' }],
           arrows: [{ from: [4, 5], to: [5, 3], color: 'green' }]
@@ -92,12 +92,12 @@ window.LRPAcademy = {
         {
           id: 'm1_l1_c1',
           type: 'move',
-          prompt: 'Patokan Kuning ada di 4. Pionmu (Merah) di 1. Ayo isi kotak 24 (6×4) di tengah [5,3]!',
+          prompt: 'Patokan Kuning ada di 4. Pionmu (Merah) di 1. Ayo isi kotak 24 (6×4) di tengah C5!',
           hint: 'Cari angka 24 di baris 5 kolom 3 (tepat di kiri angka 4).',
           player: 1, rf: 1, yf: 4, turn: 3,
           red: [[4, 3]], yel: [[0, 7]],
           solution: { factor: 6, r: 4, c: 2 },
-          ok: 'Hebat! 6×4=24 di [5,3]. Sekarang pion Merah pindah ke 6 dan jadi patokan buat Kuning.',
+          ok: 'Hebat! 6×4=24 di C5. Sekarang pion Merah pindah ke 6 dan jadi patokan buat Kuning.',
           fail: 'Belum pas. Cari kotak 24 di baris 5 kolom 3 (sebelah kiri angka 4).'
         },
         {
@@ -126,20 +126,20 @@ window.LRPAcademy = {
       coreIdea: 'Kotak di tengah papan jauh lebih seru daripada di pojok! Dari tengah, pionmu bisa disambung ke kiri, kanan, atas, bawah, dan miring sekaligus.',
       keyPoints: [
         'Area tengah (baris 3 sampai 7, kolom 3 sampai 7) adalah tempat terbaik di awal permainan.',
-        'Angka 1 di [5,5] ada di paling tengah papan, dikelilingi banyak angka penting.',
-        'Kotak pojok seperti 64 [1,1], 8 [1,9], 10 [9,1], dan 12 [9,9] susah dipakai bikin garis panjang.',
+        'Angka 1 di E5 ada di paling tengah papan, dikelilingi banyak angka penting.',
+        'Kotak pojok seperti 64 [1,1], 8 [1,9], 10 A9, dan 12 I9 susah dipakai bikin garis panjang.',
         'Kalau pionmu banyak di tengah, kamu lebih gampang menang di Giliran 20!'
       ],
-      commonMistake: 'Memilih angka 24 di pinggir [1,2] padahal angka 24 di tengah ([5,3] atau [3,6]) masih kosong.',
+      commonMistake: 'Memilih angka 24 di pinggir B1 padahal angka 24 di tengah (C5 atau F3) masih kosong.',
       takeaway: 'Kalau ada beberapa kotak dengan angka sama, pilih yang paling dekat ke tengah!',
       demo: [
         {
-          caption: 'Lihat! Ada 4 kotak angka 24 di papan: [1,2], [3,6], [3,9], dan [5,3].',
+          caption: 'Lihat! Ada 4 kotak angka 24 di papan: [1,2], [3,6], I3, dan C5.',
           rf: 6, yf: 4, red: [], yel: [],
           highlights: [{ r: 0, c: 1, kind: 'bad' }, { r: 2, c: 8, kind: 'bad' }, { r: 2, c: 5, kind: 'good' }, { r: 4, c: 2, kind: 'good' }]
         },
         {
-          caption: 'Kotak [5,3] dan [3,6] ada di tengah papan. Keduanya paling gampang disambung jadi 4 berbaris!',
+          caption: 'Kotak C5 dan F3 ada di tengah papan. Keduanya paling gampang disambung jadi 4 berbaris!',
           rf: 6, yf: 4, red: [[4, 2]], yel: [[2, 5]],
           highlights: [{ r: 4, c: 2, kind: 'good' }, { r: 2, c: 5, kind: 'good' }]
         }
@@ -149,13 +149,13 @@ window.LRPAcademy = {
           id: 'm1_l2_c1',
           type: 'move',
           prompt: 'Ada 4 kotak angka 18 di papan. Giliran Kuning (patokan Merah 9, pionmu 1). Pilih kotak 18 (2×9) yang PALING dekat ke tengah!',
-          hint: 'Lihat [5,2] atau [2,3]. Lebih dekat ke tengah daripada [1,6] atau [8,7].',
+          hint: 'Lihat B5 atau C2. Lebih dekat ke tengah daripada F1 atau G8.',
           player: 2, rf: 9, yf: 1, turn: 2,
           red: [[3, 4]], yel: [],
           acceptCoords: [[4, 1], [1, 2]],
           solution: { factor: 2, r: 4, c: 1 },
           ok: 'Keren! Kotak di dekat tengah jauh lebih mudah disambung ke mana-mana.',
-          fail: 'Itu masih di pinggir atau bukan 18. Coba klik [5,2] atau [2,3] ya.'
+          fail: 'Itu masih di pinggir atau bukan 18. Coba klik B5 atau C2 ya.'
         },
         {
           id: 'm1_l2_c2',
@@ -164,13 +164,13 @@ window.LRPAcademy = {
           hint: 'Coba lihat baris 2 kolom 5. Ada lagi tidak di tempat lain?',
           red: [], yel: [], rf: null, yf: null,
           options: [
-            { text: 'Cuma 1 (di [2,5])', correct: true },
+            { text: 'Cuma 1 (di E2)', correct: true },
             { text: '2 kotak', correct: false },
             { text: '3 kotak', correct: false },
             { text: '4 kotak', correct: false }
           ],
           ok: 'Benar! Cuma ada 6 angka yang tidak punya kembaran: 1, 20, 25, 49, 64, dan 81.',
-          fail: 'Ternyata angka 20 cuma ada 1 di seluruh papan, yaitu di [2,5]!'
+          fail: 'Ternyata angka 20 cuma ada 1 di seluruh papan, yaitu di E2!'
         }
       ]
     },
@@ -191,7 +191,7 @@ window.LRPAcademy = {
       takeaway: 'Lubang 12, 18, dan 24 itu bahaya banget karena banyak perkaliannya!',
       demo: [
         {
-          caption: 'Lihat lubang 12 [5,1]. Merah bisa menang kalau Kuning pindah ke 2, 3, 4, atau 6!',
+          caption: 'Lihat lubang 12 A5. Merah bisa menang kalau Kuning pindah ke 2, 3, 4, atau 6!',
           rf: 4, yf: 1, red: [[4, 1], [4, 2], [4, 3]], yel: [],
           highlights: [{ r: 4, c: 0, kind: 'gap' }, { r: 4, c: 1, kind: 'good' }, { r: 4, c: 2, kind: 'good' }, { r: 4, c: 3, kind: 'good' }]
         },
@@ -220,7 +220,7 @@ window.LRPAcademy = {
         {
           id: 'm1_l3_c2',
           type: 'move',
-          prompt: 'Merah hampir menang di 12 [5,1]! Giliran Kuning (patokan Merah 3, pionmu 2). Ayo tutup langsung kotak 12 dengan 4×3=12!',
+          prompt: 'Merah hampir menang di 12 A5! Giliran Kuning (patokan Merah 3, pionmu 2). Ayo tutup langsung kotak 12 dengan 4×3=12!',
           hint: 'Klik kotak 12 di baris 5 kolom 1.',
           player: 2, rf: 3, yf: 2, turn: 6,
           red: [[4, 1], [4, 2], [4, 3]], yel: [[0, 0], [8, 8]],
@@ -243,16 +243,16 @@ window.LRPAcademy = {
         'Angka 5 juga aman melawan 12, 18, 24, dan 36.',
         'Kalau lawan cuma butuh 25 atau 49, jangan panik! Asal kamu tidak pindah ke 5 atau 7, kamu aman.'
       ],
-      commonMistake: 'Panik mau menutup 49 [2,6] padahal lawan butuh tepat angka 7 untuk mengambilnya.',
+      commonMistake: 'Panik mau menutup 49 F2 padahal lawan butuh tepat angka 7 untuk mengambilnya.',
       takeaway: 'Lubang 12/24 = gampang diambil lawan. Lubang 25/49/81 = susah diambil lawan!',
       demo: [
         {
-          caption: 'Ini 5 angka perkalian kembar: 1 [5,5], 25 [6,4], 49 [2,6], 64 [1,1], dan 81 [5,9].',
+          caption: 'Ini 5 angka perkalian kembar: 1 [5,5], 25 [6,4], 49 [2,6], 64 A1, dan 81 I5.',
           rf: null, yf: null, red: [], yel: [],
           highlights: [{ r: 4, c: 4, kind: 'good' }, { r: 5, c: 3, kind: 'good' }, { r: 1, c: 5, kind: 'good' }, { r: 0, c: 0, kind: 'good' }, { r: 4, c: 8, kind: 'good' }]
         },
         {
-          caption: 'Merah butuh 25 [6,4] (cuma 5×5!). Selama Kuning tidak pindah ke 5, Merah tidak bisa menang.',
+          caption: 'Merah butuh 25 D6 (cuma 5×5!). Selama Kuning tidak pindah ke 5, Merah tidak bisa menang.',
           rf: 7, yf: 8, red: [[2, 3], [3, 3], [4, 3]], yel: [[1, 3]],
           highlights: [{ r: 5, c: 3, kind: 'gap' }]
         }
@@ -261,14 +261,14 @@ window.LRPAcademy = {
         {
           id: 'm1_l4_c1',
           type: 'move',
-          prompt: 'Merah butuh 24 [5,3] untuk menang. Patokan Merah 9, pionmu (Kuning) di 2. Pilih angka 7 (7×9=63) supaya Merah tidak bisa bikin 24!',
-          hint: '7 tidak bisa bikin 24. Klik kotak 63 ([3,1] atau [6,6]).',
+          prompt: 'Merah butuh 24 C5 untuk menang. Patokan Merah 9, pionmu (Kuning) di 2. Pilih angka 7 (7×9=63) supaya Merah tidak bisa bikin 24!',
+          hint: '7 tidak bisa bikin 24. Klik kotak 63 (A3 atau F6).',
           player: 2, rf: 9, yf: 2, turn: 6,
           red: [[4, 3], [4, 4], [4, 5]], yel: [[0, 0], [8, 8]],
           acceptFactors: [7],
           solution: { factor: 7, r: 5, c: 5 },
           ok: 'Tepat! 24 tidak bisa dibagi 7, jadi kamu aman!',
-          fail: 'Pilih angka 63 (7×9) di [6,6] atau [3,1] ya.'
+          fail: 'Pilih angka 63 (7×9) di F6 atau A3 ya.'
         },
         {
           id: 'm1_l4_c2',
@@ -307,7 +307,7 @@ window.LRPAcademy = {
       takeaway: 'Di awal laga cari 3 berbaris yang terbuka. Di akhir laga, yang tertutup pun tetap dapat poin!',
       demo: [
         {
-          caption: 'Merah di [4,4] dan [5,4]. Kalau tambah [3,4]=28, ujung atas [2,4]=56 dan bawah [6,4]=25 sama-sama kosong!',
+          caption: 'Merah di D4 dan D5. Kalau tambah [3,4]=28, ujung atas [2,4]=56 dan bawah [6,4]=25 sama-sama kosong!',
           rf: 3, yf: 4, red: [[3, 3], [4, 3]], yel: [[0, 7]],
           highlights: [{ r: 2, c: 3, kind: 'good' }, { r: 1, c: 3, kind: 'gap' }, { r: 5, c: 3, kind: 'gap' }],
           arrows: [{ from: [2, 3], to: [1, 3], color: 'green' }, { from: [2, 3], to: [5, 3], color: 'green' }]
@@ -318,11 +318,11 @@ window.LRPAcademy = {
           id: 'm2_l1_c1',
           type: 'move',
           prompt: 'Bikin 3 berbaris tegak yang kedua ujungnya kosong! Patokan Kuning 4, pionmu (Merah) di 3.',
-          hint: 'Klik kotak 28 tepat di atas [4,4] (baris 3 kolom 4).',
+          hint: 'Klik kotak 28 tepat di atas D4 (baris 3 kolom 4).',
           player: 1, rf: 3, yf: 4, turn: 5,
           red: [[3, 3], [4, 3]], yel: [[0, 7], [7, 7]],
           solution: { factor: 7, r: 2, c: 3 },
-          ok: 'Mantap! 7×4=28 di [3,4] langsung membuka 2 ujung menang: 56 dan 25!',
+          ok: 'Mantap! 7×4=28 di D3 langsung membuka 2 ujung menang: 56 dan 25!',
           fail: 'Klik kotak 28 di baris 3 kolom 4 ya.'
         },
         {
@@ -333,7 +333,7 @@ window.LRPAcademy = {
           player: 1, rf: 6, yf: 4, turn: 5,
           red: [[4, 1], [4, 2]], yel: [[0, 0], [8, 8]],
           solution: { factor: 3, r: 4, c: 0 },
-          ok: 'Bagus! Sekarang Merah siap menang di angka 4 [5,4]!',
+          ok: 'Bagus! Sekarang Merah siap menang di angka 4 D5!',
           fail: 'Klik kotak 12 (3×4) di baris 5 kolom 1.'
         }
       ]
@@ -354,7 +354,7 @@ window.LRPAcademy = {
       takeaway: 'Sebelum memasang jebakan, pastikan lawan tidak bisa langsung menang duluan!',
       demo: [
         {
-          caption: 'Kalau Merah menaruh pion di [3,4]=28, Merah langsung mengancam menang di 56 [2,4] dan 25 [6,4]!',
+          caption: 'Kalau Merah menaruh pion di [3,4]=28, Merah langsung mengancam menang di 56 D2 dan 25 D6!',
           rf: 3, yf: 4, red: [[3, 3], [4, 3], [4, 2]], yel: [[0, 7]],
           highlights: [{ r: 2, c: 3, kind: 'good' }, { r: 1, c: 3, kind: 'gap' }, { r: 5, c: 3, kind: 'gap' }]
         }
@@ -363,12 +363,12 @@ window.LRPAcademy = {
         {
           id: 'm2_l2_c1',
           type: 'move',
-          prompt: 'Bikin jebakan 2 jalan di baris 5! Merah punya [5,3]=24 dan [5,4]=4. Patokan Kuning 6, pionmu di 1. Isi 18 (3×6) di [5,2]!',
+          prompt: 'Bikin jebakan 2 jalan di baris 5! Merah punya [5,3]=24 dan [5,4]=4. Patokan Kuning 6, pionmu di 1. Isi 18 (3×6) di B5!',
           hint: 'Klik 18 di baris 5 kolom 2 supaya [5,1]=12 dan [5,5]=1 sama-sama terancam.',
           player: 1, rf: 1, yf: 6, turn: 7,
           red: [[4, 2], [4, 3], [2, 5]], yel: [[0, 0], [8, 8], [7, 1]],
           solution: { factor: 3, r: 4, c: 1 },
-          ok: 'Keren! Sekarang Merah punya 2 jalan menang: 12 [5,1] dan 1 [5,5]!',
+          ok: 'Keren! Sekarang Merah punya 2 jalan menang: 12 A5 dan 1 E5!',
           fail: 'Klik kotak 18 di baris 5 kolom 2 ya.'
         },
         {
@@ -414,7 +414,7 @@ window.LRPAcademy = {
           id: 'm2_l3_c1',
           type: 'quiz',
           prompt: 'Hitung ada berapa garis 3 berbaris milik Merah pada bentuk huruf L di papan!',
-          hint: 'Satu pion pojok [5,4] boleh dipakai bareng oleh garis mendatar dan garis tegak.',
+          hint: 'Satu pion pojok D5 boleh dipakai bareng oleh garis mendatar dan garis tegak.',
           red: [[4, 1], [4, 2], [4, 3], [2, 3], [3, 3]], yel: [], rf: 4, yf: 1,
           options: [
             { text: '1 garis', correct: false },
@@ -423,17 +423,17 @@ window.LRPAcademy = {
             { text: '4 garis', correct: false }
           ],
           ok: 'Pintar! 1 mendatar + 1 tegak = 2 garis 3 berbaris!',
-          fail: 'Ingat ya, pion di sudut [5,4] boleh ikut di dua garis sekaligus, jadi totalnya 2!'
+          fail: 'Ingat ya, pion di sudut D5 boleh ikut di dua garis sekaligus, jadi totalnya 2!'
         },
         {
           id: 'm2_l3_c2',
           type: 'move',
-          prompt: 'Lengkapi huruf L di [5,4]! Patokan Kuning 2, pionmu (Merah) di 6. Isi [5,4]=4 supaya langsung dapat 2 garis sekaligus!',
+          prompt: 'Lengkapi huruf L di D5! Patokan Kuning 2, pionmu (Merah) di 6. Isi [5,4]=4 supaya langsung dapat 2 garis sekaligus!',
           hint: 'Klik angka 4 di baris 5 kolom 4 (2×2=4).',
           player: 1, rf: 6, yf: 2, turn: 11,
           red: [[4, 1], [4, 2], [2, 3], [3, 3]], yel: [[0, 0], [0, 7], [8, 8], [7, 1]],
           solution: { factor: 2, r: 4, c: 3 },
-          ok: 'Keren banget! 1 pion di [5,4] langsung bikin 2 garis 3 berbaris sekaligus!',
+          ok: 'Keren banget! 1 pion di D5 langsung bikin 2 garis 3 berbaris sekaligus!',
           fail: 'Klik kotak 4 di baris 5 kolom 4 ya.'
         }
       ]
@@ -454,7 +454,7 @@ window.LRPAcademy = {
       takeaway: 'Selalu cek dulu: "Bisa langsung menang sekarang tidak?"',
       demo: [
         {
-          caption: 'Merah sudah punya 3 berbaris di [3,4], [4,4], [5,4]. Begitu lawan kasih angka 5, 7, atau 8, Merah langsung menang!',
+          caption: 'Merah sudah punya 3 berbaris di [3,4], [4,4], D5. Begitu lawan kasih angka 5, 7, atau 8, Merah langsung menang!',
           rf: 7, yf: 4, red: [[2, 3], [3, 3], [4, 3]], yel: [[0, 7], [2, 5]],
           highlights: [{ r: 1, c: 3, kind: 'gap' }, { r: 5, c: 3, kind: 'gap' }]
         }
@@ -463,7 +463,7 @@ window.LRPAcademy = {
         {
           id: 'm2_l4_c1',
           type: 'move',
-          prompt: 'Ayo menang 4 berbaris sekarang! Merah punya [3,4], [4,4], [5,4]. Patokan Kuning di 5, pionmu (Merah) di 7.',
+          prompt: 'Ayo menang 4 berbaris sekarang! Merah punya [3,4], [4,4], D5. Patokan Kuning di 5, pionmu (Merah) di 7.',
           hint: '5×5=25 ada di baris 6 kolom 4!',
           player: 1, rf: 7, yf: 5, turn: 9,
           red: [[2, 3], [3, 3], [4, 3]], yel: [[0, 7], [2, 5], [4, 5]],
@@ -474,7 +474,7 @@ window.LRPAcademy = {
         {
           id: 'm2_l4_c2',
           type: 'move',
-          prompt: 'Kuning juga hampir menang di 45 [6,9]. Tapi Merah punya [1,2]=24, [2,2]=9, dan [4,2]=8. Patokan Kuning 6, pionmu di 2. Langsung menang di [3,2]=30!',
+          prompt: 'Kuning juga hampir menang di 45 I6. Tapi Merah punya [1,2]=24, [2,2]=9, dan [4,2]=8. Patokan Kuning 6, pionmu di 2. Langsung menang di [3,2]=30!',
           hint: 'Jangan takut sama Kuning! Klik 30 (5×6) di baris 3 kolom 2.',
           player: 1, rf: 2, yf: 6, turn: 11,
           red: [[0, 1], [1, 1], [3, 1]], yel: [[2, 5], [3, 6], [4, 7]],
@@ -504,12 +504,12 @@ window.LRPAcademy = {
       takeaway: 'Tidak bisa tutup kotaknya? Putus saja jalan perkaliannya!',
       demo: [
         {
-          caption: 'Merah mau menang di 12 [5,1] atau 1 [5,5]. Kuning (patokan Merah 9, pion 2) tidak bisa bikin 12 atau 1.',
+          caption: 'Merah mau menang di 12 A5 atau 1 E5. Kuning (patokan Merah 9, pion 2) tidak bisa bikin 12 atau 1.',
           rf: 9, yf: 2, red: [[4, 1], [4, 2], [4, 3]], yel: [[0, 0]],
           highlights: [{ r: 4, c: 0, kind: 'gap' }, { r: 4, c: 4, kind: 'gap' }]
         },
         {
-          caption: 'Caranya: putus jalan! Kuning pindah 2 ke 8 (8×9=72 di [7,7]). Karena 8 tidak bisa bikin 12 atau 1, Merah gagal menang!',
+          caption: 'Caranya: putus jalan! Kuning pindah 2 ke 8 (8×9=72 di G7). Karena 8 tidak bisa bikin 12 atau 1, Merah gagal menang!',
           rf: 9, yf: 8, red: [[4, 1], [4, 2], [4, 3]], yel: [[0, 0], [6, 6]],
           highlights: [{ r: 6, c: 6, kind: 'good' }]
         }
@@ -518,7 +518,7 @@ window.LRPAcademy = {
         {
           id: 'm3_l1_c1',
           type: 'move',
-          prompt: 'Merah mau menang di 12 [5,1] atau 1 [5,5]. Patokan Merah 9, pionmu (Kuning) di 2. Pilih angka aman supaya Merah tidak bisa bikin 12 atau 1!',
+          prompt: 'Merah mau menang di 12 A5 atau 1 E5. Patokan Merah 9, pionmu (Kuning) di 2. Pilih angka aman supaya Merah tidak bisa bikin 12 atau 1!',
           hint: 'Jangan pilih 1, 2, 3, 4, atau 6. Pilih 5, 7, 8, atau 9!',
           player: 2, rf: 9, yf: 2, turn: 6,
           red: [[4, 1], [4, 2], [4, 3]], yel: [[0, 0], [8, 8]],
@@ -530,7 +530,7 @@ window.LRPAcademy = {
         {
           id: 'm3_l1_c2',
           type: 'move',
-          prompt: 'Sekarang Kuning bisa TUTUP langsung lubang 24 [5,3]! Patokan Merah 6, pionmu di 1. Ayo isi 24 (4×6)!',
+          prompt: 'Sekarang Kuning bisa TUTUP langsung lubang 24 C5! Patokan Merah 6, pionmu di 1. Ayo isi 24 (4×6)!',
           hint: 'Klik kotak 24 di baris 5 kolom 3.',
           player: 2, rf: 6, yf: 1, turn: 6,
           red: [[4, 3], [4, 4], [4, 5]], yel: [[0, 0], [8, 8]],
@@ -566,7 +566,7 @@ window.LRPAcademy = {
         {
           id: 'm3_l2_c1',
           type: 'move',
-          prompt: 'Merah butuh 30 [3,2] (5×6) atau 12 [5,1] (3×4, 2×6). Patokan Merah 9, pionmu (Kuning) di 1. Pilih angka yang aman dari 30 dan 12!',
+          prompt: 'Merah butuh 30 B3 (5×6) atau 12 A5 (3×4, 2×6). Patokan Merah 9, pionmu (Kuning) di 1. Pilih angka yang aman dari 30 dan 12!',
           hint: 'Jangan pilih 2, 3, 4, 5, atau 6. Pilih 7, 8, atau 9!',
           player: 2, rf: 9, yf: 1, turn: 10,
           red: [[0, 1], [1, 1], [3, 1], [4, 1], [4, 2], [4, 3]], yel: [[4, 4], [0, 0], [8, 8], [7, 7]],
@@ -608,7 +608,7 @@ window.LRPAcademy = {
       takeaway: 'Cek dua lubangnya, lalu pilih angka yang bukan perkalian keduanya!',
       demo: [
         {
-          caption: 'Merah mau menang di 56 [2,4] (7×8) atau 25 [6,4] (5×5). Kuning cukup jauhi 5, 7, dan 8!',
+          caption: 'Merah mau menang di 56 D2 (7×8) atau 25 D6 (5×5). Kuning cukup jauhi 5, 7, dan 8!',
           rf: 7, yf: 4, red: [[2, 3], [3, 3], [4, 3]], yel: [[0, 7], [2, 5]],
           highlights: [{ r: 1, c: 3, kind: 'gap' }, { r: 5, c: 3, kind: 'gap' }]
         }
@@ -617,7 +617,7 @@ window.LRPAcademy = {
         {
           id: 'm3_l3_c1',
           type: 'move',
-          prompt: 'Merah mau menang di 56 [2,4] atau 25 [6,4]. Patokan Merah 7, pionmu (Kuning) di 4. Pilih angka aman (bukan 5, 7, atau 8)!',
+          prompt: 'Merah mau menang di 56 D2 atau 25 D6. Patokan Merah 7, pionmu (Kuning) di 4. Pilih angka aman (bukan 5, 7, atau 8)!',
           hint: 'Hindari 5 (25), 7 (56), dan 8 (56). Coba 1, 2, 3, 6, atau 9!',
           player: 2, rf: 7, yf: 4, turn: 8,
           red: [[2, 3], [3, 3], [4, 3]], yel: [[0, 7], [2, 5], [7, 7]],
@@ -629,7 +629,7 @@ window.LRPAcademy = {
         {
           id: 'm3_l3_c2',
           type: 'move',
-          prompt: 'Merah mau menang di 20 [2,5] (4×5) atau 14 [6,5] (2×7). Patokan Merah 6, pionmu (Kuning) di 1. Pilih angka yang aman dari keduanya!',
+          prompt: 'Merah mau menang di 20 E2 (4×5) atau 14 E6 (2×7). Patokan Merah 6, pionmu (Kuning) di 1. Pilih angka yang aman dari keduanya!',
           hint: 'Hindari 2, 4, 5, dan 7. Pilih 3, 6, 8, atau 9!',
           player: 2, rf: 6, yf: 1, turn: 8,
           red: [[2, 4], [3, 4], [4, 4]], yel: [[0, 0], [8, 8], [7, 1]],
@@ -665,7 +665,7 @@ window.LRPAcademy = {
         {
           id: 'm3_l4_c1',
           type: 'move',
-          prompt: 'Ujian cek cepat! Kuning punya 3 berbaris di [3,6], [4,7], [5,8] (butuh 20 [2,5] atau 45 [6,9]). Patokan Kuning 3, pionmu (Merah) di 1. Pilih angka yang aman!',
+          prompt: 'Ujian cek cepat! Kuning punya 3 berbaris di [3,6], [4,7], H5 (butuh 20 E2 atau 45 I6). Patokan Kuning 3, pionmu (Merah) di 1. Pilih angka yang aman!',
           hint: '20 = 4×5, 45 = 5×9. Jadi jangan pilih 4, 5, atau 9!',
           player: 1, rf: 1, yf: 3, turn: 11,
           red: [[4, 1], [4, 2], [3, 3], [0, 0]], yel: [[2, 5], [3, 6], [4, 7]],
@@ -703,21 +703,21 @@ window.LRPAcademy = {
       readTime: '3 mnt',
       coreIdea: 'Merah jalan pertama dan bebas menaruh kedua pion! Langkah awal terbaik mengambil kotak di tengah papan sambil memberi patokan yang enak buat Merah.',
       keyPoints: [
-        '5×7 = 35 di [5,6]: langkah paling jago! Pilihan Kuning jadi sedikit (hanya hasil kali 5).',
-        '4×1 = 4 di [5,4]: sering dipakai di Final LRP! Langsung kuat di tengah.',
-        '5×5 = 25 di [6,4]: langkah paling populer di lomba!',
-        '6×4 = 24 di [5,3] dan 9×6 = 54 di [4,5]: juga sangat kuat di tengah.'
+        '5×7 = 35 di F5: langkah paling jago! Pilihan Kuning jadi sedikit (hanya hasil kali 5).',
+        '4×1 = 4 di D5: sering dipakai di Final LRP! Langsung kuat di tengah.',
+        '5×5 = 25 di D6: langkah paling populer di lomba!',
+        '6×4 = 24 di C5 dan 9×6 = 54 di E4: juga sangat kuat di tengah.'
       ],
-      commonMistake: 'Mengira 4×1 dan 1×4 sama saja karena kotaknya sama-sama [5,4]. Padahal patokan untuk Kuning jadi beda (4 vs 1)!',
+      commonMistake: 'Mengira 4×1 dan 1×4 sama saja karena kotaknya sama-sama D5. Padahal patokan untuk Kuning jadi beda (4 vs 1)!',
       takeaway: 'Di giliran 1, selalu pilih kotak di tengah dan perhatikan angka pion Merahmu!',
       demo: [
         {
-          caption: 'Beda 4×1 dan 1×4 di [5,4]: pion Merah yang menentukan angka patokan Kuning di giliran 2!',
+          caption: 'Beda 4×1 dan 1×4 di D5: pion Merah yang menentukan angka patokan Kuning di giliran 2!',
           rf: 4, yf: 1, red: [[4, 3]], yel: [],
           highlights: [{ r: 4, c: 3, kind: 'good' }]
         },
         {
-          caption: 'Ini 5 langkah pertama favorit para juara: 35 [5,6], 4 [5,4], 25 [6,4], 24 [5,3], dan 54 [4,5].',
+          caption: 'Ini 5 langkah pertama favorit para juara: 35 [5,6], 4 [5,4], 25 [6,4], 24 C5, dan 54 E4.',
           rf: null, yf: null, red: [], yel: [],
           highlights: [{ r: 4, c: 5, kind: 'good' }, { r: 4, c: 3, kind: 'good' }, { r: 5, c: 3, kind: 'good' }, { r: 4, c: 2, kind: 'good' }, { r: 3, c: 4, kind: 'good' }]
         }
@@ -726,7 +726,7 @@ window.LRPAcademy = {
         {
           id: 'm4_l1_c1',
           type: 'quiz',
-          prompt: 'Kenapa 4×1=4 dan 1×4=4 di [5,4] hasilnya berbeda untuk permainan?',
+          prompt: 'Kenapa 4×1=4 dan 1×4=4 di D5 hasilnya berbeda untuk permainan?',
           hint: 'Di giliran 2, pion siapa yang diam jadi patokan?',
           red: [[4, 3]], yel: [], rf: 4, yf: 1,
           options: [
@@ -741,12 +741,12 @@ window.LRPAcademy = {
         {
           id: 'm4_l1_c2',
           type: 'move',
-          prompt: 'Kuning salah jalan ke pinggir 36 [1,8] (4×9). Sekarang giliran Merah (patokan Kuning 9, pionmu 4). Ayo rebut tengah di 54 [4,5]!',
+          prompt: 'Kuning salah jalan ke pinggir 36 H1 (4×9). Sekarang giliran Merah (patokan Kuning 9, pionmu 4). Ayo rebut tengah di 54 E4!',
           hint: '6×9=54 ada di baris 4 kolom 5.',
           player: 1, rf: 4, yf: 9, turn: 3,
           red: [[4, 3]], yel: [[0, 7]],
           solution: { factor: 6, r: 3, c: 4 },
-          ok: 'Keren! 6×9=54 di [4,5] langsung bikin Merah menguasai tengah!',
+          ok: 'Keren! 6×9=54 di E4 langsung bikin Merah menguasai tengah!',
           fail: 'Klik kotak 54 di baris 4 kolom 5 ya.'
         }
       ]
@@ -759,15 +759,15 @@ window.LRPAcademy = {
       readTime: '3 mnt',
       coreIdea: 'Main Kuning memang jalan kedua, tapi kamu bisa tetap jago! Kuncinya: jangan biarkan Merah sendirian di tengah. Ikut ambil kotak tengah sejak giliran 2!',
       keyPoints: [
-        'Kalau Merah mulai 5×7=35 [5,6] -> balas 5×5=25 di [6,4]!',
-        'Kalau Merah mulai 5×5=25 [6,4] -> balas 7×5=35 di [5,6]!',
+        'Kalau Merah mulai 5×7=35 F5 -> balas 5×5=25 di D6!',
+        'Kalau Merah mulai 5×5=25 D6 -> balas 7×5=35 di F5!',
         'Jangan buang giliran 2 ke pojok papan ya.'
       ],
       commonMistake: 'Taruh pion jauh di pinggir karena takut dekat sama pion Merah.',
       takeaway: 'Ikut rebut tengah sejak giliran 2! Jangan takut dekat sama lawan!',
       demo: [
         {
-          caption: 'Merah mulai 5×7=35 [5,6]. Balasan paling keren buat Kuning adalah 5×5=25 di [6,4]!',
+          caption: 'Merah mulai 5×7=35 F5. Balasan paling keren buat Kuning adalah 5×5=25 di D6!',
           rf: 5, yf: 7, red: [[4, 5]], yel: [],
           highlights: [{ r: 5, c: 3, kind: 'good' }],
           arrows: [{ from: [4, 5], to: [5, 3], color: 'green' }]
@@ -777,23 +777,23 @@ window.LRPAcademy = {
         {
           id: 'm4_l2_c1',
           type: 'move',
-          prompt: 'Merah mulai 5×7=35 [5,6]. Pilih balasan terbaik Kuning!',
-          hint: 'Geser pion Kuning dari 7 ke 5 untuk isi 25 di [6,4].',
+          prompt: 'Merah mulai 5×7=35 F5. Pilih balasan terbaik Kuning!',
+          hint: 'Geser pion Kuning dari 7 ke 5 untuk isi 25 di D6.',
           player: 2, rf: 5, yf: 7, turn: 2,
           red: [[4, 5]], yel: [],
           solution: { factor: 5, r: 5, c: 3 },
-          ok: 'Sempurna! 25 [6,4] adalah balasan paling kuat melawan 35!',
+          ok: 'Sempurna! 25 D6 adalah balasan paling kuat melawan 35!',
           fail: 'Klik kotak 25 di baris 6 kolom 4 ya.'
         },
         {
           id: 'm4_l2_c2',
           type: 'move',
-          prompt: 'Merah mulai 5×5=25 [6,4]. Pilih balasan terbaik Kuning!',
-          hint: 'Geser pion Kuning dari 5 ke 7 untuk isi 35 di [5,6].',
+          prompt: 'Merah mulai 5×5=25 D6. Pilih balasan terbaik Kuning!',
+          hint: 'Geser pion Kuning dari 5 ke 7 untuk isi 35 di F5.',
           player: 2, rf: 5, yf: 5, turn: 2,
           red: [[5, 3]], yel: [],
           solution: { factor: 7, r: 4, c: 5 },
-          ok: 'Tepat! 35 [5,6] langsung ikut menguasai tengah!',
+          ok: 'Tepat! 35 F5 langsung ikut menguasai tengah!',
           fail: 'Klik kotak 35 di baris 5 kolom 6 ya.'
         }
       ],
@@ -805,18 +805,18 @@ window.LRPAcademy = {
       num: 15,
       title: 'Hafalan Cepat Balasan Kuning',
       readTime: '3 mnt',
-      coreIdea: 'Banyak teman di lomba suka mulai dengan 4 [5,4], 24 [5,3], atau 54 [4,5]. Yuk hafalkan balasan gampang ini supaya kamu langsung siap!',
+      coreIdea: 'Banyak teman di lomba suka mulai dengan 4 [5,4], 24 C5, atau 54 E4. Yuk hafalkan balasan gampang ini supaya kamu langsung siap!',
       keyPoints: [
-        '4×1=4 [5,4] -> Kuning pindah ke 7, isi 28 di [3,4].',
-        '1×4=4 [5,4] -> Kuning pindah ke 9, isi 9 di [4,7].',
-        '6×4=24 [5,3] -> Kuning pindah ke 9, isi 54 di [4,5].',
-        '9×6=54 [4,5] -> Kuning pindah ke 3, isi 27 di [7,5].'
+        '4×1=4 D5 -> Kuning pindah ke 7, isi 28 di D3.',
+        '1×4=4 D5 -> Kuning pindah ke 9, isi 9 di G4.',
+        '6×4=24 C5 -> Kuning pindah ke 9, isi 54 di E4.',
+        '9×6=54 E4 -> Kuning pindah ke 3, isi 27 di E7.'
       ],
       commonMistake: 'Mencoba menghafal semua 200+ langkah. Hafalkan 4 sampai 6 yang paling sering muncul saja!',
       takeaway: 'Cukup hafal 6 balasan ini, kamu sudah siap melawan hampir semua lawan!',
       demo: [
         {
-          caption: 'Kalau Merah mulai 6×4=24 [5,3], Kuning pindah 4 ke 9 dan langsung ambil 54 di [4,5]!',
+          caption: 'Kalau Merah mulai 6×4=24 C5, Kuning pindah 4 ke 9 dan langsung ambil 54 di E4!',
           rf: 6, yf: 4, red: [[4, 2]], yel: [],
           highlights: [{ r: 3, c: 4, kind: 'good' }],
           arrows: [{ from: [4, 2], to: [3, 4], color: 'green' }]
@@ -826,23 +826,23 @@ window.LRPAcademy = {
         {
           id: 'm4_l3_c1',
           type: 'move',
-          prompt: 'Merah mulai 4×1=4 [5,4]. Pilih balasan terbaik Kuning!',
-          hint: 'Pindah pion Kuning dari 1 ke 7 untuk isi 28 di [3,4].',
+          prompt: 'Merah mulai 4×1=4 D5. Pilih balasan terbaik Kuning!',
+          hint: 'Pindah pion Kuning dari 1 ke 7 untuk isi 28 di D3.',
           player: 2, rf: 4, yf: 1, turn: 2,
           red: [[4, 3]], yel: [],
           solution: { factor: 7, r: 2, c: 3 },
-          ok: 'Benar! 28 [3,4] langsung menghadang Merah di tengah!',
+          ok: 'Benar! 28 D3 langsung menghadang Merah di tengah!',
           fail: 'Klik kotak 28 di baris 3 kolom 4 ya.'
         },
         {
           id: 'm4_l3_c2',
           type: 'move',
-          prompt: 'Merah mulai 6×4=24 [5,3]. Pilih balasan terbaik Kuning!',
-          hint: 'Pindah pion Kuning dari 4 ke 9 untuk isi 54 di [4,5].',
+          prompt: 'Merah mulai 6×4=24 C5. Pilih balasan terbaik Kuning!',
+          hint: 'Pindah pion Kuning dari 4 ke 9 untuk isi 54 di E4.',
           player: 2, rf: 6, yf: 4, turn: 2,
           red: [[4, 2]], yel: [],
           solution: { factor: 9, r: 3, c: 4 },
-          ok: 'Mantap! 54 [4,5] tepat di tengah papan!',
+          ok: 'Mantap! 54 E4 tepat di tengah papan!',
           fail: 'Klik kotak 54 di baris 4 kolom 5 ya.'
         }
       ]
@@ -853,17 +853,17 @@ window.LRPAcademy = {
       num: 16,
       title: 'Kalau Lawan Mulai di Pojok',
       readTime: '2 mnt',
-      coreIdea: 'Kalau lawan mulai di pojok (seperti 64 [1,1] atau 81 [5,9]), itu rezeki buat kamu! Langsung ambil kotak tengah papan!',
+      coreIdea: 'Kalau lawan mulai di pojok (seperti 64 A1 atau 81 I5), itu rezeki buat kamu! Langsung ambil kotak tengah papan!',
       keyPoints: [
-        'Lawan mulai 8×8=64 [1,1]? Langsung ambil 24 di [5,3] atau [3,6] (3×8)!',
-        'Lawan mulai 7×6=42 [6,7]? Balas 35 di [5,6] (5×7)!',
+        'Lawan mulai 8×8=64 A1? Langsung ambil 24 di C5 atau F3 (3×8)!',
+        'Lawan mulai 7×6=42 G6? Balas 35 di F5 (5×7)!',
         'Jangan ikut-ikutan taruh pion di pojok ya.'
       ],
       commonMistake: 'Ikut menaruh pion di pinggir hanya karena lawan main di pinggir.',
       takeaway: 'Lawan ke pojok -> kita serang ke tengah!',
       demo: [
         {
-          caption: 'Kalau Merah mulai 8×8=64 di pojok [1,1], Kuning langsung ambil 24 di [3,6] atau [5,3]!',
+          caption: 'Kalau Merah mulai 8×8=64 di pojok A1, Kuning langsung ambil 24 di F3 atau C5!',
           rf: 8, yf: 8, red: [[0, 0]], yel: [],
           highlights: [{ r: 0, c: 0, kind: 'bad' }, { r: 2, c: 5, kind: 'good' }, { r: 4, c: 2, kind: 'good' }]
         }
@@ -872,25 +872,25 @@ window.LRPAcademy = {
         {
           id: 'm4_l4_c1',
           type: 'move',
-          prompt: 'Merah mulai 7×6=42 [6,7]. Pilih balasan Kuning yang langsung ke tengah!',
-          hint: 'Pindah 6 ke 5 untuk isi 35 di [5,6].',
+          prompt: 'Merah mulai 7×6=42 G6. Pilih balasan Kuning yang langsung ke tengah!',
+          hint: 'Pindah 6 ke 5 untuk isi 35 di F5.',
           player: 2, rf: 7, yf: 6, turn: 2,
           red: [[5, 6]], yel: [],
           solution: { factor: 5, r: 4, c: 5 },
-          ok: 'Tepat! 35 [5,6] langsung menguasai tengah!',
+          ok: 'Tepat! 35 F5 langsung menguasai tengah!',
           fail: 'Klik kotak 35 di baris 5 kolom 6 ya.'
         },
         {
           id: 'm4_l4_c2',
           type: 'move',
-          prompt: 'Merah mulai di pojok 8×8=64 [1,1]. Sebagai Kuning, ambil salah satu kotak 24 di tengah ([3,6] atau [5,3])!',
-          hint: '3×8=24 ada di [3,6] atau [5,3].',
+          prompt: 'Merah mulai di pojok 8×8=64 A1. Sebagai Kuning, ambil salah satu kotak 24 di tengah (F3 atau C5)!',
+          hint: '3×8=24 ada di F3 atau C5.',
           player: 2, rf: 8, yf: 8, turn: 2,
           red: [[0, 0]], yel: [],
           acceptCoords: [[2, 5], [4, 2]],
           solution: { factor: 3, r: 4, c: 2 },
           ok: 'Bagus! Kamu langsung menang posisi di tengah!',
-          fail: 'Pilih kotak 24 di [5,3] atau [3,6] (3×8) ya.'
+          fail: 'Pilih kotak 24 di C5 atau F3 (3×8) ya.'
         }
       ]
     },
@@ -914,7 +914,7 @@ window.LRPAcademy = {
       takeaway: 'Coba nyalakan tombol "3-Deret" saat latihan supaya gampang melihat garis miring!',
       demo: [
         {
-          caption: 'Garis miring sering tidak kelihatan! Kuning punya [3,6]-[4,7]-[5,8] (1 poin). Kalau tambah [6,7], jadi 2 poin!',
+          caption: 'Garis miring sering tidak kelihatan! Kuning punya [3,6]-[4,7]-[5,8] (1 poin). Kalau tambah G6, jadi 2 poin!',
           rf: 7, yf: 8, red: [[4, 1], [4, 2], [4, 3]], yel: [[2, 5], [3, 6], [4, 7], [3, 8]],
           highlights: [{ r: 5, c: 6, kind: 'good' }]
         }
@@ -968,14 +968,14 @@ window.LRPAcademy = {
       takeaway: 'Di Giliran 20, unggul 3 berbaris = langsung menang! Lawan tidak jalan lagi!',
       demo: [
         {
-          caption: 'Contoh nyata! Giliran 20, skor seri 1-1. Merah butuh 12 [5,1] kalau Kuning pindah ke 6.',
+          caption: 'Contoh nyata! Giliran 20, skor seri 1-1. Merah butuh 12 A5 kalau Kuning pindah ke 6.',
           rf: 7, yf: 8,
           red: [[0, 1], [1, 1], [1, 3], [3, 1], [3, 3], [3, 4], [4, 1], [4, 2], [4, 3]],
           yel: [[0, 3], [0, 7], [2, 5], [3, 6], [3, 8], [4, 7], [7, 6], [7, 7], [8, 1]],
           highlights: [{ r: 4, c: 0, kind: 'bad' }, { r: 5, c: 6, kind: 'good' }]
         },
         {
-          caption: 'Kuning tetap isi 42 (6×7) di [6,7]! Garis miring (4,9)-(5,8)-(6,7) bikin skor jadi 2-1. Kuning langsung menang!',
+          caption: 'Kuning tetap isi 42 (6×7) di G6! Garis miring (4,9)-(5,8)-(6,7) bikin skor jadi 2-1. Kuning langsung menang!',
           rf: 7, yf: 6,
           red: [[0, 1], [1, 1], [1, 3], [3, 1], [3, 3], [3, 4], [4, 1], [4, 2], [4, 3]],
           yel: [[0, 3], [0, 7], [2, 5], [3, 6], [3, 8], [4, 7], [7, 6], [7, 7], [8, 1], [5, 6]],
@@ -987,24 +987,24 @@ window.LRPAcademy = {
           id: 'm5_l2_c1',
           type: 'move',
           prompt: 'Giliran 20 (terakhir)! Skor seri 1-1. Patokan Merah 7, kamu (Kuning) di 8. Ayo menang 2-1 dengan bikin garis miring baru! Jangan takut sama 12!',
-          hint: 'Klik kotak 42 (6×7) di baris 6 kolom 7 yang menyambung miring dengan [4,9] dan [5,8].',
+          hint: 'Klik kotak 42 (6×7) di baris 6 kolom 7 yang menyambung miring dengan I4 dan H5.',
           player: 2, rf: 7, yf: 8, turn: 20,
           red: [[0, 1], [1, 1], [1, 3], [3, 1], [3, 3], [3, 4], [4, 1], [4, 2], [4, 3]],
           yel: [[0, 3], [0, 7], [2, 5], [3, 6], [3, 8], [4, 7], [7, 6], [7, 7], [8, 1]],
           solution: { factor: 6, r: 5, c: 6 },
-          ok: 'Hebat banget! 42 di [6,7] bikin skor 2-1 dan permainan langsung selesai!',
+          ok: 'Hebat banget! 42 di G6 bikin skor 2-1 dan permainan langsung selesai!',
           fail: 'Klik kotak 42 di baris 6 kolom 7 ya.'
         },
         {
           id: 'm5_l2_c2',
           type: 'move',
-          prompt: 'Giliran 32 (pion terakhir habis)! Skor Merah 3 vs Kuning 2. Patokan Merah 2, kamu (Kuning) di 9. Ayo samakan skor jadi 3-3 di [2,1]!',
-          hint: '2×2=4 di baris 2 kolom 1 menyambung [1,1] dan [3,1]!',
+          prompt: 'Giliran 32 (pion terakhir habis)! Skor Merah 3 vs Kuning 2. Patokan Merah 2, kamu (Kuning) di 9. Ayo samakan skor jadi 3-3 di A2!',
+          hint: '2×2=4 di baris 2 kolom 1 menyambung A1 dan A3!',
           player: 2, rf: 2, yf: 9, turn: 32,
           red: [[0, 1], [0, 8], [1, 1], [1, 2], [1, 3], [2, 4], [3, 1], [3, 3], [3, 4], [4, 1], [4, 2], [4, 3], [6, 2], [6, 6], [7, 2]],
           yel: [[0, 0], [0, 3], [0, 7], [1, 6], [2, 0], [2, 5], [2, 8], [3, 6], [3, 8], [4, 0], [4, 7], [6, 4], [7, 6], [7, 7], [8, 1]],
           solution: { factor: 2, r: 1, c: 0 },
-          ok: 'Keren! 2×2=4 di [2,1] bikin skor seri 3-3!',
+          ok: 'Keren! 2×2=4 di A2 bikin skor seri 3-3!',
           fail: 'Klik angka 4 di baris 2 kolom 1 ya.'
         }
       ],
@@ -1070,22 +1070,22 @@ window.LRPAcademy = {
       readTime: '3 mnt',
       coreIdea: 'Ayo lihat momen seru dari Final LRP 2026! Merah cepat bikin 3 berbaris di baris 5 (4, 24, 18). Di Giliran 6, Kuning salah pilih karena pindah ke angka 6!',
       keyPoints: [
-        'Di Giliran 6, Merah mau menang di 12 [5,1] atau 1 [5,5].',
-        'Di laga asli, Kuning pindah ke 6 (6×9=54), jadi Merah langsung menang 2×6=12 di [5,1]!',
+        'Di Giliran 6, Merah mau menang di 12 A5 atau 1 E5.',
+        'Di laga asli, Kuning pindah ke 6 (6×9=54), jadi Merah langsung menang 2×6=12 di A5!',
         'Harusnya Kuning pindah ke 8 (8×9=72) atau 7 (7×9=63) supaya 12 dan 1 aman!'
       ],
-      commonMistake: 'Tergoda mengambil kotak bagus di tengah (54 [4,5]), padahal angkanya (6) bikin lawan langsung menang.',
+      commonMistake: 'Tergoda mengambil kotak bagus di tengah (54 E4), padahal angkanya (6) bikin lawan langsung menang.',
       takeaway: 'Selamat! Kamu sudah tamat semua 20 bab! Ayo terus berlatih dan ikut lomba dengan percaya diri!',
       demo: [
         {
-          caption: 'Posisi Final LRP 2026 setelah Giliran 5. Merah butuh 12 [5,1] atau 1 [5,5].',
+          caption: 'Posisi Final LRP 2026 setelah Giliran 5. Merah butuh 12 A5 atau 1 E5.',
           rf: 9, yf: 2,
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5]],
           highlights: [{ r: 4, c: 0, kind: 'gap' }, { r: 4, c: 4, kind: 'gap' }]
         },
         {
-          caption: 'Di laga asli, Kuning pilih 54 (6×9) di [4,5]. Salah! Angka 6 bikin Merah bisa ambil 12 (2×6).',
+          caption: 'Di laga asli, Kuning pilih 54 (6×9) di E4. Salah! Angka 6 bikin Merah bisa ambil 12 (2×6).',
           rf: 9, yf: 6,
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5], [3, 4]],
@@ -1093,7 +1093,7 @@ window.LRPAcademy = {
           arrows: [{ from: [3, 4], to: [4, 0], color: 'red' }]
         },
         {
-          caption: 'Harusnya Kuning pindah ke 8 (8×9=72 di [7,7]) supaya selamat!',
+          caption: 'Harusnya Kuning pindah ke 8 (8×9=72 di G7) supaya selamat!',
           rf: 9, yf: 8,
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5], [6, 6]],
@@ -1105,7 +1105,7 @@ window.LRPAcademy = {
           id: 'm5_l4_c1',
           type: 'move',
           prompt: 'Ubah cerita Final LRP 2026! Kamu Kuning (patokan Merah 9, pionmu 2). Jangan main 54! Pilih angka aman dari 12 dan 1.',
-          hint: 'Pilih 5, 7, 8, atau 9 (misalnya 8×9=72 di [7,7]).',
+          hint: 'Pilih 5, 7, 8, atau 9 (misalnya 8×9=72 di G7).',
           player: 2, rf: 9, yf: 2, turn: 6,
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5]],
@@ -1123,7 +1123,7 @@ window.LRPAcademy = {
           red: [[4, 3], [4, 2], [4, 1]],
           yel: [[0, 7], [2, 5], [3, 4]],
           solution: { factor: 2, r: 4, c: 0 },
-          ok: 'Juara! 2×6=12 di [5,1] langsung menang Final LRP 2026!',
+          ok: 'Juara! 2×6=12 di A5 langsung menang Final LRP 2026!',
           fail: 'Klik kotak 12 di baris 5 kolom 1 untuk menang!'
         }
       ],

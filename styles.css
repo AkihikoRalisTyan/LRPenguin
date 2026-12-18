@@ -5713,3 +5713,212 @@ a.btn {
   .hm-sub { font-size: 7px; margin-top: 1px; }
   .hm-rank { display: none; }
 }
+
+/* ==========================================================================
+   Review Coordinate Frame, Horizontal Move Strip & Graph Scrubbing
+   ========================================================================== */
+
+.review-coord-frame {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-rows: 14px minmax(0, 1fr);
+  gap: 3px;
+}
+
+.review-coord-frame .review-grid-wrap {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.review-coord-frame .coord-label {
+  font-size: 9px;
+}
+
+.review-moves-box-hidden {
+  display: none !important;
+}
+
+.move-strip-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.strip-back-pill {
+  align-self: center;
+  padding: 3px 12px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--ink);
+  color: var(--surface);
+  border: 1px solid var(--border-strong);
+  transition: opacity 110ms ease, transform 80ms ease;
+}
+
+.strip-back-pill:hover {
+  opacity: 0.9;
+}
+
+.strip-back-pill:active {
+  transform: translateY(1px);
+}
+
+.move-strip-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 11px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  width: 100%;
+  min-width: 0;
+}
+
+.move-strip-bar.is-branching {
+  border-style: dashed;
+  border-color: var(--warn-border);
+}
+
+.strip-arrow {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: #ffffff;
+  border: 1px solid var(--accent);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.24);
+  transition: background 100ms ease, transform 70ms ease;
+}
+
+:root[data-theme="dark"] .strip-arrow {
+  background: #1f7d5c;
+  border-color: #1f7d5c;
+  border-bottom-color: #13523c;
+}
+
+.strip-arrow:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.strip-arrow:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+.move-strip-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 1px 2px;
+  position: relative;
+}
+
+.move-strip-track::-webkit-scrollbar {
+  display: none;
+}
+
+.strip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: background 90ms ease, border-color 90ms ease, color 90ms ease;
+}
+
+.strip-chip:hover {
+  background: var(--bg-subtle);
+  color: var(--ink);
+}
+
+.strip-chip.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--accent);
+  border-bottom-width: 2px;
+  font-weight: 700;
+}
+
+.strip-chip.is-sim {
+  color: var(--ink-muted);
+}
+
+.strip-chip.is-sim.is-active {
+  color: var(--ink);
+  border-color: var(--warn);
+}
+
+.strip-chip .strip-num {
+  font-size: 10px;
+  opacity: 0.6;
+  font-weight: 500;
+}
+
+.strip-chip .q-ico.q-sm {
+  width: 13px;
+  height: 13px;
+  font-size: 7.5px;
+  margin-right: 0;
+}
+
+.strip-branch-div {
+  display: inline-block;
+  width: 0;
+  height: 20px;
+  margin: 0 5px;
+  border-left: 1.5px dashed var(--warn);
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.strip-controls-mini {
+  padding: 4px 8px;
+  gap: 6px;
+  justify-content: center;
+}
+
+.strip-controls-mini .pb-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.strip-controls-mini .pb-play {
+  flex: 0 1 120px;
+  padding: 4px 12px;
+}
+
+/* Smooth mouse/touch drag scrubbing on evaluation graph */
+#review-graph-container {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+
+.review-cell.is-reachable {
+  cursor: pointer;
+}

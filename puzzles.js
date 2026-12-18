@@ -15,7 +15,7 @@ window.LRPPuzzles = [
     yellowMarksLeft: 12,
     prompt: 'Giliran Merah. Cari langkah yang langsung membentuk deret empat.',
     hint: 'Ikuti garis diagonal tengah yang melewati 28, 54, dan 35.',
-    explanation: 'Merah menggeser pion ke faktor 6 untuk mendapat 6×7 = 42 di kotak [6,7]. Garis diagonal empat langsung selesai.',
+    explanation: 'Merah menggeser pion ke faktor 6 untuk mendapat 6×7 = 42 di kotak G6. Garis diagonal empat langsung selesai.',
     red: [[2, 3], [3, 4], [4, 5], [4, 2]],
     yel: [[3, 2], [5, 3], [2, 5], [6, 4]],
     solution: { f: 6, r: 5, c: 6, prod: 42 }
@@ -32,7 +32,7 @@ window.LRPPuzzles = [
     yellowMarksLeft: 12,
     prompt: 'Giliran Merah. Temukan celah kosong yang menyelesaikan deret empat.',
     hint: 'Periksa baris 5. Ada tiga pion Merah yang terpisah satu kotak kosong.',
-    explanation: 'Merah bergeser dari 2 ke 4 (4×6 = 24) untuk mengisi kotak [5,3] dan melengkapi empat deret mendatar di baris 5.',
+    explanation: 'Merah bergeser dari 2 ke 4 (4×6 = 24) untuk mengisi kotak C5 dan melengkapi empat deret mendatar di baris 5.',
     red: [[4, 0], [4, 1], [4, 3], [2, 5]],
     yel: [[1, 2], [3, 3], [5, 4], [6, 5]],
     solution: { f: 4, r: 4, c: 2, prod: 24 }
@@ -47,9 +47,9 @@ window.LRPPuzzles = [
     turnCount: 10,
     redMarksLeft: 11,
     yellowMarksLeft: 12,
-    prompt: 'Merah mengancam menang lewat dua kotak sekaligus di baris 4: angka 8 ([4,2]) dan 54 ([4,5]). Cari satu-satunya langkah Kuning agar selamat.',
+    prompt: 'Merah mengancam menang lewat dua kotak sekaligus di baris 4: angka 8 (B4) dan 54 (E4). Cari satu-satunya langkah Kuning agar selamat.',
     hint: 'Kamu tidak bisa menutup dua kotak sekaligus. Geser pion Kuning ke faktor prima yang tidak bisa dikalikan menjadi 8 atau 54.',
-    explanation: 'Kuning bergeser ke 5 (5×7 = 35 di [6,1]). Merah dipaksa bermain di kelipatan 5, jadi angka 8 dan 54 sama sekali mustahil dijangkau pada giliran berikutnya.',
+    explanation: 'Kuning bergeser ke 5 (5×7 = 35 di A6). Merah dipaksa bermain di kelipatan 5, jadi angka 8 dan 54 sama sekali mustahil dijangkau pada giliran berikutnya.',
     red: [[3, 0], [3, 2], [3, 3], [3, 5], [5, 3]],
     yel: [[1, 4], [2, 4], [2, 6], [4, 5]],
     solution: { f: 5, r: 5, c: 0, prod: 35 }
@@ -66,7 +66,7 @@ window.LRPPuzzles = [
     yellowMarksLeft: 7,
     prompt: 'Langkah terakhir waktu tambahan (Giliran 20). Kuning tertinggal 0 lawan 1 dalam hitungan deret tiga. Taruh satu pion agar menang 2 lawan 1.',
     hint: 'Satu kotak tengah menyambung pasangan mendatar dan tegak sekaligus.',
-    explanation: 'Kuning pindah ke 7 (5×7 = 35) di [5,6]. Kotak ini membentuk persimpangan plus yang dihitung sebagai dua deret tiga terpisah, membalik skor menjadi 2 lawan 1.',
+    explanation: 'Kuning pindah ke 7 (5×7 = 35) di F5. Kotak ini membentuk persimpangan plus yang dihitung sebagai dua deret tiga terpisah, membalik skor menjadi 2 lawan 1.',
     red: [[0, 0], [0, 1], [0, 2], [5, 3], [2, 1], [6, 1], [7, 2], [8, 6], [3, 0]],
     yel: [[4, 4], [4, 6], [3, 5], [5, 5], [1, 7], [7, 7], [6, 0], [2, 8], [8, 1]],
     solution: { f: 7, r: 4, c: 5, prod: 35 }
@@ -83,7 +83,7 @@ window.LRPPuzzles = [
     yellowMarksLeft: 7,
     prompt: 'Langkah terakhir Giliran 20. Merah unggul 1 lawan 0. Cari satu titik temu yang mencetak dua deret tiga sekaligus.',
     hint: 'Cari titik puncak yang menyambung kolom 5 dengan diagonal kiri bawah.',
-    explanation: 'Kuning pindah ke 9 (3×9 = 27) di [7,5]. Satu pion ini mencetak deret tiga tegak dan deret tiga diagonal sekaligus untuk menang 2 lawan 1.',
+    explanation: 'Kuning pindah ke 9 (3×9 = 27) di E7. Satu pion ini mencetak deret tiga tegak dan deret tiga diagonal sekaligus untuk menang 2 lawan 1.',
     red: [[0, 3], [0, 4], [0, 5], [2, 2], [3, 1], [4, 7], [5, 8], [1, 6], [6, 7]],
     yel: [[7, 4], [8, 4], [7, 3], [8, 2], [1, 1], [2, 7], [3, 8], [5, 0], [4, 0]],
     solution: { f: 9, r: 6, c: 4, prod: 27 }
@@ -100,7 +100,7 @@ window.LRPPuzzles = [
     yellowMarksLeft: 11,
     prompt: 'Giliran Kuning. Temukan satu langkah paksa yang menjamin deret empat pada giliran berikutnya.',
     hint: 'Sambungkan pion di baris 4 memakai faktor 2 sambil mempersempit balasan Merah.',
-    explanation: 'Kuning memainkan 2×4 = 8 di [4,4]. Langkah ini membuka ancaman dua arah yang mustahil ditutup Merah dalam satu giliran.',
+    explanation: 'Kuning memainkan 2×4 = 8 di D4. Langkah ini membuka ancaman dua arah yang mustahil ditutup Merah dalam satu giliran.',
     red: [[0, 7], [1, 2], [1, 6], [3, 8], [5, 5], [6, 5]],
     yel: [[1, 0], [3, 2], [3, 4], [4, 3], [7, 5]],
     solution: { f: 2, r: 3, c: 3, prod: 8 }
@@ -117,7 +117,7 @@ window.LRPPuzzles = [
     yellowMarksLeft: 10,
     prompt: 'Giliran Merah. Cari langkah tunggal yang mengunci Kuning dan memaksa menang di giliran selanjutnya.',
     hint: 'Pindah ke faktor prima 7 untuk membangun kelompok di kolom 6 dan 7 sambil membatasi gerak Kuning.',
-    explanation: 'Merah memainkan 7×3 = 21 di [4,6]. Kuning terkunci di kelipatan 7 dan tidak punya jalan keluar dari garpu deret empat Merah.',
+    explanation: 'Merah memainkan 7×3 = 21 di F4. Kuning terkunci di kelipatan 7 dan tidak punya jalan keluar dari garpu deret empat Merah.',
     red: [[2, 5], [2, 6], [3, 6], [4, 6], [4, 7], [6, 8]],
     yel: [[4, 1], [5, 2], [6, 3], [6, 5], [7, 6], [8, 5]],
     solution: { f: 7, r: 3, c: 5, prod: 21 }
@@ -134,7 +134,7 @@ window.LRPPuzzles = [
     yellowMarksLeft: 10,
     prompt: 'Giliran Merah. Temukan satu-satunya langkah yang memaksa kemenangan dalam 2 giliran.',
     hint: 'Pakai faktor prima 5 untuk memanjangkan baris 3 dan menyilangkan jalur menang.',
-    explanation: 'Merah pindah dari 9 ke 5 (5×6 = 30) di [3,8]. Garpu di baris 3 dan kolom 7/8 langsung mematikan ruang balas Kuning yang kini terjebak di kelipatan 5.',
+    explanation: 'Merah pindah dari 9 ke 5 (5×6 = 30) di H3. Garpu di baris 3 dan kolom 7/8 langsung mematikan ruang balas Kuning yang kini terjebak di kelipatan 5.',
     red: [[0, 6], [0, 8], [2, 5], [2, 6], [3, 6], [4, 5]],
     yel: [[0, 4], [1, 3], [1, 4], [5, 1], [6, 2], [8, 7]],
     solution: { f: 5, r: 2, c: 7, prod: 30 }
@@ -148,14 +148,14 @@ window.LRPPuzzles = [
  */
 window.LRPScenarios = {
   yellowDefenseOpenings: [
-    { id: 'yd1', label: '35 (5×7) di [5,6]', desc: 'Langkah pertama yang paling sering dipakai lawan', f1: 5, f2: 7, r: 4, c: 5 },
-    { id: 'yd2', label: '4 (4×1) di [5,4]', desc: 'Langkah paling kuat dan paling sering menang', f1: 4, f2: 1, r: 4, c: 3 },
-    { id: 'yd3', label: '42 (7×6) di [6,7]', desc: 'Menaruh pion di kanan tengah dengan patokan 7', f1: 7, f2: 6, r: 5, c: 6 },
-    { id: 'yd4', label: '54 (9×6) di [4,5]', desc: 'Cepat menyerang ke tengah untuk bikin 4 berbaris', f1: 9, f2: 6, r: 3, c: 4 },
-    { id: 'yd5', label: '25 (5×5) di [6,4]', desc: 'Menaruh kedua pion di angka 5 di tengah papan', f1: 5, f2: 5, r: 5, c: 3 },
-    { id: 'yd6', label: '24 (6×4) di [5,3]', desc: 'Kotak 24 di tengah, gampang bikin garis!', f1: 6, f2: 4, r: 4, c: 2 },
-    { id: 'yd7', label: '10 (5×2) di [6,3]', desc: 'Bikin pilihan kotak Kuning jadi lebih sedikit', f1: 5, f2: 2, r: 5, c: 2 },
-    { id: 'yd8', label: '18 (6×3) di [5,2]', desc: 'Angka 18 ada banyak, enak buat nyambung pion', f1: 6, f2: 3, r: 4, c: 1 }
+    { id: 'yd1', label: '35 (5×7) di F5', desc: 'Langkah pertama yang paling sering dipakai lawan', f1: 5, f2: 7, r: 4, c: 5 },
+    { id: 'yd2', label: '4 (4×1) di D5', desc: 'Langkah paling kuat dan paling sering menang', f1: 4, f2: 1, r: 4, c: 3 },
+    { id: 'yd3', label: '42 (7×6) di G6', desc: 'Menaruh pion di kanan tengah dengan patokan 7', f1: 7, f2: 6, r: 5, c: 6 },
+    { id: 'yd4', label: '54 (9×6) di E4', desc: 'Cepat menyerang ke tengah untuk bikin 4 berbaris', f1: 9, f2: 6, r: 3, c: 4 },
+    { id: 'yd5', label: '25 (5×5) di D6', desc: 'Menaruh kedua pion di angka 5 di tengah papan', f1: 5, f2: 5, r: 5, c: 3 },
+    { id: 'yd6', label: '24 (6×4) di C5', desc: 'Kotak 24 di tengah, gampang bikin garis!', f1: 6, f2: 4, r: 4, c: 2 },
+    { id: 'yd7', label: '10 (5×2) di C6', desc: 'Bikin pilihan kotak Kuning jadi lebih sedikit', f1: 5, f2: 2, r: 5, c: 2 },
+    { id: 'yd8', label: '18 (6×3) di B5', desc: 'Angka 18 ada banyak, enak buat nyambung pion', f1: 6, f2: 3, r: 4, c: 1 }
   ],
   endgames: [
     {
@@ -223,7 +223,7 @@ window.LRPCourseLessons = [
     title: 'Kunci Faktor dan Putus Prima',
     tag: 'Pertahanan Dasar',
     summary: 'Saat lawan punya tiga pion beruntun, kamu tidak selalu harus menutup kotaknya. Pindahkan pionmu ke faktor yang tidak bisa membagi angka celah lawan.',
-    task: 'Merah mengancam menang di [5,1] (12) dan [5,5] (1). Giliranmu (Kuning) dari faktor 2, kunci Merah di 9. Pilih faktor aman agar Merah tidak bisa membagi 12 atau 1.',
+    task: 'Merah mengancam menang di A5 (12) dan E5 (1). Giliranmu (Kuning) dari faktor 2, kunci Merah di 9. Pilih faktor aman agar Merah tidak bisa membagi 12 atau 1.',
     player: 2,
     redFactor: 9,
     yellowFactor: 2,
@@ -241,7 +241,7 @@ window.LRPCourseLessons = [
     title: 'Membuat Garpu Dua Ancaman',
     tag: 'Serangan',
     summary: 'Tiga pion beruntun dengan dua ujung terbuka memaksa lawan menjaga dua angka sekaligus. Di area tengah, satu langkah bisa mengunci faktor lawan.',
-    task: 'Kamu (Merah) punya dua pion tegak di [4,4] (8) dan [5,4] (4). Kunci Kuning di 4. Geser pionmu dari 3 untuk membuat garpu menuju 56 [2,4] dan 25 [6,4].',
+    task: 'Kamu (Merah) punya dua pion tegak di D4 (8) dan D5 (4). Kunci Kuning di 4. Geser pionmu dari 3 untuk membuat garpu menuju 56 D2 dan 25 D6.',
     player: 1,
     redFactor: 3,
     yellowFactor: 4,
@@ -249,8 +249,8 @@ window.LRPCourseLessons = [
     red: [[3, 3], [4, 3], [3, 4]],
     yel: [[0, 7], [2, 5], [7, 7]],
     solution: { factor: 7, r: 2, c: 3 },
-    successMsg: 'Bagus! Langkah 7×4=28 di [3,4] langsung membuka dua celah menang sekaligus: 56 dan 25.',
-    failMsg: 'Belum tepat. Cari kelipatan 4 yang menyambung tepat di atas [4,4] untuk membentuk deret tiga terbuka.'
+    successMsg: 'Bagus! Langkah 7×4=28 di D3 langsung membuka dua celah menang sekaligus: 56 dan 25.',
+    failMsg: 'Belum tepat. Cari kelipatan 4 yang menyambung tepat di atas D4 untuk membentuk deret tiga terbuka.'
   },
   {
     id: 'lesson_3',
@@ -258,7 +258,7 @@ window.LRPCourseLessons = [
     title: 'Bertahan sebagai Pemain Kedua',
     tag: 'Pembukaan Kuning',
     summary: 'Menjadi Kuning terasa sulit karena Merah memilih pusat dulu. Fokus utamamu di Giliran 2 adalah merebut kotak tengah sambil memberi faktor yang tidak memudahkan garpu Merah.',
-    task: 'Merah membuka dengan 35 (5×7) di [5,6]. Kamu (Kuning) di faktor 7, kunci Merah di 5. Pilih balasan utama buku Apex untuk merebut pusat 25.',
+    task: 'Merah membuka dengan 35 (5×7) di F5. Kamu (Kuning) di faktor 7, kunci Merah di 5. Pilih balasan utama buku Apex untuk merebut pusat 25.',
     player: 2,
     redFactor: 5,
     yellowFactor: 7,
@@ -266,7 +266,7 @@ window.LRPCourseLessons = [
     red: [[4, 5]],
     yel: [],
     solution: { factor: 5, r: 5, c: 3 },
-    successMsg: 'Mantap! 5×5=25 di [6,4] menguasai jantung papan dan membatasi pilihan serang Merah hanya ke kelipatan 5.',
+    successMsg: 'Mantap! 5×5=25 di D6 menguasai jantung papan dan membatasi pilihan serang Merah hanya ke kelipatan 5.',
     failMsg: 'Coba lagi. Cari kotak 25 (5×5) di tengah bawah untuk mengimbangi tekanan Merah.'
   },
   {
@@ -283,8 +283,8 @@ window.LRPCourseLessons = [
     red: [[0, 1], [1, 1], [1, 3], [3, 1], [3, 3], [3, 4], [4, 1], [4, 2], [4, 3]],
     yel: [[0, 3], [0, 7], [2, 5], [3, 6], [3, 8], [4, 7], [7, 6], [7, 7], [8, 1]],
     solution: { factor: 6, r: 5, c: 6 },
-    successMsg: 'Sempurna! 6×7=42 di [6,7] membentuk diagonal (4,9)-(5,8)-(6,7). Skor menjadi 2 lawan 1 dan laga langsung selesai!',
-    failMsg: 'Cari kelipatan 7 yang menyambung diagonal dengan [4,9] (16) dan [5,8] (12) untuk menang tiebreak.'
+    successMsg: 'Sempurna! 6×7=42 di G6 membentuk diagonal (4,9)-(5,8)-(6,7). Skor menjadi 2 lawan 1 dan laga langsung selesai!',
+    failMsg: 'Cari kelipatan 7 yang menyambung diagonal dengan I4 (16) dan H5 (12) untuk menang tiebreak.'
   },
   {
     id: 'lesson_5',
