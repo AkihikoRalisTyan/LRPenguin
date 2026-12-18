@@ -1071,7 +1071,7 @@
       }
       const h = computeFullHash(board, cFac, oFac, side, turn, ot);
       const idx = h.lo & TT_MASK;
-      if (ttKeyHi[idx] === h.hi && ttKeyLo[idx] === h.lo && ttMove[idx]) mv = ttMove[idx];
+      if (ttKeyHi[idx] === h.hi && ttKeyLo[idx] === h.lo && ttFlag[idx] !== 0 && ttMove[idx]) mv = ttMove[idx];
       else break;
     }
 
@@ -1192,6 +1192,8 @@
     ensureTT();
     if (clearTT) {
       ttFlag.fill(0);
+      ttMove.fill(0);
+      ttDepth.fill(0);
       killer1.fill(0);
       killer2.fill(0);
       historyRed.fill(0);
@@ -1214,7 +1216,7 @@
 
     const rootH = computeFullHash(board, curFac, oppFac, player, turnCount, isOvertime);
     const rootTTIdx = rootH.lo & TT_MASK;
-    let rootTTMove = (ttKeyHi[rootTTIdx] === rootH.hi && ttKeyLo[rootTTIdx] === rootH.lo) ? ttMove[rootTTIdx] : 0;
+    let rootTTMove = (ttKeyHi[rootTTIdx] === rootH.hi && ttKeyLo[rootTTIdx] === rootH.lo && ttFlag[rootTTIdx] !== 0) ? ttMove[rootTTIdx] : 0;
     if (hasExcluded && excludeMoves.indexOf(rootTTMove) !== -1) rootTTMove = 0;
 
     let bestMove = rootMoves[0];

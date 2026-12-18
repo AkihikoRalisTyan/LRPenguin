@@ -5966,6 +5966,19 @@ a.btn {
     padding: 0 2px 2px 0;
     scrollbar-width: thin;
   }
+  #game-review-modal .review-board-col::-webkit-scrollbar,
+  #game-review-modal .review-side-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  #game-review-modal .review-board-col::-webkit-scrollbar-track,
+  #game-review-modal .review-side-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #game-review-modal .review-board-col::-webkit-scrollbar-thumb,
+  #game-review-modal .review-side-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 99px;
+  }
 }
 
 @media (max-width: 880px) {

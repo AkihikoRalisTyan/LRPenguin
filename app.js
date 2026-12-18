@@ -1032,32 +1032,45 @@
         } else if (msg.type === 'liveEval') {
           const p = msg.params;
           const target = msg.target || 'review';
-          const fast = LRPEngine.findBestMove(Object.assign({}, p, { timeLimitMs: 32, maxDepth: 6, useBook: false }));
-          self.postMessage({ type: 'liveEvalResult', id: msg.id, target, stage: 1, result: fast, topLines: fast && fast.cell ? [fast] : [] });
+          const targetD = p.lowMemory ? 6 : 7;
+          if (target === 'main') {
+            const res = LRPEngine.findBestMove(Object.assign({}, p, {
+              timeLimitMs: p.lowMemory ? 160 : 320,
+              maxDepth: targetD,
+              clearTT: true,
+              exactDepth: true,
+              useBook: false
+            }));
+            self.postMessage({ type: 'liveEvalResult', id: msg.id, target, stage: 2, result: res, topLines: res && res.cell ? [res] : [] });
+            return;
+          }
+          // Single source of truth: exact same deterministic depth & clean TT as batch analyzeStep
           const deep = LRPEngine.findBestMove(Object.assign({}, p, {
-            timeLimitMs: p.lowMemory ? 140 : 420,
-            maxDepth: p.lowMemory ? 7 : 9,
+            timeLimitMs: p.lowMemory ? 550 : 1500,
+            maxDepth: targetD,
+            clearTT: true,
+            exactDepth: true,
             useBook: false
           }));
           const topLines = [];
           const excluded = [];
           if (deep && deep.cell) {
             topLines.push(deep);
-            if (target === 'review') {
-              const altCount = p.lowMemory ? 1 : 2;
-              excluded.push(deep.factor * 81 + deep.r * 9 + deep.c);
-              for (let k = 0; k < altCount; k++) {
-                const alt = LRPEngine.findBestMove(Object.assign({}, p, {
-                  timeLimitMs: p.lowMemory ? 40 : 105,
-                  maxDepth: p.lowMemory ? 6 : 7,
-                  useBook: false,
-                  keepGeneration: true,
-                  excludeMoves: excluded.slice()
-                }));
-                if (!alt || !alt.cell) break;
-                topLines.push(alt);
-                excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
-              }
+            const altCount = p.lowMemory ? 1 : 2;
+            const altDepth = Math.max(1, deep.depth || targetD);
+            excluded.push(deep.factor * 81 + deep.r * 9 + deep.c);
+            for (let k = 0; k < altCount; k++) {
+              const alt = LRPEngine.findBestMove(Object.assign({}, p, {
+                timeLimitMs: p.lowMemory ? 350 : 1000,
+                maxDepth: altDepth,
+                useBook: false,
+                keepGeneration: true,
+                exactDepth: true,
+                excludeMoves: excluded.slice()
+              }));
+              if (!alt || !alt.cell) break;
+              topLines.push(alt);
+              excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
             }
           }
           self.postMessage({ type: 'liveEvalResult', id: msg.id, target, stage: 2, result: deep, topLines });
@@ -3406,7 +3419,7 @@
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
     const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
-      version: isFinal ? 11 : 2,
+      version: isFinal ? 12 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
@@ -3536,7 +3549,8 @@
       const w = ensureAnalysisWorker();
       if (!w) {
         configureMemory(IS_LOW_END);
-        const res = findBestMove(Object.assign({}, params, { timeLimitMs: IS_LOW_END ? 70 : 100, maxDepth: IS_LOW_END ? 6 : 7, useBook: false }));
+        const targetD = IS_LOW_END ? 6 : 7;
+        const res = findBestMove(Object.assign({}, params, { timeLimitMs: IS_LOW_END ? 450 : 1200, maxDepth: targetD, clearTT: true, exactDepth: true, useBook: false }));
         if (res) applyLiveBestToBoardAndPanel(res, true);
         return;
       }
@@ -3587,7 +3601,18 @@
       whatIfTopLines = normLines;
       if (whatIfMovesTrail.length > 0) {
         const lastWi = whatIfMovesTrail[whatIfMovesTrail.length - 1];
-        gradeWhatIfEntry(lastWi, -mv.score);
+        const actualNext = (whatIfMovesTrail.length === 1 && currentReviewMatch && currentReviewMatch.moves)
+          ? currentReviewMatch.moves[whatIfBaseStep + 1]
+          : null;
+        const matchesActual = Boolean(actualNext && !actualNext.isSkippedTurn && actualNext.r === lastWi.r && actualNext.c === lastWi.c &&
+          (actualNext.player === RED ? actualNext.redFactor : actualNext.yellowFactor) === lastWi.factor &&
+          actualNext.classification && actualNext.label && actualNext.label !== 'Menganalisis...');
+        if (matchesActual) {
+          lastWi.classification = actualNext.classification;
+          lastWi.label = actualNext.label;
+        } else {
+          gradeWhatIfEntry(lastWi, -mv.score);
+        }
         syncWhatIfLastMoveVisuals();
       }
     } else {
@@ -4665,7 +4690,7 @@
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
 
-    if (!match.analysis || match.analysis.version !== 11) {
+    if (!match.analysis || match.analysis.version !== 12) {
       startDeepMatchAnalysis(match);
     } else {
       updateAnalysisProgressUI(0, 0, false);
@@ -4887,9 +4912,15 @@
       (move.classification === 'blunder' || move.classification === 'inaccuracy' || (typeof move.wpLoss === 'number' && move.wpLoss >= 0.06))
     );
 
-    const nextBest = (!isTerminal && move && move.nextBestMove && isMoveLegalOnGrid(gridToShow, nextCurFac, nextOppFac, move.nextBestMove))
-      ? move.nextBestMove
+    const targetReviewD = IS_LOW_END ? 6 : 7;
+    const nextPlayedMove = (!isTerminal && currentReviewStep + 1 < moves.length) ? moves[currentReviewStep + 1] : null;
+    const canonicalNextBest = (nextPlayedMove && nextPlayedMove.bestMove && nextPlayedMove.bestMove.depth === targetReviewD &&
+      isMoveLegalOnGrid(gridToShow, nextCurFac, nextOppFac, nextPlayedMove.bestMove))
+      ? nextPlayedMove.bestMove
       : null;
+    const nextBest = canonicalNextBest || ((!isTerminal && move && move.nextBestMove && isMoveLegalOnGrid(gridToShow, nextCurFac, nextOppFac, move.nextBestMove))
+      ? move.nextBestMove
+      : null);
     if (nextBest) reviewLiveNextBest = nextBest;
 
     const { redThreatCells, yelThreatCells, gapCells } = computeThreatSets(gridToShow);
@@ -5070,8 +5101,9 @@
           document.getElementById('stepper-best-intent').textContent = '';
           document.getElementById('stepper-pv-line').innerHTML = '';
         }
-        const needsAltLines = !IS_LOW_END && (!Array.isArray(move.topLines) || move.topLines.length <= 1);
-        if (runLiveEval && (!nextBest || nextBest.depth < (IS_LOW_END ? 6 : 7) || needsAltLines)) {
+        const needsAltLines = !IS_LOW_END && (!Array.isArray(move.topLines) || move.topLines.length <= 1 ||
+          (move.topLines[0] && move.topLines[0].depth !== targetReviewD));
+        if (runLiveEval && (!nextBest || nextBest.depth !== targetReviewD || needsAltLines)) {
           triggerLiveBoardEval(gridToShow, nextPlayer, nextCurFac, nextOppFac, turnNum + 1);
         }
       } else {
@@ -5373,12 +5405,15 @@
     if (isOnlyGood) { cls = 'great'; lbl = 'Tajam'; }
     else if (matchedBest || isCoBest) { cls = 'best'; lbl = 'Terbaik'; }
     else if (effPlayed <= -900000 && evalBest > -900000) { cls = 'blunder'; lbl = 'Blunder'; }
-    else if (effPlayed <= -750000 && evalBest > -50000) { cls = 'blunder'; lbl = 'Blunder'; }
-    else if (evalBest >= 750000 && effPlayed < 50000) { cls = 'blunder'; lbl = 'Blunder'; }
+    else if (effPlayed <= -750000 && evalBest > -8000 && wpLoss >= 0.14) { cls = 'blunder'; lbl = 'Blunder'; }
+    else if (evalBest >= 750000 && effPlayed < 50000 && wpLoss >= 0.14) { cls = 'blunder'; lbl = 'Blunder'; }
     else if (evalBest >= 750000 && effPlayed >= 750000) {
       if (diff <= 100) { cls = 'excellent'; lbl = 'Bagus'; }
       else { cls = 'good'; lbl = 'Wajar'; }
-    } else if (evalBest <= -750000) { cls = 'good'; lbl = 'Wajar'; }
+    } else if (evalBest <= -750000) {
+      cls = (effPlayed <= -750000 && diff <= 4) ? 'excellent' : 'good';
+      lbl = cls === 'excellent' ? 'Bagus' : 'Wajar';
+    }
     else if (wpLoss <= 0.025 && diff <= 500) { cls = 'excellent'; lbl = 'Bagus'; }
     else if (wpLoss <= 0.08) { cls = 'good'; lbl = 'Wajar'; }
     else if (wpLoss <= 0.16) { cls = 'inaccuracy'; lbl = 'Kurang Tepat'; }
@@ -5446,15 +5481,18 @@
     let prevBest = whatIfCurrentBest;
     let prevTop = whatIfTopLines;
     if (!prevBest && whatIfMovesTrail.length === 0) {
-      if (whatIfBaseStep === currentReviewStep) {
-        prevBest = reviewLiveNextBest || (baseMove && baseMove.nextBestMove) || null;
-        if (!prevTop || prevTop.length === 0) {
-          prevTop = (reviewTopLines && reviewTopLines.length) ? reviewTopLines : ((baseMove && baseMove.topLines) || []);
-        }
+      const nextRec = (currentReviewMatch && currentReviewMatch.moves[whatIfBaseStep + 1]) ? currentReviewMatch.moves[whatIfBaseStep + 1].bestMove : null;
+      if (nextRec && nextRec.depth === (IS_LOW_END ? 6 : 7)) {
+        prevBest = nextRec;
+      } else if (whatIfBaseStep === currentReviewStep) {
+        prevBest = reviewLiveNextBest || (baseMove && baseMove.nextBestMove) || nextRec || null;
       } else {
-        const nextRec = (currentReviewMatch && currentReviewMatch.moves[whatIfBaseStep + 1]) ? currentReviewMatch.moves[whatIfBaseStep + 1].bestMove : null;
         prevBest = nextRec || (baseMove && baseMove.nextBestMove) || null;
-        if (!prevTop || prevTop.length === 0) prevTop = (baseMove && baseMove.topLines) || [];
+      }
+      if (!prevTop || prevTop.length === 0) {
+        prevTop = (whatIfBaseStep === currentReviewStep && reviewTopLines && reviewTopLines.length)
+          ? reviewTopLines
+          : ((baseMove && baseMove.topLines) || []);
       }
     }
     const prevSecond = (Array.isArray(prevTop) && prevTop.length >= 2) ? normalizeBestMove(prevTop[1]) : null;
