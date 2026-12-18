@@ -314,6 +314,11 @@
     return `${COORD_FILES[c]}${r + 1}`;
   }
 
+  function sanitizeLegacyCoords(str) {
+    if (!str || typeof str !== 'string') return str || '';
+    return str.replace(/\[([1-9]),\s*([1-9])\]/g, (_, r, c) => fmtCoord(Number(r) - 1, Number(c) - 1));
+  }
+
   function normalizeBestMove(res) {
     if (!res) return null;
     if (res.isStandingExploit) {
@@ -1257,10 +1262,13 @@
 
   function getSfxNoiseBuffer() {
     if (sfxNoiseBuffer || !audioCtx) return sfxNoiseBuffer;
-    const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.06));
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.032));
     const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    // Sharp cubic-exponential transient for crisp hardwood chess-piece snap
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
     sfxNoiseBuffer = buf;
     return buf;
   }
@@ -1268,64 +1276,77 @@
   function playMoveSfx(kind = 'move', throttled = false) {
     if (!isSoundEnabled) return;
     const nowMs = Date.now();
-    if (throttled && nowMs - lastSfxMs < 45) return;
+    if (throttled && nowMs - lastSfxMs < 16) return;
     lastSfxMs = nowMs;
     try {
       initAudioContext();
       if (!audioCtx || typeof audioCtx.createOscillator !== 'function') return;
-      const now = audioCtx.currentTime;
+      const gainScale = throttled ? 0.82 : 1.0;
 
-      const addNoise = (freq, q, dur, vol, delay = 0) => {
-        if (typeof audioCtx.createBuffer !== 'function') return;
-        const buf = getSfxNoiseBuffer();
-        if (!buf) return;
-        const src = audioCtx.createBufferSource();
-        src.buffer = buf;
-        const flt = audioCtx.createBiquadFilter();
-        flt.type = 'bandpass';
-        flt.frequency.setValueAtTime(freq, now + delay);
-        flt.Q.setValueAtTime(q, now + delay);
-        const g = audioCtx.createGain();
-        g.gain.setValueAtTime(vol, now + delay);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
-        src.connect(flt); flt.connect(g); g.connect(audioCtx.destination);
-        src.start(now + delay); src.stop(now + delay + dur + 0.01);
+      const fire = () => {
+        if (!audioCtx || audioCtx.state === 'closed') return;
+        const now = audioCtx.currentTime;
+
+        const addNoise = (filterType, freq, q, dur, vol, delay = 0) => {
+          if (typeof audioCtx.createBuffer !== 'function') return;
+          const buf = getSfxNoiseBuffer();
+          if (!buf) return;
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          const flt = audioCtx.createBiquadFilter();
+          flt.type = filterType;
+          flt.frequency.setValueAtTime(freq, now + delay);
+          if (q) flt.Q.setValueAtTime(q, now + delay);
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(vol * gainScale, now + delay);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + delay + dur);
+          src.connect(flt); flt.connect(g); g.connect(audioCtx.destination);
+          src.start(now + delay); src.stop(now + delay + dur + 0.008);
+        };
+
+        const addTone = (type, fStart, fEnd, dur, vol, delay = 0) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(fStart, now + delay);
+          if (fEnd !== fStart) osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), now + delay + dur);
+          g.gain.setValueAtTime(vol * gainScale, now + delay);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + delay + dur);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(now + delay); osc.stop(now + delay + dur + 0.008);
+        };
+
+        if (kind === 'win') {
+          addNoise('highpass', 2000, 0, 0.015, 0.36);
+          addNoise('bandpass', 1400, 2.2, 0.020, 0.24);
+          addTone('sine', 340, 125, 0.036, 0.28);
+          addTone('triangle', 523.25, 523.25, 0.18, 0.12, 0.035);
+          addTone('triangle', 659.25, 659.25, 0.20, 0.11, 0.09);
+          addTone('triangle', 783.99, 783.99, 0.26, 0.12, 0.145);
+        } else if (kind === 'threat') {
+          // Crisp double-clack (capture/check feel)
+          addNoise('highpass', 2400, 0, 0.014, 0.40);
+          addNoise('bandpass', 1750, 2.6, 0.018, 0.26);
+          addTone('sine', 420, 150, 0.036, 0.30);
+          addNoise('highpass', 3000, 0, 0.011, 0.22, 0.018);
+        } else if (kind === 'pass') {
+          addNoise('highpass', 1650, 0, 0.010, 0.18);
+          addTone('sine', 360, 240, 0.022, 0.12);
+        } else if (kind === 'undo') {
+          addNoise('highpass', 2200, 0, 0.008, 0.14);
+          addTone('sine', 400, 500, 0.018, 0.10);
+        } else {
+          // Crisp hardwood chess-piece snap
+          addNoise('highpass', 1850, 0, 0.012, 0.36);
+          addNoise('bandpass', 1280, 2.5, 0.018, 0.24);
+          addTone('sine', 310, 112, 0.032, 0.28);
+        }
       };
 
-      const addTone = (type, fStart, fEnd, dur, vol, delay = 0) => {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(fStart, now + delay);
-        if (fEnd !== fStart) osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), now + delay + dur);
-        g.gain.setValueAtTime(vol, now + delay);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
-        osc.connect(g); g.connect(audioCtx.destination);
-        osc.start(now + delay); osc.stop(now + delay + dur + 0.01);
-      };
-
-      if (kind === 'win') {
-        addNoise(1100, 1.4, 0.032, 0.22);
-        addTone('triangle', 220, 95, 0.06, 0.18);
-        addTone('triangle', 523.25, 523.25, 0.22, 0.11, 0.04);
-        addTone('triangle', 659.25, 659.25, 0.24, 0.10, 0.10);
-        addTone('triangle', 783.99, 783.99, 0.28, 0.11, 0.16);
-      } else if (kind === 'threat') {
-        addNoise(1550, 1.8, 0.026, 0.26);
-        addTone('triangle', 310, 130, 0.055, 0.20);
-        addNoise(2100, 2.2, 0.018, 0.12, 0.022);
-        addTone('sine', 580, 420, 0.028, 0.06, 0.02);
-      } else if (kind === 'blunder') {
-        addNoise(520, 1.2, 0.032, 0.16);
-        addTone('triangle', 142, 62, 0.07, 0.20);
-      } else if (kind === 'pass') {
-        addNoise(680, 1.5, 0.02, 0.10);
-        addTone('sine', 240, 175, 0.035, 0.09);
-      } else if (kind === 'undo') {
-        addTone('sine', 260, 340, 0.028, 0.07);
+      if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        audioCtx.resume().then(fire).catch(() => {});
       } else {
-        addNoise(920, 1.5, 0.028, 0.20);
-        addTone('triangle', 188, 76, 0.052, 0.18);
+        fire();
       }
     } catch (e) { /* noop */ }
   }
@@ -1343,7 +1364,6 @@
       playMoveSfx('win', throttled);
       return;
     }
-    if (m.classification === 'blunder') { playMoveSfx('blunder', throttled); return; }
     if (m.gridAfter && stepIdx > 0 && currentReviewMatch.moves[stepIdx - 1]?.gridAfter) {
       const ebPrev = new EngineBoard(); ebPrev.loadFromMatrix(currentReviewMatch.moves[stepIdx - 1].gridAfter);
       const ebCur = new EngineBoard(); ebCur.loadFromMatrix(m.gridAfter);
@@ -3300,7 +3320,7 @@
     const yelAcc = yCnt ? (ySum / yCnt).toFixed(1) : '80.0';
     const baseSummary = `${match.winnerName} menutup laga dengan akurasi ${match.winner === RED ? redAcc : yelAcc}% dalam ${match.totalTurns} giliran. Klik grafik atau langkah untuk memeriksa titik baliknya.`;
     match.analysis = {
-      version: isFinal ? 9 : 2,
+      version: isFinal ? 10 : 2,
       redAccuracy: redAcc,
       yellowAccuracy: yelAcc,
       qualityCounts: qc,
@@ -3478,7 +3498,7 @@
       ? { summary: `Menahan pion faktor tetap di ${curFac} untuk menghindari jebakan lawan.` }
       : describeMoveIntent(gridMat, side, curFac, oppFac, mv.factor, mv.r, mv.c, turnEst, redAfter, yelAfter, turnEst > 20);
     const intentEl = document.getElementById('stepper-best-intent');
-    if (intentEl) intentEl.textContent = intent.summary;
+    if (intentEl) intentEl.textContent = sanitizeLegacyCoords(intent.summary);
     const pvEl = document.getElementById('stepper-pv-line');
     if (pvEl) pvEl.innerHTML = renderPVPills(mv.pv, isWhatIfMode ? 'whatif' : 'next', 7);
     const navEl = document.getElementById('stepper-next-pv-nav');
@@ -4207,6 +4227,12 @@
     };
     box.addEventListener('pointerup', endScrub);
     box.addEventListener('pointercancel', endScrub);
+    box.addEventListener('wheel', (e) => {
+      if (!currentReviewMatch || !Array.isArray(currentReviewMatch.moves) || currentReviewMatch.moves.length === 0) return;
+      if (Math.abs(e.deltaY) < 1) return;
+      e.preventDefault();
+      stepReviewOrWhatIf(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
   }
 
   function renderReviewMoveStrip() {
@@ -4380,6 +4406,7 @@
     lastQualityJump = { key, idx: pos };
     const targetStep = matches[pos];
     renderReviewStep(targetStep, true);
+    playReviewMoveSfx(targetStep);
     const m = currentReviewMatch.moves[targetStep];
     const sideTxt = m.player === RED ? 'Merah' : 'Kuning';
     showToast(`${m.label || cls} ${sideTxt} (${pos + 1}/${matches.length}) · Giliran ${targetStep + 1}`);
@@ -4412,7 +4439,7 @@
         }
       });
     }
-    document.getElementById('coach-summary-msg').textContent = (match.analysis && match.analysis.coachSummary) || match.reason;
+    document.getElementById('coach-summary-msg').textContent = sanitizeLegacyCoords((match.analysis && match.analysis.coachSummary) || match.reason);
   }
 
   function openGameReview(matchId) {
@@ -4466,7 +4493,7 @@
     updateAutoplayBtn();
     document.getElementById('game-review-modal').classList.remove('hidden');
 
-    if (!match.analysis || match.analysis.version !== 9) {
+    if (!match.analysis || match.analysis.version !== 10) {
       startDeepMatchAnalysis(match);
     } else {
       updateAnalysisProgressUI(0, 0, false);
@@ -4774,7 +4801,7 @@
           : (move.label || 'Langkah');
       }
       document.getElementById('stepper-turn-title').textContent = `Giliran ${turnNum} · ${move.playerName}`;
-      document.getElementById('stepper-commentary').textContent = move.commentary || '';
+      document.getElementById('stepper-commentary').textContent = sanitizeLegacyCoords(move.commentary || '');
 
       if (showMissedBest && prevBestBox) {
         prevBestBox.classList.remove('hidden');
@@ -4786,7 +4813,7 @@
         const bestIntentText = move.bestIntent || (bestFromPrev.isStandingExploit
           ? `Menahan pion faktor tetap di ${prevPlayerFactor} untuk menghindari jebakan lawan.`
           : describeMoveIntent(prevMove.gridAfter, move.player, prevPlayerFactor, prevOppFactor, bestFromPrev.factor, bestFromPrev.r, bestFromPrev.c, turnNum, Math.max(0, 16 - redMarksPlayed), Math.max(0, 16 - yelMarksPlayed), turnNum > 20).summary);
-        document.getElementById('stepper-prev-best-intent').textContent = bestIntentText;
+        document.getElementById('stepper-prev-best-intent').textContent = sanitizeLegacyCoords(bestIntentText);
         document.getElementById('stepper-prev-pv-line').innerHTML = renderPVPills(bestFromPrev.pv, 'prev', 7);
         const prevNav = document.getElementById('stepper-prev-pv-nav');
         if (prevNav) prevNav.classList.toggle('hidden', !(Array.isArray(bestFromPrev.pv) && bestFromPrev.pv.length > 0));
@@ -4817,7 +4844,7 @@
           const nextIntent = nextBest.isStandingExploit
             ? { summary: `Menahan pion faktor tetap di ${nextCurFac} untuk menghindari jebakan lawan.` }
             : describeMoveIntent(gridToShow, nextPlayer, nextCurFac, nextOppFac, nextBest.factor, nextBest.r, nextBest.c, turnNum + 1, nextRedAfter, nextYelAfter, (turnNum + 1) > 20);
-          document.getElementById('stepper-best-intent').textContent = nextIntent.summary;
+          document.getElementById('stepper-best-intent').textContent = sanitizeLegacyCoords(nextIntent.summary);
           document.getElementById('stepper-pv-line').innerHTML = renderPVPills(nextBest.pv, 'next', 7);
           const nextNav = document.getElementById('stepper-next-pv-nav');
           if (nextNav) nextNav.classList.toggle('hidden', !(Array.isArray(nextBest.pv) && nextBest.pv.length > 0));
@@ -7415,8 +7442,8 @@
 
     const reviewModal = document.getElementById('game-review-modal');
     if (reviewModal && !reviewModal.classList.contains('hidden')) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); stepReview(-1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); stepReview(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepReviewOrWhatIf(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepReviewOrWhatIf(1); }
       else if (e.key === ' ') { e.preventDefault(); toggleReviewAutoplay(); }
       else if (e.key === 'Escape') { if (isWhatIfMode) exitWhatIfMode(true); else closeGameReview(); }
       return;

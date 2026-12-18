@@ -654,19 +654,6 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </button>
               </div>
-              <div class="playback-bar strip-controls-mini">
-                <button class="pb-btn" onclick="jumpFromStrip(-1)" title="Awal" aria-label="Ke awal">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
-                </button>
-                <button id="btn-review-autoplay-board" class="pb-btn pb-play" onclick="toggleReviewAutoplay()">
-                  <svg id="board-play-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-                  <span id="board-play-text">Putar</span>
-                </button>
-                <span id="board-step-display" class="pb-counter">0 / 0</span>
-                <button class="pb-btn" onclick="jumpFromStrip(currentReviewMatch ? currentReviewMatch.moves.length - 1 : 0)" title="Akhir" aria-label="Ke akhir">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
-                </button>
-              </div>
             </div>
 
             <div class="review-player-strip">
@@ -819,6 +806,27 @@
                 </div>
                 <div id="review-moves-list" class="moves-sheet"></div>
               </div>
+            </div>
+
+            <!-- Kontrol Putar di Bawah Panel Kanan (ala Chessigma) -->
+            <div class="playback-bar review-side-playback">
+              <button class="pb-btn" onclick="jumpFromStrip(-1)" title="Awal" aria-label="Ke awal">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
+              </button>
+              <button class="pb-btn" onclick="stepReviewOrWhatIf(-1)" title="Sebelumnya" aria-label="Langkah sebelumnya">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button id="btn-review-autoplay-board" class="pb-btn pb-play" onclick="toggleReviewAutoplay()">
+                <svg id="board-play-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <span id="board-play-text">Putar</span>
+                <span id="board-step-display" class="pb-counter pb-counter-inline">0 / 0</span>
+              </button>
+              <button class="pb-btn" onclick="stepReviewOrWhatIf(1)" title="Berikutnya" aria-label="Langkah berikutnya">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+              <button class="pb-btn" onclick="jumpFromStrip(currentReviewMatch ? currentReviewMatch.moves.length - 1 : 0)" title="Akhir" aria-label="Ke akhir">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+              </button>
             </div>
           </div>
         </div>
