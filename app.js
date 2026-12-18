@@ -3049,9 +3049,18 @@
     };
 
     if (isFinal) {
-      const all = getStoredMatches();
-      const idx = all.findIndex(x => x.id === match.id);
-      if (idx !== -1) { all[idx] = match; saveStoredMatches(all); }
+      if (match.isOlympiad) {
+        saveOlympiadAccCache(match.id, redAcc, yelAcc);
+      } else {
+        const all = getStoredMatches();
+        const idx = all.findIndex(x => x.id === match.id);
+        if (idx !== -1) { all[idx] = match; saveStoredMatches(all); }
+      }
+      const histModal = document.getElementById('history-modal');
+      if (histModal && !histModal.classList.contains('hidden')) {
+        if (activeHistoryTab === 'olympiad') renderOlympiadList();
+        else renderHistoryList();
+      }
     }
     if (currentReviewMatch && currentReviewMatch.id === match.id) {
       refreshReviewStatsUI(match);
@@ -3370,6 +3379,38 @@
     renderOlympiadList();
   }
 
+  const OLY_ACC_STORAGE_KEY = 'lrp_oly_acc_v1';
+  function getOlympiadAccCache() {
+    try { return JSON.parse(localStorage.getItem(OLY_ACC_STORAGE_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveOlympiadAccCache(id, redAcc, yelAcc) {
+    try {
+      const cache = getOlympiadAccCache();
+      cache[id] = { r: String(redAcc), y: String(yelAcc), v: 7 };
+      localStorage.setItem(OLY_ACC_STORAGE_KEY, JSON.stringify(cache));
+    } catch (e) {}
+  }
+
+  function getAccTierClass(valStr) {
+    const n = parseFloat(valStr);
+    if (!Number.isFinite(n)) return 'mid';
+    if (n >= 85) return 'great';
+    if (n >= 72) return 'good';
+    if (n >= 58) return 'mid';
+    return 'low';
+  }
+
+  function renderAccBadgeHTML(redAcc, yelAcc, matchId) {
+    const rCls = getAccTierClass(redAcc);
+    const yCls = getAccTierClass(yelAcc);
+    const rTxt = escapeHtml(`${redAcc}%`);
+    const yTxt = escapeHtml(`${yelAcc}%`);
+    const inner = `<span class="hist-acc-chip acc-${rCls}" title="Akurasi Merah ${rTxt}"><span class="hist-acc-dot red"></span>${rTxt}</span><span class="hist-acc-chip acc-${yCls}" title="Akurasi Kuning ${yTxt}"><span class="hist-acc-dot yellow"></span>${yTxt}</span>`;
+    return matchId
+      ? `<button type="button" class="hist-acc-group" onclick="openGameReview('${matchId}')" title="Akurasi laga (klik untuk buka analisis)">${inner}</button>`
+      : `<span class="hist-acc-group is-static" title="Akurasi Merah / Kuning">${inner}</span>`;
+  }
+
   function renderOlympiadList() {
     const box = document.getElementById('olympiad-list-container');
     if (!box) return;
@@ -3400,9 +3441,15 @@
       box.innerHTML = `<div class="olympiad-empty">Tidak ada laga yang cocok dengan filter saat ini.</div>`;
       return;
     }
+    const olyAccCache = getOlympiadAccCache();
     box.innerHTML = list.map(m => {
       const chipCls = m.winner === RED ? 'red' : (m.winner === YELLOW ? 'yellow' : '');
       const chipStyle = m.winner === 0 ? 'padding:2px 8px;background:var(--surface-muted);color:var(--ink-secondary);border:1px solid var(--border);' : 'padding:2px 8px;';
+      const hasMemAcc = m.analysis && m.analysis.version >= 3 && m.analysis.redAccuracy !== '-' && m.analysis.yellowAccuracy !== '-';
+      const cached = olyAccCache[m.id];
+      const accHtml = hasMemAcc
+        ? renderAccBadgeHTML(m.analysis.redAccuracy, m.analysis.yellowAccuracy, '')
+        : (cached ? renderAccBadgeHTML(cached.r, cached.y, '') : '');
       return `
       <article class="olympiad-card">
         <div class="olympiad-card-head">
@@ -3411,7 +3458,10 @@
             <span class="player-tag">${escapeHtml(m.stage)}</span>
             <span class="player-tag mono">${escapeHtml(m.openingLabel)}</span>
           </div>
-          <span class="result-chip ${chipCls}" style="${chipStyle}">${escapeHtml(m.resultLabel)}</span>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            ${accHtml}
+            <span class="result-chip ${chipCls}" style="${chipStyle}">${escapeHtml(m.resultLabel)}</span>
+          </div>
         </div>
         <div class="olympiad-title">${escapeHtml(m.customTitle)}</div>
         <p class="olympiad-takeaway">${escapeHtml(m.takeaway)}</p>
@@ -3485,8 +3535,29 @@
       const chipCls = m.winner === RED ? 'red' : (m.winner === YELLOW ? 'yellow' : '');
       const title = m.customTitle ? escapeHtml(m.customTitle) : `${escapeHtml(m.p1Title || 'Merah')} vs ${escapeHtml(m.p2Title || 'Kuning')}`;
       const noteHtml = m.customNote ? `<div class="history-item-note">${escapeHtml(m.customNote)}</div>` : '';
+      const isAnalyzed = Boolean(
+        m.analysis &&
+        Number(m.analysis.version) >= 3 &&
+        m.analysis.redAccuracy !== undefined &&
+        m.analysis.redAccuracy !== '-' &&
+        m.analysis.yellowAccuracy !== undefined &&
+        m.analysis.yellowAccuracy !== '-'
+      );
+      const userSide = m.aiStartedAsRed ? YELLOW : RED;
+      let outcomeCls = 'is-draw';
+      if (m.gameMode === 'ai') {
+        if (m.winner === userSide) outcomeCls = 'is-win';
+        else if (m.winner === RED || m.winner === YELLOW) outcomeCls = 'is-loss';
+      } else if (m.winner === RED) {
+        outcomeCls = 'is-red-win';
+      } else if (m.winner === YELLOW) {
+        outcomeCls = 'is-yel-win';
+      }
+      const reviewBtnHtml = isAnalyzed
+        ? renderAccBadgeHTML(m.analysis.redAccuracy, m.analysis.yellowAccuracy, m.id)
+        : `<button class="btn btn-outline" style="padding:4px 10px;" onclick="openGameReview('${m.id}')">Analisis</button>`;
       return `
-        <div class="history-item">
+        <div class="history-item ${outcomeCls}">
           <div class="history-item-main" onclick="openGameReview('${m.id}')">
             <div class="history-item-title">
               <span>${title}</span>
@@ -3496,9 +3567,9 @@
             ${noteHtml}
           </div>
           <div class="history-item-actions">
+            ${reviewBtnHtml}
             <button class="star-btn ${m.isStarred ? 'starred' : ''}" onclick="toggleMatchStar('${m.id}', event)" title="Bintang">${m.isStarred ? '★' : '☆'}</button>
             <button class="btn btn-outline" style="padding:4px 8px;" onclick="editMatchNote('${m.id}', event)">Ubah</button>
-            <button class="btn btn-outline" style="padding:4px 8px;" onclick="openGameReview('${m.id}')">Analisis</button>
             <button class="btn btn-danger-ghost" style="padding:4px 8px;" onclick="deleteMatch('${m.id}', event)">Hapus</button>
           </div>
         </div>

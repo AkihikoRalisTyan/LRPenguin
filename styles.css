@@ -5095,3 +5095,67 @@ button:disabled {
     gap: 6px;
   }
 }
+
+/* History Row Outcome Bar & Accuracy Pills */
+.history-item {
+  border-left: 3px solid var(--border-strong);
+}
+
+.history-item.is-win { border-left-color: #34c29e; }
+.history-item.is-loss { border-left-color: #ef4444; }
+.history-item.is-draw { border-left-color: var(--ink-faint); }
+.history-item.is-red-win { border-left-color: var(--red); }
+.history-item.is-yel-win { border-left-color: var(--yellow-deep); }
+
+.hist-acc-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  transition: border-color 110ms ease, background 110ms ease;
+}
+
+button.hist-acc-group:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.hist-acc-group.is-static {
+  cursor: default;
+}
+
+.hist-acc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.hist-acc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+
+.hist-acc-dot.red { background: var(--red); }
+.hist-acc-dot.yellow { background: var(--yellow); border: 1px solid var(--yellow-deep); }
+
+.hist-acc-chip.acc-great { background: #eaf7e4; color: #2f7d1c; }
+.hist-acc-chip.acc-good  { background: #e6f7f2; color: #0f766e; }
+.hist-acc-chip.acc-mid   { background: #fef4e0; color: #b45309; }
+.hist-acc-chip.acc-low   { background: #fee9e9; color: #b91c1c; }
+
+:root[data-theme="dark"] .hist-acc-chip.acc-great { background: #1d2e18; color: #86d963; }
+:root[data-theme="dark"] .hist-acc-chip.acc-good  { background: #122c26; color: #5eead4; }
+:root[data-theme="dark"] .hist-acc-chip.acc-mid   { background: #2f2310; color: #fbbf24; }
+:root[data-theme="dark"] .hist-acc-chip.acc-low   { background: #331717; color: #f87171; }
