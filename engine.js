@@ -303,29 +303,37 @@
 
     let depth = 1;
     if (e >= 2500) depth = 6;
-    else if (e >= 2400) depth = 5;
-    else if (e >= 2200) depth = 4;
-    else if (e >= 1700) depth = 3;
-    else if (e >= 1100) depth = 2;
+    else if (e >= 2300) depth = 5;
+    else if (e >= 1900) depth = 4;
+    else if (e >= 1500) depth = 3;
+    else if (e >= 1000) depth = 2;
 
-    // Evaluation scale: 2-line ~350, 3-in-a-row ~1600, fork ~4000+.
-    // Calibrated against 17 verified UNESA 2025-2026 semifinal & final matches (~81.7% acc, ~11.9% blunder, ~3.3% 1-move blunder).
+    // Evaluation scale: early-game center vs edge is ~200-500 pts, 2-line ~350, 3-run ~1600, fork ~4000+.
+    // Keep noise calibrated to pick human-like top-K moves (building real center lines & threats)
+    // instead of dumping random pieces into dead corners.
     const noiseTable = {
-      800: 6600, 900: 5900, 1000: 5300, 1100: 4700,
-      1200: 4100, 1300: 3600, 1400: 3100, 1500: 2700,
-      1600: 2300, 1700: 1950, 1800: 1650, 1900: 1400, 2000: 1180,
-      2100: 940, 2200: 760, 2300: 560, 2400: 380, 2500: 190
+      800: 2800, 900: 2450, 1000: 2100, 1100: 1800,
+      1200: 1500, 1300: 1300, 1400: 1120, 1500: 960,
+      1600: 780, 1700: 640, 1800: 520, 1900: 440, 2000: 380,
+      2100: 330, 2200: 280, 2300: 220, 2400: 160, 2500: 90
     };
-    const noise = noiseTable[e] !== undefined ? noiseTable[e] : Math.round(6200 * Math.pow(1 - t, 1.55) + 180);
-    const bookChance = e >= 2500 ? 0.95 : (e >= 2400 ? 0.85 : (e >= 2300 ? 0.70 : (e >= 2100 ? 0.50 : (e >= 2000 ? 0.40 : (e >= 1800 ? 0.20 : 0)))));
-    const allowInstantBlunder = e >= 2000 ? 0 : (e >= 1800 ? 0.02 : (e >= 1600 ? 0.04 : (e >= 1400 ? 0.08 : (e >= 1200 ? 0.14 : (e >= 1000 ? 0.24 : 0.34)))));
-    const missWinChance = e <= 900 ? 0.12 : (e <= 1100 ? 0.05 : 0);
-    const openingPool = e >= 2300 ? 'apex' : (e >= 1800 ? 'tournament' : (e >= 1200 ? 'creative' : 'wild'));
+    const topKTable = {
+      800: 12, 900: 10, 1000: 9, 1100: 8,
+      1200: 7, 1300: 6, 1400: 5, 1500: 5,
+      1600: 4, 1700: 4, 1800: 3, 1900: 3, 2000: 3,
+      2100: 3, 2200: 2, 2300: 2, 2400: 2, 2500: 2
+    };
+    const noise = noiseTable[e] !== undefined ? noiseTable[e] : Math.round(2800 * Math.pow(1 - t, 1.45) + 90);
+    const topK = topKTable[e] !== undefined ? topKTable[e] : 3;
+    const bookChance = e >= 2400 ? 0.90 : (e >= 2200 ? 0.75 : (e >= 2000 ? 0.60 : (e >= 1800 ? 0.45 : (e >= 1600 ? 0.20 : 0))));
+    const allowInstantBlunder = e >= 1900 ? 0 : (e >= 1700 ? 0.015 : (e >= 1500 ? 0.035 : (e >= 1300 ? 0.07 : (e >= 1100 ? 0.13 : (e >= 900 ? 0.22 : 0.30)))));
+    const missWinChance = e <= 900 ? 0.12 : (e <= 1100 ? 0.04 : 0);
+    const openingPool = e >= 2200 ? 'apex' : (e >= 1700 ? 'tournament' : (e >= 1200 ? 'creative' : 'wild'));
 
     return {
       elo: e, isFullApex: false, tier,
-      depth, noise, bookChance,
-      allowStanding: e >= 2400,
+      depth, noise, topK, bookChance,
+      allowStanding: e >= 2300,
       allowInstantBlunder, missWinChance, openingPool
     };
   }
@@ -1538,17 +1546,24 @@
     }
 
     const safe = candidates.filter(c => !c.isImmediateBlunder);
-    const pool = (safe.length > 0 && Math.random() >= prof.allowInstantBlunder) ? safe : candidates;
+    const basePool = (safe.length > 0 && Math.random() >= prof.allowInstantBlunder) ? safe : candidates;
+    basePool.sort((a, b) => b.val - a.val);
 
-    // Apply human-like triangular noise + slight early-game creativity on lower ELO
-    const earlyCreativeBoost = (turnCount <= 4 && prof.elo <= 1500) ? 1.35 : 1.0;
+    // Restrict to Top-K purposeful moves (within maxDrop) so 1600+ never drops random dead-corner stones
+    const kLimit = Math.max(1, prof.topK || basePool.length);
+    const phaseScale = (turnCount <= 10 && prof.elo >= 1600) ? 0.75 : ((turnCount <= 4 && prof.elo <= 1500) ? 1.25 : 1.0);
+    const effSigma = prof.noise * phaseScale;
+    const bestVal = basePool[0].val;
+    const maxDrop = prof.elo >= 1800 ? effSigma * 2.4 : effSigma * 3.2;
+    const pool = basePool.filter((c, i) => i === 0 || (i < kLimit && (bestVal - c.val) <= maxDrop));
+
     let chosen = pool[0];
     let bestNoisy = -INF;
     for (let i = 0; i < pool.length; i++) {
       const c = pool[i];
-      const triNoise = (Math.random() - Math.random()) * prof.noise * earlyCreativeBoost;
-      // Preserve forced wins cleanly when found by 1600+
-      const effNoise = (c.val >= WIN_SCORE - 500 && prof.elo >= 1600) ? 0 : triNoise;
+      const triNoise = (Math.random() - Math.random()) * effSigma;
+      // Preserve forced 4-in-a-row and tiebreak wins cleanly when found by 1600+
+      const effNoise = (c.val >= TIEBREAK_WIN - 500 && prof.elo >= 1600) ? 0 : triNoise;
       const noisy = c.val + effNoise;
       if (noisy > bestNoisy) {
         bestNoisy = noisy;
