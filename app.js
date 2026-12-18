@@ -144,6 +144,29 @@
   let courseFactorBtns = [];
   let courseSolvedThis = false;
   const COURSE_STORAGE_KEY = 'lrp_course_done_v1';
+  const THEME_STORAGE_KEY = 'lrp_theme_v1';
+
+  function applyTheme(theme, persist = false) {
+    const isDark = theme === 'dark';
+    if (typeof document !== 'undefined' && document.documentElement) {
+      if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+    }
+    const moon = document.getElementById('theme-icon-moon');
+    const sun = document.getElementById('theme-icon-sun');
+    if (moon) moon.classList.toggle('hidden', isDark);
+    if (sun) sun.classList.toggle('hidden', !isDark);
+    if (persist) {
+      try { localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light'); } catch (e) { /* noop */ }
+    }
+  }
+
+  function toggleTheme() {
+    const isDark = typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-theme') === 'dark';
+    const next = isDark ? 'light' : 'dark';
+    applyTheme(next, true);
+    showToast(next === 'dark' ? 'Tema gelap aktif' : 'Tema terang aktif');
+  }
 
   // Puzzle
   let currentPuzzleIdx = 0;
@@ -3872,9 +3895,9 @@
       <rect x="0" y="0" width="${w}" height="${mid}" fill="#c83e2b" opacity="0.04"/>
       <rect x="0" y="${mid}" width="${w}" height="${mid}" fill="#eab308" opacity="0.05"/>
       ${areaD ? `<path d="${areaD}" fill="#c83e2b" opacity="0.18" clip-path="url(#mg-clip-red)"/><path d="${areaD}" fill="#eab308" opacity="0.24" clip-path="url(#mg-clip-yel)"/>` : ''}
-      <line x1="0" y1="${mid}" x2="${w}" y2="${mid}" stroke="#d6d0c4" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="0" y1="${mid}" x2="${w}" y2="${mid}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3,3"/>
       ${activeLine}
-      <path d="${lineD}" fill="none" stroke="#44403c" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="${lineD}" fill="none" stroke="var(--ink-secondary)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
     </svg>`;
   }
@@ -6391,6 +6414,7 @@
     stepReviewPV,
     toggleRun3Highlight,
     toggleMainLiveEval,
+    toggleTheme,
     openMistakesForCurrentMatch,
     loadMistakesList,
     loadMistake,
@@ -6442,6 +6466,11 @@
   });
 
   window.addEventListener('DOMContentLoaded', () => {
+    try {
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      const prefersDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'), false);
+    } catch (e) { /* noop */ }
     initBoardDOM();
     setBotElo(loadSavedBotElo(), true);
     setupImportDropzone();
