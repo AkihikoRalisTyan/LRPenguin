@@ -268,6 +268,15 @@
   const TIEBREAK_WIN = 850000;
   const INF = 20000000;
 
+  function scoreTiebreak(my3R, opp3R, ply) {
+    const diff = my3R - opp3R;
+    if (diff === 0) return 0;
+    const clamped = diff > 20 ? 20 : (diff < -20 ? -20 : diff);
+    return diff > 0
+      ? (TIEBREAK_WIN + clamped * 100 - ply)
+      : (-TIEBREAK_WIN + clamped * 100 + ply);
+  }
+
   // Precomputed Deep Opening Book (populated via offline multi-threaded solver)
   const OPENING_BOOK_RED = [[4,1,4,3],[7,6,5,6],[5,5,5,3],[9,6,3,4],[5,2,5,2]];
   // Real UNESA 2025-2026 tournament openings for 1800-2300 ELO bots
@@ -935,12 +944,11 @@
       if (nextMyMarks <= 0 && oppMarksLeft <= 0) {
         const my3R = sideToMove === RED ? board.red3Runs : board.yel3Runs;
         const opp3R = sideToMove === RED ? board.yel3Runs : board.red3Runs;
-        val = my3R > opp3R ? (TIEBREAK_WIN - ply) : (my3R < opp3R ? -(TIEBREAK_WIN - ply) : 0);
+        val = scoreTiebreak(my3R, opp3R, ply);
       } else if (turnCount === 20 && sideToMove === YELLOW && !isOvertime) {
         const my3R = board.yel3Runs;
         const opp3R = board.red3Runs;
-        if (my3R > opp3R) val = TIEBREAK_WIN - ply;
-        else if (my3R < opp3R) val = -(TIEBREAK_WIN - ply);
+        if (my3R !== opp3R) val = scoreTiebreak(my3R, opp3R, ply);
         else {
           val = -negamax(
             board, depth - 1, -beta, -alpha,
@@ -1240,12 +1248,11 @@
           if (nextMyMarks <= 0 && oppMarksLeft <= 0) {
             const my3R = player === RED ? board.red3Runs : board.yel3Runs;
             const opp3R = player === RED ? board.yel3Runs : board.red3Runs;
-            val = my3R > opp3R ? TIEBREAK_WIN : (my3R < opp3R ? -TIEBREAK_WIN : 0);
+            val = scoreTiebreak(my3R, opp3R, 0);
           } else if (turnCount === 20 && player === YELLOW && !isOvertime) {
             const my3R = board.yel3Runs;
             const opp3R = board.red3Runs;
-            if (my3R > opp3R) val = TIEBREAK_WIN;
-            else if (my3R < opp3R) val = -TIEBREAK_WIN;
+            if (my3R !== opp3R) val = scoreTiebreak(my3R, opp3R, 0);
             else {
               val = -negamax(
                 board, depth - 1, -beta, -curAlpha,
@@ -1351,21 +1358,27 @@
     if (canStandingExploit && bestScore <= -(TIEBREAK_WIN - 50000) && myMarksLeft > 1) {
       const oppWinIfStand = board.findImmediateWin(oppSide, oppFac, curFac);
       if (oppWinIfStand === 0) {
+        const standDepth = Math.max(1, completedDepth - 1);
         const standCtx = createSearchContext();
         standCtx.startTime = Date.now();
-        standCtx.deadline = standCtx.startTime + 180;
+        standCtx.deadline = standCtx.startTime + Math.max(450, Math.min(2500, Math.round(timeLimitMs * 0.45)));
         const standVal = -negamax(
-          board, Math.min(6, completedDepth), -INF, INF,
+          board, standDepth, -INF, INF,
           oppSide, oppFac, curFac,
           turnCount + 1, oppMarksLeft, myMarksLeft - 1,
           isOvertime, 1, 1, standCtx
         );
-        if (!standCtx.aborted && standVal > -(TIEBREAK_WIN - 50000)) {
+        const isMate4Loss = bestScore <= -(WIN_SCORE - 50000);
+        const standSaves = isMate4Loss
+          ? (standVal > -(WIN_SCORE - 50000))
+          : (standVal > -(TIEBREAK_WIN - 50000));
+        if (!standCtx.aborted && standSaves) {
           return {
             isStandingExploit: true,
             score: standVal,
             depth: completedDepth,
             nodes: ctx.nodes,
+            elapsedMs: Date.now() - ctx.startTime,
             pv: []
           };
         }
@@ -1526,10 +1539,10 @@
         } else if (myMarksLeft - 1 <= 0 && oppMarksLeft <= 0) {
           const my3 = player === RED ? board.red3Runs : board.yel3Runs;
           const opp3 = player === RED ? board.yel3Runs : board.red3Runs;
-          val = my3 > opp3 ? TIEBREAK_WIN : (my3 < opp3 ? -TIEBREAK_WIN : 0);
+          val = scoreTiebreak(my3, opp3, 0);
         } else if (turnCount === 20 && player === YELLOW && !isOvertime) {
           const my3 = board.yel3Runs, opp3 = board.red3Runs;
-          val = my3 > opp3 ? TIEBREAK_WIN : (my3 < opp3 ? -TIEBREAK_WIN : 0);
+          val = scoreTiebreak(my3, opp3, 0);
         } else if (ctx.aborted || Date.now() >= ctx.deadline) {
           val = -board.evaluate(oppSide, oppFac, f, turnCount + 1, oppMarksLeft, myMarksLeft - 1, isOvertime);
         } else {
