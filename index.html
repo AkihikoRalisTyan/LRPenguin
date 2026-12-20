@@ -531,11 +531,93 @@
         </div>
       </div>
 
-      <div id="history-mine-toolbar" class="toolbar hidden">
-        <input id="history-search" class="input" type="text" placeholder="Cari judul, catatan, tanggal..." oninput="renderHistoryList()">
-        <div class="segmented">
-          <button id="btn-filter-all" class="seg-btn active" onclick="setHistoryFilter('all')">Semua</button>
-          <button id="btn-filter-starred" class="seg-btn" onclick="setHistoryFilter('starred')">Berbintang</button>
+      <div id="history-form-wrap" class="hist-form-wrap hidden">
+        <div class="hist-form-head">
+          <span class="hist-form-label">10 laga terakhir</span>
+          <span id="history-form-summary" class="hist-form-summary mono"></span>
+        </div>
+        <div id="history-form-strip" class="hist-form-strip" role="list" aria-label="Hasil 10 laga terakhir"></div>
+      </div>
+
+      <div id="history-mine-toolbar" class="toolbar hist-mine-toolbar hidden">
+        <input id="history-search" class="input" type="text" placeholder="Cari judul, lawan, catatan..." oninput="renderHistoryList()">
+        <div class="hist-filter-anchor">
+          <button id="btn-hist-filter-toggle" type="button" class="btn btn-hist-filter" onclick="toggleHistoryFilterPopover(event)" aria-expanded="false" aria-controls="history-filter-popover">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+            </svg>
+            <span>Filter</span>
+            <span id="hist-filter-count" class="hist-filter-count hidden">0</span>
+          </button>
+
+          <div id="history-filter-popover" class="hist-filter-popover hidden" role="dialog" aria-label="Filter laga">
+            <div class="hfp-head">
+              <strong>Filter laga</strong>
+              <button type="button" class="btn btn-outline hfp-reset" onclick="resetHistoryFilters()">Reset</button>
+            </div>
+
+            <div class="hfp-grid-2">
+              <div class="hfp-group">
+                <div class="hfp-label">Hasil</div>
+                <div class="hfp-seg" role="group" aria-label="Filter hasil">
+                  <button type="button" class="hfp-pill active" data-hf-result="all" onclick="setHistoryFilterField('result','all')">Semua</button>
+                  <button type="button" class="hfp-pill" data-hf-result="win" onclick="setHistoryFilterField('result','win')"><span class="hfp-dot win"></span>Menang</button>
+                  <button type="button" class="hfp-pill" data-hf-result="loss" onclick="setHistoryFilterField('result','loss')"><span class="hfp-dot loss"></span>Kalah</button>
+                  <button type="button" class="hfp-pill" data-hf-result="draw" onclick="setHistoryFilterField('result','draw')"><span class="hfp-dot draw"></span>Seri</button>
+                </div>
+              </div>
+              <div class="hfp-group hfp-sort-col">
+                <div class="hfp-label">Urutkan</div>
+                <select id="hist-sort-select" class="input hfp-select" onchange="setHistoryFilterField('sort', this.value)" aria-label="Urutkan laga">
+                  <option value="newest">Terbaru</option>
+                  <option value="oldest">Terlama</option>
+                  <option value="accuracy">Akurasi Tertinggi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="hfp-group">
+              <div class="hfp-label">Tandai</div>
+              <div class="hfp-seg" role="group" aria-label="Filter tanda bintang">
+                <button id="btn-filter-all" type="button" class="hfp-pill active" onclick="setHistoryFilter('all')">Semua</button>
+                <button id="btn-filter-starred" type="button" class="hfp-pill" onclick="setHistoryFilter('starred')">Berbintang</button>
+              </div>
+            </div>
+
+            <div class="hfp-group">
+              <div class="hfp-label">Analisis</div>
+              <div class="hfp-seg" role="group" aria-label="Filter status analisis">
+                <button type="button" class="hfp-pill active" data-hf-analyzed="all" onclick="setHistoryFilterField('analyzed','all')">Semua</button>
+                <button type="button" class="hfp-pill" data-hf-analyzed="yes" onclick="setHistoryFilterField('analyzed','yes')">Sudah Dianalisis</button>
+                <button type="button" class="hfp-pill" data-hf-analyzed="no" onclick="setHistoryFilterField('analyzed','no')">Belum</button>
+              </div>
+            </div>
+
+            <div class="hfp-group">
+              <div class="hfp-label">Waktu</div>
+              <div class="hfp-seg" role="group" aria-label="Filter waktu laga">
+                <button type="button" class="hfp-pill active" data-hf-clock="all" onclick="setHistoryFilterField('clock','all')">Semua</button>
+                <button type="button" class="hfp-pill" data-hf-clock="timed" onclick="setHistoryFilterField('clock','timed')">23+7 dtk</button>
+                <button type="button" class="hfp-pill" data-hf-clock="casual" onclick="setHistoryFilterField('clock','casual')">Bebas</button>
+              </div>
+            </div>
+
+            <div class="hfp-group">
+              <div class="hfp-label">Lawan / Peringkat Bot</div>
+              <select id="hist-opponent-select" class="input hfp-select" onchange="setHistoryFilterField('opponent', this.value)" aria-label="Filter lawan">
+                <option value="all">Semua lawan</option>
+                <option value="Apex Penuh">Bot Apex (2600)</option>
+                <option value="Super GM">Bot Super GM (2500)</option>
+                <option value="Grandmaster">Bot Grandmaster (2300-2400)</option>
+                <option value="Master Nasional">Bot Master Nasional (2100-2200)</option>
+                <option value="Finalis">Bot Finalis (1800-2000)</option>
+                <option value="Semifinalis">Bot Semifinalis (1600-1700)</option>
+                <option value="Pemain Klub">Bot Pemain Klub (1200-1500)</option>
+                <option value="Pemula">Bot Pemula (800-1100)</option>
+                <option value="pvp">2 Pemain</option>
+              </select>
+            </div>
+          </div>
         </div>
         <button class="btn btn-outline" onclick="openExportModal()">Ekspor</button>
         <button class="btn btn-outline" onclick="openImportModal()">Impor</button>

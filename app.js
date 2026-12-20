@@ -118,6 +118,7 @@
   let currentReviewStep = 0;
   let reviewAutoplayTimer = null;
   let historyFilter = 'all';
+  let historyFilters = { result: 'all', sort: 'newest', analyzed: 'all', clock: 'all', opponent: 'all' };
   let activeHistoryTab = 'olympiad';
   let hydratedOlympiadCache = null;
   let toastTimeout = null;
@@ -1559,8 +1560,50 @@
     return 'Pembukaan sangat kreatif dan acak di seluruh papan. Sering lengah pada faktor pembagi; cocok untuk melatih adik mencari celah.';
   }
 
+  function getBotDisplayName(elo) {
+    const prof = getEloProfile(elo);
+    return prof.elo >= 2600 ? 'Bot Apex' : `Bot ${prof.tier}`;
+  }
+
   function getBotShortName() {
-    return botElo >= 2600 ? 'Bot Apex' : `Bot ${botElo}`;
+    return getBotDisplayName(botElo);
+  }
+
+  function getMatchBotInfo(match) {
+    if (!match || match.gameMode !== 'ai') return null;
+    let elo = Number(match.botElo);
+    if (!Number.isFinite(elo) || elo <= 0) {
+      const botRaw = match.aiStartedAsRed ? (match.p1Title || '') : (match.p2Title || '');
+      const parsed = botRaw.match(/(\d{3,4})/);
+      if (parsed) elo = parseInt(parsed[1], 10);
+      else if (/apex/i.test(botRaw)) elo = 2600;
+    }
+    if (!Number.isFinite(elo) || elo <= 0) {
+      return { elo: null, tier: 'Apex Penuh', name: 'Bot Apex', withElo: 'Bot Apex' };
+    }
+    const prof = getEloProfile(elo);
+    const name = prof.elo >= 2600 ? 'Bot Apex' : `Bot ${prof.tier}`;
+    return { elo: prof.elo, tier: prof.tier, name, withElo: `${name} (${prof.elo})` };
+  }
+
+  function getMatchDisplayPlayers(match) {
+    if (!match || match.gameMode !== 'ai') {
+      return {
+        p1: match?.p1Title || 'Pemain 1 (Merah)',
+        p2: match?.p2Title || 'Pemain 2 (Kuning)',
+        winnerName: match?.winnerName || (match?.winner === RED ? 'Merah' : (match?.winner === YELLOW ? 'Kuning' : 'Seri')),
+        botInfo: null
+      };
+    }
+    const botInfo = getMatchBotInfo(match);
+    const botRedLabel = `${botInfo.name}${botInfo.elo ? ` · ${botInfo.elo}` : ''} (Merah)`;
+    const botYelLabel = `${botInfo.name}${botInfo.elo ? ` · ${botInfo.elo}` : ''} (Kuning)`;
+    const p1 = match.aiStartedAsRed ? botRedLabel : 'Kamu (Merah)';
+    const p2 = match.aiStartedAsRed ? 'Kamu (Kuning)' : botYelLabel;
+    let winnerName = 'Seri';
+    if (match.winner === RED) winnerName = match.aiStartedAsRed ? `${botInfo.name}` : 'Kamu (Merah)';
+    else if (match.winner === YELLOW) winnerName = match.aiStartedAsRed ? 'Kamu (Kuning)' : `${botInfo.name}`;
+    return { p1, p2, winnerName, botInfo };
   }
 
   function setBotElo(val, silent = false) {
@@ -2738,11 +2781,12 @@
     updateUI();
     updateLockOverlay();
 
+    const liveBotName = getBotShortName();
     let winnerName = 'Seri';
     if (winner === RED) {
-      winnerName = aiStartedAsRed ? 'Bot Apex (Merah)' : (gameMode === 'ai' ? 'Kamu (Merah)' : 'Pemain 1 (Merah)');
+      winnerName = aiStartedAsRed ? `${liveBotName} (Merah)` : (gameMode === 'ai' ? 'Kamu (Merah)' : 'Pemain 1 (Merah)');
     } else if (winner === YELLOW) {
-      winnerName = (gameMode === 'ai' && !aiStartedAsRed) ? 'Bot Apex (Kuning)' : (gameMode === 'ai' ? 'Kamu (Kuning)' : 'Pemain 2 (Kuning)');
+      winnerName = (gameMode === 'ai' && !aiStartedAsRed) ? `${liveBotName} (Kuning)` : (gameMode === 'ai' ? 'Kamu (Kuning)' : 'Pemain 2 (Kuning)');
     }
 
     const chip = document.getElementById('modal-chip');
@@ -2881,6 +2925,7 @@
       timeStr: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
       gameMode,
       aiDifficulty: 'apex',
+      clockMode: clockMode || 'timed',
       aiStartedAsRed,
       p1Title,
       p2Title,
@@ -3926,6 +3971,9 @@
     document.getElementById('history-olympiad-panel').classList.toggle('hidden', !isOly);
     document.getElementById('history-list-container').classList.toggle('hidden', isOly);
     document.getElementById('history-mine-toolbar').classList.toggle('hidden', isOly);
+    const formWrap = document.getElementById('history-form-wrap');
+    if (formWrap && isOly) formWrap.classList.add('hidden');
+    if (isOly) closeHistoryFilterPopover();
     if (isOly) {
       renderOlympiadList();
       const cnt = getOlympiadMatches().length;
@@ -3952,9 +4000,139 @@
 
   function setHistoryFilter(filter) {
     historyFilter = filter;
-    document.getElementById('btn-filter-all').classList.toggle('active', filter === 'all');
-    document.getElementById('btn-filter-starred').classList.toggle('active', filter === 'starred');
+    updateHistoryFilterUI();
     renderHistoryList();
+  }
+
+  function isMatchAnalyzed(m) {
+    return Boolean(
+      m && m.analysis &&
+      Number(m.analysis.version) >= 3 &&
+      m.analysis.redAccuracy !== undefined &&
+      m.analysis.redAccuracy !== '-' &&
+      m.analysis.yellowAccuracy !== undefined &&
+      m.analysis.yellowAccuracy !== '-'
+    );
+  }
+
+  function getActiveHistoryFilterCount() {
+    let n = 0;
+    if (historyFilter === 'starred') n++;
+    if (historyFilters.result !== 'all') n++;
+    if (historyFilters.analyzed !== 'all') n++;
+    if (historyFilters.clock !== 'all') n++;
+    if (historyFilters.opponent !== 'all') n++;
+    if (historyFilters.sort !== 'newest') n++;
+    return n;
+  }
+
+  function updateHistoryFilterUI() {
+    const allBtn = document.getElementById('btn-filter-all');
+    const starBtn = document.getElementById('btn-filter-starred');
+    if (allBtn) allBtn.classList.toggle('active', historyFilter === 'all');
+    if (starBtn) starBtn.classList.toggle('active', historyFilter === 'starred');
+
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('[data-hf-result]').forEach(el => {
+        el.classList.toggle('active', el.dataset.hfResult === historyFilters.result);
+      });
+      document.querySelectorAll('[data-hf-analyzed]').forEach(el => {
+        el.classList.toggle('active', el.dataset.hfAnalyzed === historyFilters.analyzed);
+      });
+      document.querySelectorAll('[data-hf-clock]').forEach(el => {
+        el.classList.toggle('active', el.dataset.hfClock === historyFilters.clock);
+      });
+    }
+
+    const sortSel = document.getElementById('hist-sort-select');
+    if (sortSel) sortSel.value = historyFilters.sort;
+    const oppSel = document.getElementById('hist-opponent-select');
+    if (oppSel) oppSel.value = historyFilters.opponent;
+
+    const count = getActiveHistoryFilterCount();
+    const toggleBtn = document.getElementById('btn-hist-filter-toggle');
+    const countEl = document.getElementById('hist-filter-count');
+    if (toggleBtn) toggleBtn.classList.toggle('has-active', count > 0);
+    if (countEl) {
+      countEl.textContent = String(count);
+      countEl.classList.toggle('hidden', count === 0);
+    }
+  }
+
+  function setHistoryFilterField(field, value) {
+    if (!historyFilters || !(field in historyFilters)) return;
+    historyFilters[field] = value;
+    updateHistoryFilterUI();
+    renderHistoryList();
+  }
+
+  function resetHistoryFilters() {
+    historyFilter = 'all';
+    historyFilters = { result: 'all', sort: 'newest', analyzed: 'all', clock: 'all', opponent: 'all' };
+    const searchEl = document.getElementById('history-search');
+    if (searchEl) searchEl.value = '';
+    updateHistoryFilterUI();
+    renderHistoryList();
+  }
+
+  function toggleHistoryFilterPopover(event) {
+    if (event) event.stopPropagation();
+    const pop = document.getElementById('history-filter-popover');
+    const btn = document.getElementById('btn-hist-filter-toggle');
+    if (!pop) return;
+    const willOpen = pop.classList.contains('hidden');
+    pop.classList.toggle('hidden', !willOpen);
+    if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) updateHistoryFilterUI();
+  }
+
+  function closeHistoryFilterPopover() {
+    const pop = document.getElementById('history-filter-popover');
+    const btn = document.getElementById('btn-hist-filter-toggle');
+    if (pop) pop.classList.add('hidden');
+    if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderHistoryFormStrip(matches) {
+    const wrap = document.getElementById('history-form-wrap');
+    const strip = document.getElementById('history-form-strip');
+    const sumEl = document.getElementById('history-form-summary');
+    if (!wrap || !strip) return;
+    if (activeHistoryTab !== 'mine' || !matches.length) {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+
+    const recent = matches.slice(0, 10).reverse(); // oldest -> newest (latest highlighted on right)
+    let wins = 0, losses = 0, draws = 0;
+    const bars = [];
+    const padCount = Math.max(0, 10 - recent.length);
+    for (let i = 0; i < padCount; i++) {
+      bars.push(`<div class="hist-form-bar is-empty" aria-hidden="true"></div>`);
+    }
+    recent.forEach((m, idx) => {
+      const isLatest = idx === recent.length - 1;
+      const userSide = m.aiStartedAsRed ? YELLOW : RED;
+      const info = getMatchDisplayPlayers(m);
+      let cls = 'is-draw';
+      let label = 'Seri';
+      if (m.gameMode === 'ai') {
+        if (m.winner === userSide) { cls = 'is-win'; label = 'Menang'; wins++; }
+        else if (m.winner === RED || m.winner === YELLOW) { cls = 'is-loss'; label = 'Kalah'; losses++; }
+        else { cls = 'is-draw'; label = 'Seri'; draws++; }
+      } else {
+        cls = 'is-pvp';
+        label = m.winner === RED ? 'Merah menang (2P)' : (m.winner === YELLOW ? 'Kuning menang (2P)' : 'Seri (2P)');
+      }
+      const oppTxt = info.botInfo ? info.botInfo.withElo : '2 Pemain';
+      const tip = `${label} vs ${oppTxt} · ${m.dateStr || ''}`.trim();
+      bars.push(`<button type="button" class="hist-form-bar ${cls}${isLatest ? ' is-latest' : ''}" onclick="openGameReview('${m.id}')" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"></button>`);
+    });
+    strip.innerHTML = bars.join('');
+    if (sumEl) {
+      sumEl.textContent = draws > 0 ? `${wins}M · ${losses}K · ${draws}S` : `${wins}M · ${losses}K`;
+    }
   }
 
   function escapeHtml(str) {
@@ -3964,30 +4142,75 @@
   function renderHistoryList() {
     const matches = getStoredMatches();
     const query = (document.getElementById('history-search').value || '').trim().toLowerCase();
-    document.getElementById('history-stats-subtitle').textContent = `${matches.length} tersimpan · ${matches.filter(m => m.isStarred).length} berbintang`;
+    renderHistoryFormStrip(matches);
+    updateHistoryFilterUI();
 
     const filtered = matches.filter(m => {
       if (historyFilter === 'starred' && !m.isStarred) return false;
+      const userSide = m.aiStartedAsRed ? YELLOW : RED;
+      const info = getMatchDisplayPlayers(m);
+      const analyzed = isMatchAnalyzed(m);
+
+      if (historyFilters.result !== 'all') {
+        if (m.gameMode !== 'ai') {
+          if (historyFilters.result !== 'draw' || m.winner === RED || m.winner === YELLOW) return false;
+        } else {
+          if (historyFilters.result === 'win' && m.winner !== userSide) return false;
+          if (historyFilters.result === 'loss' && (m.winner === userSide || (m.winner !== RED && m.winner !== YELLOW))) return false;
+          if (historyFilters.result === 'draw' && (m.winner === RED || m.winner === YELLOW)) return false;
+        }
+      }
+      if (historyFilters.analyzed === 'yes' && !analyzed) return false;
+      if (historyFilters.analyzed === 'no' && analyzed) return false;
+      if (historyFilters.clock !== 'all') {
+        if (!m.clockMode || m.clockMode !== historyFilters.clock) return false;
+      }
+      if (historyFilters.opponent !== 'all') {
+        if (historyFilters.opponent === 'pvp') {
+          if (m.gameMode === 'ai') return false;
+        } else {
+          if (m.gameMode !== 'ai' || !info.botInfo || info.botInfo.tier !== historyFilters.opponent) return false;
+        }
+      }
       if (!query) return true;
-      return `${m.customTitle || ''} ${m.customNote || ''} ${m.winnerName || ''} ${m.dateStr || ''} ${m.reason || ''}`.toLowerCase().includes(query);
+      const botHay = info.botInfo ? `${info.botInfo.name} ${info.botInfo.tier} ${info.botInfo.elo || ''}` : '2 pemain';
+      return `${m.customTitle || ''} ${m.customNote || ''} ${m.winnerName || ''} ${m.dateStr || ''} ${m.reason || ''} ${botHay}`.toLowerCase().includes(query);
     });
+
+    if (historyFilters.sort === 'oldest') {
+      filtered.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+    } else if (historyFilters.sort === 'accuracy') {
+      const getUserAccNum = m => {
+        if (!isMatchAnalyzed(m)) return -1;
+        const us = m.aiStartedAsRed ? YELLOW : RED;
+        const raw = us === RED ? m.analysis.redAccuracy : m.analysis.yellowAccuracy;
+        const n = parseFloat(raw);
+        return Number.isFinite(n) ? n : -1;
+      };
+      filtered.sort((a, b) => getUserAccNum(b) - getUserAccNum(a));
+    } else {
+      filtered.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    }
+
+    const totalStarred = matches.filter(m => m.isStarred).length;
+    document.getElementById('history-stats-subtitle').textContent =
+      filtered.length !== matches.length
+        ? `${filtered.length} dari ${matches.length} laga · ${totalStarred} berbintang`
+        : `${matches.length} tersimpan · ${totalStarred} berbintang`;
 
     const container = document.getElementById('history-list-container');
     if (filtered.length === 0) {
-      container.innerHTML = `<div style="text-align:center; padding:32px; color:var(--ink-muted); font-size:12.5px;">Belum ada laga tersimpan. Selesaikan satu pertandingan untuk melihatnya di sini.</div>`;
+      const emptyMsg = matches.length === 0
+        ? 'Belum ada laga tersimpan. Selesaikan satu pertandingan untuk melihatnya di sini.'
+        : 'Tidak ada laga yang cocok dengan filter ini.';
+      container.innerHTML = `<div style="text-align:center; padding:32px; color:var(--ink-muted); font-size:12.5px;">${emptyMsg}</div>`;
       return;
     }
 
     container.innerHTML = filtered.map(m => {
       const userSide = m.aiStartedAsRed ? YELLOW : RED;
-      const isAnalyzed = Boolean(
-        m.analysis &&
-        Number(m.analysis.version) >= 3 &&
-        m.analysis.redAccuracy !== undefined &&
-        m.analysis.redAccuracy !== '-' &&
-        m.analysis.yellowAccuracy !== undefined &&
-        m.analysis.yellowAccuracy !== '-'
-      );
+      const analyzed = isMatchAnalyzed(m);
+      const info = getMatchDisplayPlayers(m);
       let outcomeCls = 'is-draw';
       let outcomeText = 'Seri';
       if (m.gameMode === 'ai') {
@@ -4002,11 +4225,9 @@
       let titleHtml = '';
       if (m.customTitle) {
         titleHtml = `<span>${escapeHtml(m.customTitle)}</span>`;
-      } else if (m.gameMode === 'ai') {
-        const oppRaw = m.botElo ? `Bot ${m.botElo}` : (m.aiStartedAsRed ? (m.p1Title || 'Bot') : (m.p2Title || 'Bot')).replace(/\s*\((Merah|Kuning)\)\s*$/i, '');
-        const eloSub = m.botElo ? `<span class="hist-elo-sub mono">${escapeHtml(String(m.botElo))}</span>` : '';
-        const oppName = m.botElo ? 'Bot Apex' : escapeHtml(oppRaw);
-        titleHtml = `<span>${oppName}</span>${eloSub}`;
+      } else if (m.gameMode === 'ai' && info.botInfo) {
+        const eloSub = info.botInfo.elo ? `<span class="hist-elo-sub mono">${escapeHtml(String(info.botInfo.elo))}</span>` : '';
+        titleHtml = `<span>${escapeHtml(info.botInfo.name)}</span>${eloSub}`;
       } else {
         titleHtml = `<span>${escapeHtml(m.p1Title || 'Merah')} vs ${escapeHtml(m.p2Title || 'Kuning')}</span>`;
       }
@@ -4014,10 +4235,11 @@
       const sideDotHtml = m.gameMode === 'ai'
         ? `<span class="hist-side-dot ${userSide === RED ? 'red' : 'yellow'}" title="Kamu bermain sebagai ${userSide === RED ? 'Merah' : 'Kuning'}"></span>`
         : '';
+      const clockTxt = m.clockMode === 'casual' ? ' · Bebas' : (m.clockMode === 'timed' ? ' · 23+7 dtk' : '');
       const noteHtml = m.customNote ? `<div class="history-item-note">${escapeHtml(m.customNote)}</div>` : '';
       const userAcc = userSide === RED ? m.analysis?.redAccuracy : m.analysis?.yellowAccuracy;
       const oppAcc = userSide === RED ? m.analysis?.yellowAccuracy : m.analysis?.redAccuracy;
-      const reviewBtnHtml = isAnalyzed
+      const reviewBtnHtml = analyzed
         ? (m.gameMode === 'ai'
             ? renderSingleAccBadgeHTML(userAcc, userSide, oppAcc, m.id)
             : renderAccBadgeHTML(m.analysis.redAccuracy, m.analysis.yellowAccuracy, m.id))
@@ -4035,7 +4257,7 @@
               ${titleHtml}
               <span class="hist-outcome-txt">${outcomeText}</span>
             </div>
-            <div class="history-item-meta">${sideDotHtml}<span>${escapeHtml(m.dateStr || '')} ${escapeHtml(m.timeStr || '')} · ${m.totalTurns || 0} giliran · Deret 3: ${m.red3s || 0}-${m.yellow3s || 0}</span></div>
+            <div class="history-item-meta">${sideDotHtml}<span>${escapeHtml(m.dateStr || '')} ${escapeHtml(m.timeStr || '')}${clockTxt} · ${m.totalTurns || 0} giliran · Deret 3: ${m.red3s || 0}-${m.yellow3s || 0}</span></div>
             ${noteHtml}
           </div>
           <div class="history-item-actions">
@@ -4657,11 +4879,12 @@
     initReviewBoardDOM();
 
     const isOly = Boolean(match.isOlympiad);
+    const playerInfo = isOly ? null : getMatchDisplayPlayers(match);
     document.getElementById('review-subtitle').textContent = isOly
       ? `${match.customTitle} · ${match.totalTurns} Langkah · ${match.dateStr}`
-      : `${match.customTitle ? match.customTitle + ' · ' : ''}${match.gameMode === 'ai' ? 'Lawan Apex' : '2 Pemain'} · ${match.totalTurns} Giliran · ${match.dateStr}`;
+      : `${match.customTitle ? match.customTitle + ' · ' : ''}${match.gameMode === 'ai' ? `Lawan ${playerInfo.botInfo.withElo}` : '2 Pemain'} · ${match.totalTurns} Giliran · ${match.dateStr}`;
     const badge = document.getElementById('review-result-badge');
-    badge.textContent = isOly ? match.resultLabel : (match.winner === EMPTY ? 'Seri' : `${match.winnerName} Menang`);
+    badge.textContent = isOly ? match.resultLabel : (match.winner === EMPTY ? 'Seri' : `${playerInfo.winnerName} Menang`);
     badge.className = match.winner === RED ? 'result-chip red' : (match.winner === YELLOW ? 'result-chip yellow' : 'result-chip');
 
     const ytLink = document.getElementById('review-youtube-link');
@@ -4679,8 +4902,8 @@
     if (starBtn) starBtn.classList.toggle('hidden', isOly);
     if (!isOly) updateReviewStarBtn();
 
-    document.getElementById('review-p1-name').textContent = match.p1Title || 'Pemain 1 (Merah)';
-    document.getElementById('review-p2-name').textContent = match.p2Title || 'Pemain 2 (Kuning)';
+    document.getElementById('review-p1-name').textContent = isOly ? (match.p1Title || 'Pemain 1 (Merah)') : playerInfo.p1;
+    document.getElementById('review-p2-name').textContent = isOly ? (match.p2Title || 'Pemain 2 (Kuning)') : playerInfo.p2;
     refreshReviewStatsUI(match);
     const retryBtn = document.getElementById('btn-review-retry-mistakes');
     if (retryBtn) {
@@ -8117,6 +8340,13 @@
     document.addEventListener('pointerdown', e => { pointerDownTarget = e.target; });
     document.addEventListener('click', e => {
       const target = e.target;
+      const filterPop = document.getElementById('history-filter-popover');
+      if (filterPop && !filterPop.classList.contains('hidden')) {
+        const anchor = filterPop.parentElement;
+        if (!anchor || (typeof anchor.contains === 'function' && !anchor.contains(target))) {
+          closeHistoryFilterPopover();
+        }
+      }
       if (!target || target !== pointerDownTarget) return;
       if (!target.classList || !target.classList.contains('modal-backdrop')) return;
       const closeFn = closers[target.id];
@@ -8131,6 +8361,11 @@
     if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
 
     if (activePageView === 'history') {
+      const filterPop = document.getElementById('history-filter-popover');
+      if (filterPop && !filterPop.classList.contains('hidden')) {
+        if (e.key === 'Escape') closeHistoryFilterPopover();
+        return;
+      }
       if (e.key === 'Escape') closeHistoryModal();
       return;
     }
@@ -8791,6 +9026,7 @@
     const target = PAGE_VIEWS[view] ? view : 'play';
     if (activePageView === 'review' && target !== 'review') cleanupReviewView();
     if (activePageView === 'puzzles' && target !== 'puzzles') cleanupPuzzlesView();
+    closeHistoryFilterPopover();
     hidePVHover();
     dismissRailFlyouts();
 
@@ -8837,6 +9073,10 @@
     closeHistoryModal,
     setHistoryModalTab,
     setHistoryFilter,
+    setHistoryFilterField,
+    resetHistoryFilters,
+    toggleHistoryFilterPopover,
+    closeHistoryFilterPopover,
     renderHistoryList,
     toggleMatchStar,
     editMatchNote,
