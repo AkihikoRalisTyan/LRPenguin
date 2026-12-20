@@ -1640,14 +1640,10 @@
     if (sSlider) sSlider.value = String(botElo);
     if (sideSlider) sideSlider.value = String(botElo);
 
-    const badgeTxt = persona.full;
-    const sBadge = document.getElementById('start-elo-badge');
-    if (sBadge) {
-      sBadge.textContent = badgeTxt;
-      sBadge.classList.toggle('is-max', botElo >= 2600);
-    }
+    const eloNum = document.getElementById('start-elo-num');
+    if (eloNum) eloNum.textContent = String(botElo);
     const sideBadge = document.getElementById('side-elo-badge');
-    if (sideBadge) sideBadge.textContent = badgeTxt;
+    if (sideBadge) sideBadge.textContent = persona.full;
 
     const desc = document.getElementById('start-elo-desc');
     if (desc) desc.textContent = getEloDescription(botElo);
@@ -1657,17 +1653,23 @@
       startAvatar.src = persona.avatar;
       startAvatar.alt = persona.name;
     }
+    const vsAvatar = document.getElementById('start-vs-avatar');
+    if (vsAvatar) {
+      vsAvatar.src = persona.avatar;
+      vsAvatar.alt = persona.name;
+    }
     const heroName = document.getElementById('start-bot-hero-name');
     if (heroName) {
       heroName.innerHTML = `${escapeHtml(persona.name)} <span class="hist-name-sep">|</span> <span class="mono">${escapeHtml(persona.tag)}</span>`;
     }
+    if (!isGameStarted && gameMode === 'ai') {
+      const lbl = document.getElementById('start-mode-label');
+      const mdesc = document.getElementById('start-mode-desc');
+      if (lbl) lbl.textContent = `Kamu vs ${persona.name}`;
+      if (mdesc) mdesc.textContent = persona.tag;
+    }
     document.querySelectorAll('.bot-pick-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.tier === prof.tier);
-    });
-
-    const presetBtns = document.querySelectorAll('.elo-preset-btn');
-    presetBtns.forEach(b => {
-      b.classList.toggle('active', parseInt(b.dataset.elo, 10) === botElo);
     });
 
     const startBotBtn = document.getElementById('btn-start-bot');
@@ -1679,28 +1681,46 @@
     }
   }
 
+  function hideStartOverlay() {
+    const ov = document.getElementById('start-overlay');
+    if (ov) ov.classList.add('hidden');
+    const mv = document.getElementById('main-board-view');
+    if (mv) mv.classList.remove('is-pregame');
+  }
+
   function showStartOverlay() {
     const overlay = document.getElementById('start-overlay');
+    const mv = document.getElementById('main-board-view');
     const kicker = document.getElementById('start-kicker');
     const label = document.getElementById('start-mode-label');
     const desc = document.getElementById('start-mode-desc');
+    const vsRow = document.getElementById('start-vs-row');
     const whoRow = document.getElementById('who-starts-row');
     const eloGroup = document.getElementById('elo-picker-group');
+    const pvpNote = document.getElementById('pregame-pvp-note');
     const sideEloRow = document.getElementById('side-elo-row');
+    const persona = getBotPersona(botElo);
 
+    if (mv) mv.classList.add('is-pregame');
     if (gameMode === 'ai') {
-      kicker.textContent = 'Mesin Apex v2';
-      label.textContent = 'Main Lawan Bot';
-      desc.textContent = 'Geser rating ELO sesuai level latihanmu, dari pembukaan kreatif pemula sampai kekuatan penuh Apex.';
+      kicker.textContent = 'Siap Bertanding';
+      label.textContent = `Kamu vs ${persona.name}`;
+      desc.textContent = persona.tag;
+      if (vsRow) vsRow.classList.remove('hidden');
+      const vsAv = document.getElementById('start-vs-avatar');
+      if (vsAv) { vsAv.src = persona.avatar; vsAv.alt = persona.name; }
       whoRow.style.display = 'flex';
       if (eloGroup) eloGroup.style.display = 'flex';
+      if (pvpNote) pvpNote.classList.add('hidden');
       if (sideEloRow) sideEloRow.style.display = 'flex';
     } else {
       kicker.textContent = 'Papan Lokal';
-      label.textContent = 'Main 2 Pemain';
-      desc.textContent = 'Dua pemain bergantian di satu layar memakai aturan resmi (7 menit + 3 menit tambahan).';
+      label.textContent = 'Pemain 1 vs Pemain 2';
+      desc.textContent = '7 menit + 3 menit tambahan';
+      if (vsRow) vsRow.classList.add('hidden');
       whoRow.style.display = 'none';
       if (eloGroup) eloGroup.style.display = 'none';
+      if (pvpNote) pvpNote.classList.remove('hidden');
       if (sideEloRow) sideEloRow.style.display = 'none';
     }
     overlay.classList.remove('hidden');
@@ -1708,7 +1728,7 @@
 
   function startGame() {
     isGameStarted = true;
-    document.getElementById('start-overlay').classList.add('hidden');
+    hideStartOverlay();
     if (gameMode === 'ai') ensureGameWorker();
 
     let goFirst;
@@ -5520,7 +5540,7 @@
     restartGame();
     ensureGameWorker();
     isGameStarted = true;
-    document.getElementById('start-overlay').classList.add('hidden');
+    hideStartOverlay();
     aiStartedAsRed = (nextSide === YELLOW);
     updatePlayerLabels();
 
@@ -7412,7 +7432,7 @@
     restartGame();
     ensureGameWorker();
     isGameStarted = true;
-    document.getElementById('start-overlay').classList.add('hidden');
+    hideStartOverlay();
     aiStartedAsRed = true;
     updatePlayerLabels();
 
@@ -7447,7 +7467,7 @@
     restartGame();
     ensureGameWorker();
     isGameStarted = true;
-    document.getElementById('start-overlay').classList.add('hidden');
+    hideStartOverlay();
     aiStartedAsRed = (eg.humanColor === 'yellow');
     updatePlayerLabels();
 
@@ -8374,7 +8394,7 @@
     restartGame();
     ensureGameWorker();
     isGameStarted = true;
-    document.getElementById('start-overlay').classList.add('hidden');
+    hideStartOverlay();
     aiStartedAsRed = (humanColor === 'yellow');
     updatePlayerLabels();
 
@@ -9015,7 +9035,7 @@
     restartGame();
     ensureGameWorker();
     isGameStarted = true;
-    document.getElementById('start-overlay').classList.add('hidden');
+    hideStartOverlay();
     aiStartedAsRed = (sp.humanColor === 'yellow');
     updatePlayerLabels();
     sp.red.forEach(([r, c]) => { grid[r][c] = RED; });

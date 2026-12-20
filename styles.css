@@ -6750,6 +6750,181 @@ a.btn {
   }
 }
 
+/* ==========================================================================
+   Option C: Chess.com-Style Split Pre-Game Bot Picker
+   ========================================================================== */
+
+#main-board-view.is-pregame .players-unified,
+#main-board-view.is-pregame .clock-card,
+#main-board-view.is-pregame .side-tabs-card {
+  display: none;
+}
+
+#main-board-view:not(.is-pregame) #pregame-picker-card {
+  display: none;
+}
+
+.start-dialog-mini {
+  max-width: 260px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.start-vs-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 2px 0;
+}
+
+.start-vs-you {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--red-soft);
+  border: 1.5px solid var(--red-border);
+  color: var(--red);
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bot-avatar-md {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.start-vs-txt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.start-mini-sub {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  margin-top: -6px;
+}
+
+.pregame-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pregame-bot-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pregame-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pregame-grid-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pregame-avatar-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 0;
+}
+
+.pregame-avatar-grid .bot-pick-btn {
+  padding: 6px 4px 5px;
+  gap: 4px;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  border: 1.5px solid var(--border);
+}
+
+.pregame-avatar-grid .bot-pick-btn img {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+}
+
+.pregame-avatar-grid .bot-pick-btn span {
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+}
+
+.pregame-avatar-grid .bot-pick-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pregame-avatar-grid .bot-pick-btn.active span {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.pregame-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pregame-slider-row .elo-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.pregame-elo-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 38px;
+  text-align: right;
+}
+
+.pregame-pvp-note {
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.pregame-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.pregame-footer .starter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pregame-footer .coach-start-row {
+  padding: 7px 9px;
+  font-size: 11.5px;
+}
+
 .page-view .modal-body {
   overflow: visible;
   flex: 1 0 auto;

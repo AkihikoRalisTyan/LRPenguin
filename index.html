@@ -200,7 +200,7 @@
   </aside>
 
   <!-- Area Permainan -->
-  <main id="main-board-view" class="workspace">
+  <main id="main-board-view" class="workspace is-pregame">
     <!-- Kolom Kiri: Status, Papan 9x9, Jalur Faktor -->
     <section class="board-column" aria-label="Papan permainan">
       <div class="status-strip">
@@ -240,89 +240,18 @@
             <div id="grid-container" class="board-grid" role="grid" aria-label="Papan perkalian 9 kali 9"></div>
           </div>
 
-          <!-- Lapisan Mulai -->
+          <!-- Lapisan Mulai (Ringkas - Pilihan Bot ada di Panel Kanan) -->
           <div id="start-overlay" class="start-overlay">
-            <div class="start-dialog">
-              <div class="start-kicker" id="start-kicker">Mesin Apex v2</div>
-              <div id="start-mode-label" class="start-title">Main Lawan Apex</div>
-              <p id="start-mode-desc" class="start-desc">Geser rating ELO sesuai level latihanmu, dari pemula sampai kekuatan penuh Apex.</p>
-
-              <div class="segmented start-mode-seg" role="group" aria-label="Mode permainan">
-                <button id="btn-mode-ai" class="seg-btn active" onclick="setGameMode('ai')">Lawan Apex</button>
-                <button id="btn-mode-pvp" class="seg-btn" onclick="setGameMode('pvp')">2 Pemain</button>
+            <div class="start-dialog start-dialog-mini">
+              <div class="start-kicker" id="start-kicker">Siap Bertanding</div>
+              <div id="start-vs-row" class="start-vs-row">
+                <div class="start-vs-you" aria-hidden="true">K</div>
+                <span class="start-vs-txt">VS</span>
+                <img id="start-vs-avatar" class="bot-avatar bot-avatar-md" src="assets/bots/maya.png" alt="Maya">
               </div>
-
-              <div id="elo-picker-group" class="elo-picker">
-                <div class="elo-picker-head">
-                  <span class="starter-label" style="margin:0;">Pilih Lawan Bot</span>
-                  <span id="start-elo-badge" class="elo-badge">Maya | 1600-Semifinalis</span>
-                </div>
-                <div class="bot-hero-preview">
-                  <img id="start-bot-avatar" class="bot-avatar bot-avatar-lg" src="assets/bots/maya.png" alt="Avatar Bot">
-                  <div class="bot-hero-info">
-                    <div id="start-bot-hero-name" class="bot-hero-name">Maya <span class="hist-name-sep">|</span> <span class="mono">1600-Semifinalis</span></div>
-                    <div id="start-elo-desc" class="elo-desc">Setara Semifinalis. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
-                  </div>
-                </div>
-                <div class="bot-avatar-grid" role="group" aria-label="Pilih karakter bot">
-                  <button type="button" class="bot-pick-btn" data-elo="800" data-tier="Pemula" onclick="setBotElo(800)" title="James | 800-Pemula">
-                    <img src="assets/bots/james.png" alt="James">
-                    <span>James</span>
-                  </button>
-                  <button type="button" class="bot-pick-btn" data-elo="1200" data-tier="Pemain Klub" onclick="setBotElo(1200)" title="Leo | 1200-Pemain Klub">
-                    <img src="assets/bots/leo.png" alt="Leo">
-                    <span>Leo</span>
-                  </button>
-                  <button type="button" class="bot-pick-btn active" data-elo="1600" data-tier="Semifinalis" onclick="setBotElo(1600)" title="Maya | 1600-Semifinalis">
-                    <img src="assets/bots/maya.png" alt="Maya">
-                    <span>Maya</span>
-                  </button>
-                  <button type="button" class="bot-pick-btn" data-elo="2000" data-tier="Finalis" onclick="setBotElo(2000)" title="Anna | 2000-Finalis">
-                    <img src="assets/bots/anna.png" alt="Anna">
-                    <span>Anna</span>
-                  </button>
-                  <button type="button" class="bot-pick-btn" data-elo="2100" data-tier="Master Nasional" onclick="setBotElo(2100)" title="Raka | 2100-Master Nasional">
-                    <img src="assets/bots/raka.png" alt="Raka">
-                    <span>Raka</span>
-                  </button>
-                  <button type="button" class="bot-pick-btn" data-elo="2300" data-tier="Grandmaster" onclick="setBotElo(2300)" title="Nadia | 2300-Grandmaster">
-                    <img src="assets/bots/nadia.png" alt="Nadia">
-                    <span>Nadia</span>
-                  </button>
-                  <button type="button" class="bot-pick-btn" data-elo="2500" data-tier="Super GM" onclick="setBotElo(2500)" title="Viktor | 2500-Super GM">
-                    <img src="assets/bots/viktor.png" alt="Viktor">
-                    <span>Viktor</span>
-                  </button>
-                  <button type="button" class="bot-pick-btn" data-elo="2600" data-tier="Apex Penuh" onclick="setBotElo(2600)" title="Orion | 2600-Apex">
-                    <img src="assets/bots/orion.png" alt="Orion">
-                    <span>Orion</span>
-                  </button>
-                </div>
-                <input id="start-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
-                <div class="elo-presets">
-                  <button type="button" class="elo-preset-btn" data-elo="1000" onclick="setBotElo(1000)">1000</button>
-                  <button type="button" class="elo-preset-btn" data-elo="1400" onclick="setBotElo(1400)">1400</button>
-                  <button type="button" class="elo-preset-btn" data-elo="1800" onclick="setBotElo(1800)">1800</button>
-                  <button type="button" class="elo-preset-btn" data-elo="2100" onclick="setBotElo(2100)">2100</button>
-                  <button type="button" class="elo-preset-btn" data-elo="2600" onclick="setBotElo(2600)">2600 Apex</button>
-                </div>
-              </div>
-
-              <div id="who-starts-row" class="starter-group">
-                <span class="starter-label">Jalan Pertama (Merah)</span>
-                <div class="segmented">
-                  <button id="btn-start-player" class="seg-btn active" onclick="setStarter('player')">Kamu</button>
-                  <button id="btn-start-bot" class="seg-btn" onclick="setStarter('bot')">Bot Apex</button>
-                  <button id="btn-start-random" class="seg-btn" onclick="setStarter('random')">Acak</button>
-                </div>
-              </div>
-
-              <label class="coach-start-row">
-                <input type="checkbox" id="start-coach-checkbox" onchange="setCoachMode(this.checked)">
-                <span><strong>Mode Pelatih:</strong> peringatkan bila langkah membuka menang lawan</span>
-              </label>
-
-              <button class="btn btn-accent" style="width:100%; padding:10px 14px;" onclick="startGame()">
+              <div id="start-mode-label" class="start-title">Kamu vs Maya</div>
+              <div id="start-mode-desc" class="start-mini-sub mono">1600-Semifinalis</div>
+              <button class="btn btn-accent" style="width:100%; padding:10px 16px;" onclick="startGame()">
                 Mulai Laga
               </button>
             </div>
@@ -367,6 +296,91 @@
 
     <!-- Kolom Kanan: Info Pemain, Jam, Panel Tab -->
     <aside class="sidebar" aria-label="Kontrol pertandingan">
+      <!-- Panel Pilihan Bot (ditampilkan sebelum laga dimulai) -->
+      <div id="pregame-picker-card" class="card pregame-card">
+        <div class="segmented start-mode-seg" role="group" aria-label="Mode permainan">
+          <button id="btn-mode-ai" class="seg-btn active" onclick="setGameMode('ai')">Lawan Bot</button>
+          <button id="btn-mode-pvp" class="seg-btn" onclick="setGameMode('pvp')">2 Pemain</button>
+        </div>
+
+        <div id="elo-picker-group" class="pregame-bot-body">
+          <div class="pregame-hero">
+            <img id="start-bot-avatar" class="bot-avatar bot-avatar-lg" src="assets/bots/maya.png" alt="Maya">
+            <div class="bot-hero-info">
+              <div id="start-bot-hero-name" class="bot-hero-name">Maya <span class="hist-name-sep">|</span> <span class="mono">1600-Semifinalis</span></div>
+              <div id="start-elo-desc" class="elo-desc">Setara Semifinalis. Bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
+            </div>
+          </div>
+
+          <div class="pregame-grid-section">
+            <div class="starter-label" style="margin:0;">Pilih Lawan</div>
+            <div class="bot-avatar-grid pregame-avatar-grid" role="group" aria-label="Pilih karakter bot">
+              <button type="button" class="bot-pick-btn" data-elo="800" data-tier="Pemula" onclick="setBotElo(800)" title="James | 800-Pemula">
+                <img src="assets/bots/james.png" alt="James">
+                <span>James</span>
+              </button>
+              <button type="button" class="bot-pick-btn" data-elo="1200" data-tier="Pemain Klub" onclick="setBotElo(1200)" title="Leo | 1200-Pemain Klub">
+                <img src="assets/bots/leo.png" alt="Leo">
+                <span>Leo</span>
+              </button>
+              <button type="button" class="bot-pick-btn active" data-elo="1600" data-tier="Semifinalis" onclick="setBotElo(1600)" title="Maya | 1600-Semifinalis">
+                <img src="assets/bots/maya.png" alt="Maya">
+                <span>Maya</span>
+              </button>
+              <button type="button" class="bot-pick-btn" data-elo="2000" data-tier="Finalis" onclick="setBotElo(2000)" title="Anna | 2000-Finalis">
+                <img src="assets/bots/anna.png" alt="Anna">
+                <span>Anna</span>
+              </button>
+              <button type="button" class="bot-pick-btn" data-elo="2100" data-tier="Master Nasional" onclick="setBotElo(2100)" title="Raka | 2100-Master Nasional">
+                <img src="assets/bots/raka.png" alt="Raka">
+                <span>Raka</span>
+              </button>
+              <button type="button" class="bot-pick-btn" data-elo="2300" data-tier="Grandmaster" onclick="setBotElo(2300)" title="Nadia | 2300-Grandmaster">
+                <img src="assets/bots/nadia.png" alt="Nadia">
+                <span>Nadia</span>
+              </button>
+              <button type="button" class="bot-pick-btn" data-elo="2500" data-tier="Super GM" onclick="setBotElo(2500)" title="Viktor | 2500-Super GM">
+                <img src="assets/bots/viktor.png" alt="Viktor">
+                <span>Viktor</span>
+              </button>
+              <button type="button" class="bot-pick-btn" data-elo="2600" data-tier="Apex Penuh" onclick="setBotElo(2600)" title="Orion | 2600-Apex">
+                <img src="assets/bots/orion.png" alt="Orion">
+                <span>Orion</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pregame-slider-row">
+            <input id="start-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)" aria-label="Rating ELO Bot">
+            <span id="start-elo-num" class="mono pregame-elo-num">1600</span>
+          </div>
+        </div>
+
+        <div id="pregame-pvp-note" class="pregame-pvp-note hidden">
+          Dua pemain bergantian di satu layar memakai aturan resmi (7 menit + 3 menit tambahan).
+        </div>
+
+        <div class="pregame-footer">
+          <div id="who-starts-row" class="starter-group">
+            <span class="starter-label" style="margin:0;">Jalan Pertama (Merah)</span>
+            <div class="segmented">
+              <button id="btn-start-player" class="seg-btn active" onclick="setStarter('player')">Kamu</button>
+              <button id="btn-start-bot" class="seg-btn" onclick="setStarter('bot')">Maya</button>
+              <button id="btn-start-random" class="seg-btn" onclick="setStarter('random')">Acak</button>
+            </div>
+          </div>
+
+          <label class="coach-start-row">
+            <input type="checkbox" id="start-coach-checkbox" onchange="setCoachMode(this.checked)">
+            <span><strong>Mode Pelatih:</strong> peringatkan langkah blunder</span>
+          </label>
+
+          <button class="btn btn-accent" style="width:100%; padding:10px 14px;" onclick="startGame()">
+            Mulai Laga
+          </button>
+        </div>
+      </div>
+
       <!-- Ringkasan Pemain (1 kartu rapat) -->
       <div class="card players-unified">
         <div id="card-p1" class="player-row active-red">
