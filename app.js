@@ -2010,7 +2010,7 @@
     const oppFac = aiStartedAsRed ? yellowFactor : redFactor;
     const aiWarns = aiPlayer === RED ? redWarnings : yellowWarnings;
 
-    const isTurn1Red = (turnCount === 1 && aiStartedAsRed);
+    const isTurn1Open = (turnCount === 1 && (redFactor === null || yellowFactor === null));
     const eloProf = getEloProfile(botElo);
     const budgetMs = urgentSync
       ? (IS_LOW_END ? 260 : 380)
@@ -2020,7 +2020,7 @@
               ? (clockMode === 'untimed' ? 700 : 900)
               : (clockMode === 'untimed' ? 1200 : 5500)));
 
-    const params = isTurn1Red
+    const params = isTurn1Open
       ? { timeLimitMs: urgentSync ? 300 : 800, searchDepth: 7, targetElo: botElo }
       : {
           grid: cloneGrid(grid),
@@ -2042,7 +2042,7 @@
     if (!w) {
       configureMemory(IS_LOW_END);
       setEngineTelemetry(true, `${getBotShortName()} menghitung...`, '...');
-      const result = isTurn1Red
+      const result = isTurn1Open
         ? findBestTurn1Opening(params.timeLimitMs, params.searchDepth, params.targetElo)
         : findBestMove(params);
       aiPendingMove = result;
@@ -2059,10 +2059,10 @@
 
     aiSearchId++;
     aiSearchInFlight = true;
-    setEngineTelemetry(true, 'Apex menghitung...', 'Mencari');
+    setEngineTelemetry(true, `${getBotShortName()} menghitung...`, 'Mencari');
     w.postMessage({
       id: aiSearchId,
-      type: isTurn1Red ? 'turn1' : 'move',
+      type: isTurn1Open ? 'turn1' : 'move',
       params
     });
   }
@@ -2076,8 +2076,14 @@
     const aiPlayer = aiStartedAsRed ? RED : YELLOW;
 
     if (aiPendingMove.isOpeningTurn1) {
-      redFactor = aiPendingMove.f1;
-      yellowFactor = aiPendingMove.f2;
+      // Lock the opener's strong factor (f1) on the AI's own side so the opponent must move f2 on Turn 2
+      if (aiPlayer === YELLOW) {
+        yellowFactor = aiPendingMove.f1;
+        redFactor = aiPendingMove.f2;
+      } else {
+        redFactor = aiPendingMove.f1;
+        yellowFactor = aiPendingMove.f2;
+      }
       targetProduct = aiPendingMove.prod;
       pendingFirstTurnStage = 'place_mark';
       pawnMovedThisTurn = true;
@@ -2085,7 +2091,7 @@
       updateUI();
       const targetCell = aiPendingMove.cell;
       setTimeout(() => {
-        if (!isGameOver && isAITurn()) applyAIMarker(targetCell.r, targetCell.c, RED);
+        if (!isGameOver && isAITurn()) applyAIMarker(targetCell.r, targetCell.c, aiPlayer);
       }, 320);
       return;
     }
@@ -2685,9 +2691,13 @@
       turnHint.textContent = 'Tekan Mulai Laga untuk bermain.';
       guideText.textContent = 'Menunggu laga dimulai';
     } else if (turnCount === 1) {
-      const redIsAI = gameMode === 'ai' && aiStartedAsRed;
-      turnText.textContent = redIsAI ? 'Bot Apex (Merah · Pembuka)' : 'Pemain 1 (Merah · Pembuka)';
-      if (redIsAI) {
+      const openerIsAI = isAITurn();
+      const openerColorTxt = currentPlayer === RED ? 'Merah' : 'Kuning';
+      const openerHumanTxt = gameMode === 'ai' ? 'Kamu' : (currentPlayer === RED ? 'Pemain 1' : 'Pemain 2');
+      turnText.textContent = openerIsAI
+        ? `${getBotShortName()} (${openerColorTxt} · Pembuka)`
+        : `${openerHumanTxt} (${openerColorTxt} · Pembuka)`;
+      if (openerIsAI) {
         turnHint.textContent = currentPhase === 'THINK' ? 'Menghitung pembukaan...' : 'Menaruh faktor dan pion pertama...';
         guideText.textContent = 'Giliran bot';
       } else if (currentPhase === 'THINK') {
