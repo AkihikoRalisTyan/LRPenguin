@@ -1649,6 +1649,7 @@
   }
 
   function restartGame() {
+    showPageView('play');
     clearInterval(timerInterval);
     stopAllActiveAudio();
     stopBackgroundPondering();
@@ -3939,9 +3940,15 @@
     const mine = getStoredMatches();
     const targetTab = preferredTab || (mine.length > 0 ? activeHistoryTab : 'olympiad');
     setHistoryModalTab(targetTab);
-    document.getElementById('history-modal').classList.remove('hidden');
+    showPageView('history');
   }
-  function closeHistoryModal() { document.getElementById('history-modal').classList.add('hidden'); }
+  function closeHistoryModal() {
+    if (activePageView === 'history') showPageView('play');
+    else {
+      const el = document.getElementById('history-modal');
+      if (el) el.classList.add('hidden');
+    }
+  }
 
   function setHistoryFilter(filter) {
     historyFilter = filter;
@@ -4556,7 +4563,6 @@
 
   function openHistoryFromReview() {
     const backTab = (currentReviewMatch && currentReviewMatch.isOlympiad) ? 'olympiad' : 'mine';
-    closeGameReview();
     openHistoryModal(backTab);
   }
 
@@ -4633,8 +4639,6 @@
   }
 
   function openGameReview(matchId) {
-    stopBackgroundPondering();
-    closeHistoryModal();
     clearInterval(reviewAutoplayTimer);
     reviewAutoplayTimer = null;
     clearTimeout(batchPumpTimer);
@@ -4688,7 +4692,7 @@
     currentReviewStep = isOly ? 0 : Math.max(0, (match.moves ? match.moves.length - 1 : 0));
     startMoveReview(currentReviewStep);
     updateAutoplayBtn();
-    document.getElementById('game-review-modal').classList.remove('hidden');
+    showPageView('review');
 
     if (!match.analysis || match.analysis.version !== 12) {
       startDeepMatchAnalysis(match);
@@ -4697,7 +4701,7 @@
     }
   }
 
-  function closeGameReview() {
+  function cleanupReviewView() {
     hidePVHover();
     exitWhatIfMode(false);
     clearInterval(reviewAutoplayTimer);
@@ -4712,10 +4716,16 @@
     batchPendingCount = 0;
     batchAnalysisId++;
     liveEvalReqId++;
-    document.getElementById('game-review-modal').classList.add('hidden');
     releaseAnalysisWorkerSoon(hadActiveWork);
-    if (isGameStarted && !isGameOver && gameMode === 'ai' && !isAITurn()) {
-      startBackgroundPondering();
+  }
+
+  function closeGameReview() {
+    if (activePageView === 'review') {
+      showPageView('play');
+    } else {
+      cleanupReviewView();
+      const el = document.getElementById('game-review-modal');
+      if (el) el.classList.add('hidden');
     }
   }
 
@@ -5806,13 +5816,22 @@
     renderScenariosTab();
     loadPuzzle(currentPuzzleIdx);
     setTrainingTab(initialTab || 'puzzles');
-    document.getElementById('puzzles-modal').classList.remove('hidden');
+    showPageView('puzzles');
+  }
+
+  function cleanupPuzzlesView() {
+    stopDrillSession();
+    pauseMemoryTimer();
   }
 
   function closePuzzlesModal() {
-    stopDrillSession();
-    pauseMemoryTimer();
-    document.getElementById('puzzles-modal').classList.add('hidden');
+    if (activePageView === 'puzzles') {
+      showPageView('play');
+    } else {
+      cleanupPuzzlesView();
+      const el = document.getElementById('puzzles-modal');
+      if (el) el.classList.add('hidden');
+    }
   }
 
   function setTrainingTab(tab) {
@@ -7494,11 +7513,15 @@
     setOpeningModalTab(initialTab);
     renderBookOpeningList();
     selectBookOpening(bookSelectedIdx);
-    document.getElementById('opening-book-modal').classList.remove('hidden');
+    showPageView('openings');
   }
 
   function closeOpeningBookModal() {
-    document.getElementById('opening-book-modal').classList.add('hidden');
+    if (activePageView === 'openings') showPageView('play');
+    else {
+      const el = document.getElementById('opening-book-modal');
+      if (el) el.classList.add('hidden');
+    }
   }
 
   function setOpeningModalTab(tab) {
@@ -8079,11 +8102,6 @@
   // ── Tutup Modal Saat Klik Area Luar (Backdrop) ───────────────────────────
   (function bindModalBackdropClose() {
     const closers = {
-      'game-review-modal': () => closeGameReview(),
-      'history-modal': () => closeHistoryModal(),
-      'puzzles-modal': () => closePuzzlesModal(),
-      'opening-book-modal': () => closeOpeningBookModal(),
-      'academy-modal': () => closeAcademyModal(),
       'forfeit-modal': () => closeForfeitModal(),
       'lrp-confirm-modal': () => closeConfirmDialog(),
       'lrp-edit-note-modal': () => closeEditNoteModal(),
@@ -8110,6 +8128,17 @@
   document.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+
+    if (activePageView === 'history') {
+      if (e.key === 'Escape') closeHistoryModal();
+      return;
+    }
+
+    if (activePageView === 'academy') {
+      if (e.key === 'Escape') closeAcademyModal();
+      return;
+    }
 
     const bookModal = document.getElementById('opening-book-modal');
     if (bookModal && !bookModal.classList.contains('hidden')) {
@@ -8273,14 +8302,16 @@
   }
   function openAcademyModal() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    closeOpeningBookModal();
-    closePuzzlesModal();
     initAcademyBoardDOM();
     showAcademyRoadmap();
-    document.getElementById('academy-modal').classList.remove('hidden');
+    showPageView('academy');
   }
   function closeAcademyModal() {
-    document.getElementById('academy-modal').classList.add('hidden');
+    if (activePageView === 'academy') showPageView('play');
+    else {
+      const el = document.getElementById('academy-modal');
+      if (el) el.classList.add('hidden');
+    }
   }
   function renderAcademyHeaderStats() {
     const { lessons } = getAcademyData();
@@ -8715,8 +8746,74 @@
     try { localStorage.setItem('lrp_rail_collapsed_v1', collapsed ? '1' : '0'); } catch (e) {}
   }
 
-  function focusMainBoard() {
+  const PAGE_VIEWS = {
+    play: 'main-board-view',
+    history: 'history-modal',
+    review: 'game-review-modal',
+    puzzles: 'puzzles-modal',
+    openings: 'opening-book-modal',
+    academy: 'academy-modal'
+  };
+  const RAIL_VIEW_BTNS = {
+    play: 'rail-btn-play',
+    history: 'rail-btn-history',
+    review: 'rail-btn-history',
+    puzzles: 'rail-btn-puzzles',
+    openings: 'rail-btn-openings',
+    academy: 'rail-btn-academy'
+  };
+  let activePageView = 'play';
+
+  function updateRailActive(view) {
+    const activeBtnId = RAIL_VIEW_BTNS[view] || 'rail-btn-play';
+    ['rail-btn-play', 'rail-btn-openings', 'rail-btn-academy', 'rail-btn-puzzles', 'rail-btn-history'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', id === activeBtnId);
+    });
+  }
+
+  function dismissRailFlyouts() {
+    const rail = document.getElementById('nav-rail');
+    if (rail && typeof rail.contains === 'function' && rail.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    if (typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('.rail-group').forEach(grp => {
+      grp.classList.add('flyout-dismissed');
+      if (!grp.dataset.flyoutResetBound) {
+        grp.dataset.flyoutResetBound = '1';
+        grp.addEventListener('mouseleave', () => grp.classList.remove('flyout-dismissed'));
+      }
+    });
+  }
+
+  function showPageView(view) {
+    const target = PAGE_VIEWS[view] ? view : 'play';
+    if (activePageView === 'review' && target !== 'review') cleanupReviewView();
+    if (activePageView === 'puzzles' && target !== 'puzzles') cleanupPuzzlesView();
     hidePVHover();
+    dismissRailFlyouts();
+
+    Object.entries(PAGE_VIEWS).forEach(([k, elId]) => {
+      const el = document.getElementById(elId);
+      if (el) el.classList.toggle('hidden', k !== target);
+    });
+
+    activePageView = target;
+    updateRailActive(target);
+
+    if (target === 'play') {
+      if (isGameStarted && !isGameOver && gameMode === 'ai' && !isAITurn()) {
+        startBackgroundPondering();
+      }
+    } else {
+      stopBackgroundPondering();
+    }
+    if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+  }
+
+  function focusMainBoard() {
+    showPageView('play');
   }
 
   Object.assign(window, {

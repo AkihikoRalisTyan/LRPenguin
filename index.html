@@ -18,12 +18,12 @@
   <!-- Navigasi Samping (Desktop) / Atas (Ponsel) -->
   <aside id="nav-rail" class="nav-rail" aria-label="Menu utama">
     <div class="rail-head">
-      <div class="brand">
+      <button type="button" class="brand brand-btn" onclick="focusMainBoard()" title="Kembali ke papan utama" aria-label="LRPenguin - Kembali ke papan utama">
         <div class="brand-mark" aria-hidden="true">
           <img src="favicon.svg" alt="" width="30" height="30" style="border-radius:7px; display:block;">
         </div>
         <h1 class="brand-title rail-label">LRPenguin</h1>
-      </div>
+      </button>
 
       <button id="btn-toggle-rail" class="btn-icon rail-collapse-btn" onclick="toggleNavRail()" title="Lipat atau buka menu samping" aria-label="Lipat atau buka menu samping">
         <svg class="rail-collapse-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -45,7 +45,7 @@
       </button>
 
       <div class="rail-group">
-        <button class="rail-item has-sub" onclick="openOpeningBookModal('book')" title="Pembukaan">
+        <button id="rail-btn-openings" class="rail-item has-sub" onclick="openOpeningBookModal('book')" title="Pembukaan">
           <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
@@ -83,7 +83,7 @@
         </div>
       </div>
 
-      <button class="rail-item" onclick="openAcademyModal()" title="Akademi">
+      <button id="rail-btn-academy" class="rail-item" onclick="openAcademyModal()" title="Akademi">
         <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
           <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
@@ -92,7 +92,7 @@
       </button>
 
       <div class="rail-group">
-        <button class="rail-item has-sub" onclick="openPuzzlesModal('puzzles')" title="Latihan">
+        <button id="rail-btn-puzzles" class="rail-item has-sub" onclick="openPuzzlesModal('puzzles')" title="Latihan">
           <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
           </svg>
@@ -142,7 +142,7 @@
       </div>
 
       <div class="rail-group">
-        <button class="rail-item has-sub" onclick="openHistoryModal()" title="Arsip Laga">
+        <button id="rail-btn-history" class="rail-item has-sub" onclick="openHistoryModal()" title="Arsip Laga">
           <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
@@ -200,7 +200,7 @@
   </aside>
 
   <!-- Area Permainan -->
-  <main class="workspace">
+  <main id="main-board-view" class="workspace">
     <!-- Kolom Kiri: Status, Papan 9x9, Jalur Faktor -->
     <section class="board-column" aria-label="Papan permainan">
       <div class="status-strip">
@@ -512,8 +512,8 @@
     </div>
   </div>
 
-  <!-- Modal Arsip & Riwayat Laga -->
-  <div id="history-modal" class="modal-backdrop hidden">
+  <!-- Halaman Arsip & Riwayat Laga -->
+  <section id="history-modal" class="page-view hidden" aria-label="Arsip & Riwayat Laga">
     <div class="modal-panel modal-lg">
       <div class="modal-header">
         <div>
@@ -565,10 +565,10 @@
         <div id="history-list-container" class="history-list hidden"></div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Modal Analisis Laga & Sandbox -->
-  <div id="game-review-modal" class="modal-backdrop hidden">
+  <!-- Halaman Analisis Laga & Sandbox -->
+  <section id="game-review-modal" class="page-view hidden" aria-label="Analisis Pertandingan">
     <div class="modal-panel modal-xl">
       <div class="modal-header review-modal-header">
         <div class="modal-header-main">
@@ -840,10 +840,10 @@
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Modal Pusat Latihan (Puzzle, Drill 7 Detik, Sparring Skenario) -->
-  <div id="puzzles-modal" class="modal-backdrop hidden">
+  <!-- Halaman Pusat Latihan (Puzzle, Drill 7 Detik, Sparring Skenario) -->
+  <section id="puzzles-modal" class="page-view hidden" aria-label="Pusat Latihan">
     <div class="modal-panel modal-xl">
       <div class="modal-header">
         <div>
@@ -1210,10 +1210,10 @@
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Modal Buku Pembukaan & Panduan Strategi -->
-  <div id="opening-book-modal" class="modal-backdrop hidden">
+  <!-- Halaman Buku Pembukaan & Panduan Strategi -->
+  <section id="opening-book-modal" class="page-view hidden" aria-label="Buku Pembukaan">
     <div class="modal-panel modal-xl">
       <div class="modal-header">
         <div>
@@ -1479,7 +1479,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
   <!-- Modal Konfirmasi -->
   <div id="lrp-confirm-modal" class="modal-backdrop z-high hidden">
@@ -1622,8 +1622,8 @@
     <div id="pv-pop-meta" class="pv-pop-meta"></div>
   </div>
 
-  <!-- Modal Akademi LRP (5 Modul, 20 Bab, 40 Latihan) -->
-  <div id="academy-modal" class="modal-backdrop hidden">
+  <!-- Halaman Akademi LRP (5 Modul, 20 Bab, 40 Latihan) -->
+  <section id="academy-modal" class="page-view hidden" aria-label="Akademi LRP">
     <div class="modal-panel modal-xl">
       <div class="modal-header review-modal-header">
         <div class="modal-header-main">
@@ -1747,7 +1747,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
   <script src="engine.js"></script>
   <script src="puzzles.js"></script>
