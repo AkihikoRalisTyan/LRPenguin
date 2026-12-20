@@ -1560,13 +1560,36 @@
     return 'Pembukaan sangat kreatif dan acak di seluruh papan. Sering lengah pada faktor pembagi; cocok untuk melatih adik mencari celah.';
   }
 
-  function getBotDisplayName(elo) {
+  const BOT_PERSONA_BY_TIER = {
+    'Pemula':          { name: 'James',  shortTier: 'Pemula' },
+    'Pemain Klub':     { name: 'Leo',    shortTier: 'Pemain Klub' },
+    'Semifinalis':     { name: 'Maya',   shortTier: 'Semifinalis' },
+    'Finalis':         { name: 'Anna',   shortTier: 'Finalis' },
+    'Master Nasional': { name: 'Raka',   shortTier: 'Master Nasional' },
+    'Grandmaster':     { name: 'Nadia',  shortTier: 'Grandmaster' },
+    'Super GM':        { name: 'Viktor', shortTier: 'Super GM' },
+    'Apex Penuh':      { name: 'Orion',  shortTier: 'Apex' }
+  };
+
+  function getBotPersona(elo) {
     const prof = getEloProfile(elo);
-    return prof.elo >= 2600 ? 'Bot Apex' : `Bot ${prof.tier}`;
+    const meta = BOT_PERSONA_BY_TIER[prof.tier] || { name: 'Orion', shortTier: prof.tier };
+    return {
+      elo: prof.elo,
+      tier: prof.tier,
+      shortTier: meta.shortTier,
+      name: meta.name,
+      tag: `${prof.elo}-${meta.shortTier}`,
+      full: `${meta.name} | ${prof.elo}-${meta.shortTier}`
+    };
+  }
+
+  function getBotDisplayName(elo) {
+    return getBotPersona(elo).name;
   }
 
   function getBotShortName() {
-    return getBotDisplayName(botElo);
+    return getBotPersona(botElo).name;
   }
 
   function getMatchBotInfo(match) {
@@ -1579,11 +1602,10 @@
       else if (/apex/i.test(botRaw)) elo = 2600;
     }
     if (!Number.isFinite(elo) || elo <= 0) {
-      return { elo: null, tier: 'Apex Penuh', name: 'Bot Apex', withElo: 'Bot Apex' };
+      return { elo: 2600, tier: 'Apex Penuh', shortTier: 'Apex', name: 'Orion', tag: '2600-Apex', withElo: 'Orion | 2600-Apex' };
     }
-    const prof = getEloProfile(elo);
-    const name = prof.elo >= 2600 ? 'Bot Apex' : `Bot ${prof.tier}`;
-    return { elo: prof.elo, tier: prof.tier, name, withElo: `${name} (${prof.elo})` };
+    const p = getBotPersona(elo);
+    return { elo: p.elo, tier: p.tier, shortTier: p.shortTier, name: p.name, tag: p.tag, withElo: p.full };
   }
 
   function getMatchDisplayPlayers(match) {
@@ -1596,8 +1618,8 @@
       };
     }
     const botInfo = getMatchBotInfo(match);
-    const botRedLabel = `${botInfo.name}${botInfo.elo ? ` · ${botInfo.elo}` : ''} (Merah)`;
-    const botYelLabel = `${botInfo.name}${botInfo.elo ? ` · ${botInfo.elo}` : ''} (Kuning)`;
+    const botRedLabel = `${botInfo.withElo} (Merah)`;
+    const botYelLabel = `${botInfo.withElo} (Kuning)`;
     const p1 = match.aiStartedAsRed ? botRedLabel : 'Kamu (Merah)';
     const p2 = match.aiStartedAsRed ? 'Kamu (Kuning)' : botYelLabel;
     let winnerName = 'Seri';
@@ -1608,6 +1630,7 @@
 
   function setBotElo(val, silent = false) {
     const prof = getEloProfile(parseInt(val, 10) || 1600);
+    const persona = getBotPersona(prof.elo);
     botElo = prof.elo;
     try { localStorage.setItem(BOT_ELO_STORAGE_KEY, String(botElo)); } catch (e) { /* noop */ }
 
@@ -1616,7 +1639,7 @@
     if (sSlider) sSlider.value = String(botElo);
     if (sideSlider) sideSlider.value = String(botElo);
 
-    const badgeTxt = `${botElo} · ${prof.tier}`;
+    const badgeTxt = persona.full;
     const sBadge = document.getElementById('start-elo-badge');
     if (sBadge) {
       sBadge.textContent = badgeTxt;
@@ -1634,11 +1657,11 @@
     });
 
     const startBotBtn = document.getElementById('btn-start-bot');
-    if (startBotBtn) startBotBtn.textContent = getBotShortName();
+    if (startBotBtn) startBotBtn.textContent = persona.name;
 
     updatePlayerLabels();
     if (!silent && isGameStarted && !isGameOver && gameMode === 'ai') {
-      showToast(`Rating bot diubah ke ${botElo} (${prof.tier}).`);
+      showToast(`Lawan diganti ke ${persona.full}.`);
     }
   }
 
@@ -4173,7 +4196,7 @@
         }
       }
       if (!query) return true;
-      const botHay = info.botInfo ? `${info.botInfo.name} ${info.botInfo.tier} ${info.botInfo.elo || ''}` : '2 pemain';
+      const botHay = info.botInfo ? `${info.botInfo.name} ${info.botInfo.tier} ${info.botInfo.shortTier} ${info.botInfo.tag} ${info.botInfo.elo || ''}` : '2 pemain';
       return `${m.customTitle || ''} ${m.customNote || ''} ${m.winnerName || ''} ${m.dateStr || ''} ${m.reason || ''} ${botHay}`.toLowerCase().includes(query);
     });
 
@@ -4226,8 +4249,7 @@
       if (m.customTitle) {
         titleHtml = `<span>${escapeHtml(m.customTitle)}</span>`;
       } else if (m.gameMode === 'ai' && info.botInfo) {
-        const eloSub = info.botInfo.elo ? `<span class="hist-elo-sub mono">${escapeHtml(String(info.botInfo.elo))}</span>` : '';
-        titleHtml = `<span>${escapeHtml(info.botInfo.name)}</span>${eloSub}`;
+        titleHtml = `<span>${escapeHtml(info.botInfo.name)}</span><span class="hist-name-sep">|</span><span class="hist-elo-sub mono">${escapeHtml(info.botInfo.tag)}</span>`;
       } else {
         titleHtml = `<span>${escapeHtml(m.p1Title || 'Merah')} vs ${escapeHtml(m.p2Title || 'Kuning')}</span>`;
       }
