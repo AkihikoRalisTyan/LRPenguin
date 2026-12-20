@@ -583,7 +583,12 @@
           <a id="review-youtube-link" class="btn btn-outline hidden" href="#" target="_blank" rel="noopener noreferrer">Tonton Video Asli</a>
           <button id="review-share-btn" class="btn btn-outline" onclick="shareCurrentReviewMatch()">Bagikan</button>
           <button id="review-delete-btn" class="btn btn-danger-ghost" onclick="deleteCurrentReviewMatch()">Hapus</button>
-          <button class="btn btn-outline" onclick="openHistoryFromReview()">Arsip</button>
+          <button id="review-back-arsip-btn" class="btn btn-back-arsip" onclick="openHistoryFromReview()" title="Kembali ke Arsip" aria-label="Kembali ke Arsip">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            <span>Arsip</span>
+          </button>
           <button class="btn-icon modal-close-btn" onclick="closeGameReview()" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>

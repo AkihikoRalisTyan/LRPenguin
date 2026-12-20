@@ -6288,6 +6288,28 @@ a.btn {
   display: none;
 }
 
+.btn-back-arsip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--warn-border);
+  font-weight: 600;
+}
+
+.btn-back-arsip:hover:not(:disabled) {
+  background: var(--yellow-soft);
+  border-color: var(--warn);
+  color: var(--yellow-deep);
+}
+
+:root[data-theme="dark"] .btn-back-arsip:hover:not(:disabled) {
+  background: var(--yellow-soft);
+  border-color: var(--warn);
+  color: #f0c26b;
+}
+
 .page-view .modal-body {
   overflow: visible;
   flex: 1 0 auto;
