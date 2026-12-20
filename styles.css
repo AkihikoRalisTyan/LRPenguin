@@ -6582,6 +6582,174 @@ a.btn {
   }
 }
 
+/* ==========================================================================
+   Bot Character Avatars (Play Picker, Player Cards, History, Analysis)
+   ========================================================================== */
+
+.bot-avatar {
+  display: block;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  object-fit: cover;
+  object-position: center top;
+  flex-shrink: 0;
+}
+
+.bot-avatar-sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.bot-avatar-lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.bot-hero-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  margin-top: 2px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.bot-hero-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.bot-hero-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.bot-hero-name .mono {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.bot-hero-info .elo-desc {
+  margin-top: 1px;
+  font-size: 10px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bot-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.bot-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 2px 3px;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 110ms ease, background-color 110ms ease, transform 110ms ease;
+}
+
+.bot-pick-btn img {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.bot-pick-btn span {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bot-pick-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-muted);
+  transform: translateY(-1px);
+}
+
+.bot-pick-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.bot-pick-btn.active span {
+  color: var(--ink);
+}
+
+#history-list-container .history-item-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.hist-main-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.hist-bot-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  object-fit: cover;
+  object-position: center top;
+  flex-shrink: 0;
+}
+
+.review-player-strip .player-identity {
+  gap: 7px;
+}
+
+@media (max-width: 520px) {
+  .bot-avatar-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .bot-pick-btn img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hist-bot-avatar {
+    width: 30px;
+    height: 30px;
+  }
+}
+
 .page-view .modal-body {
   overflow: visible;
   flex: 1 0 auto;

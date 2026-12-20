@@ -1561,24 +1561,25 @@
   }
 
   const BOT_PERSONA_BY_TIER = {
-    'Pemula':          { name: 'James',  shortTier: 'Pemula' },
-    'Pemain Klub':     { name: 'Leo',    shortTier: 'Pemain Klub' },
-    'Semifinalis':     { name: 'Maya',   shortTier: 'Semifinalis' },
-    'Finalis':         { name: 'Anna',   shortTier: 'Finalis' },
-    'Master Nasional': { name: 'Raka',   shortTier: 'Master Nasional' },
-    'Grandmaster':     { name: 'Nadia',  shortTier: 'Grandmaster' },
-    'Super GM':        { name: 'Viktor', shortTier: 'Super GM' },
-    'Apex Penuh':      { name: 'Orion',  shortTier: 'Apex' }
+    'Pemula':          { name: 'James',  shortTier: 'Pemula',          avatar: 'assets/bots/james.png' },
+    'Pemain Klub':     { name: 'Leo',    shortTier: 'Pemain Klub',     avatar: 'assets/bots/leo.png' },
+    'Semifinalis':     { name: 'Maya',   shortTier: 'Semifinalis',     avatar: 'assets/bots/maya.png' },
+    'Finalis':         { name: 'Anna',   shortTier: 'Finalis',         avatar: 'assets/bots/anna.png' },
+    'Master Nasional': { name: 'Raka',   shortTier: 'Master Nasional', avatar: 'assets/bots/raka.png' },
+    'Grandmaster':     { name: 'Nadia',  shortTier: 'Grandmaster',     avatar: 'assets/bots/nadia.png' },
+    'Super GM':        { name: 'Viktor', shortTier: 'Super GM',        avatar: 'assets/bots/viktor.png' },
+    'Apex Penuh':      { name: 'Orion',  shortTier: 'Apex',            avatar: 'assets/bots/orion.png' }
   };
 
   function getBotPersona(elo) {
     const prof = getEloProfile(elo);
-    const meta = BOT_PERSONA_BY_TIER[prof.tier] || { name: 'Orion', shortTier: prof.tier };
+    const meta = BOT_PERSONA_BY_TIER[prof.tier] || { name: 'Orion', shortTier: prof.tier, avatar: 'assets/bots/orion.png' };
     return {
       elo: prof.elo,
       tier: prof.tier,
       shortTier: meta.shortTier,
       name: meta.name,
+      avatar: meta.avatar,
       tag: `${prof.elo}-${meta.shortTier}`,
       full: `${meta.name} | ${prof.elo}-${meta.shortTier}`
     };
@@ -1602,10 +1603,10 @@
       else if (/apex/i.test(botRaw)) elo = 2600;
     }
     if (!Number.isFinite(elo) || elo <= 0) {
-      return { elo: 2600, tier: 'Apex Penuh', shortTier: 'Apex', name: 'Orion', tag: '2600-Apex', withElo: 'Orion | 2600-Apex' };
+      return { elo: 2600, tier: 'Apex Penuh', shortTier: 'Apex', name: 'Orion', avatar: 'assets/bots/orion.png', tag: '2600-Apex', withElo: 'Orion | 2600-Apex' };
     }
     const p = getBotPersona(elo);
-    return { elo: p.elo, tier: p.tier, shortTier: p.shortTier, name: p.name, tag: p.tag, withElo: p.full };
+    return { elo: p.elo, tier: p.tier, shortTier: p.shortTier, name: p.name, avatar: p.avatar, tag: p.tag, withElo: p.full };
   }
 
   function getMatchDisplayPlayers(match) {
@@ -1650,6 +1651,19 @@
 
     const desc = document.getElementById('start-elo-desc');
     if (desc) desc.textContent = getEloDescription(botElo);
+
+    const startAvatar = document.getElementById('start-bot-avatar');
+    if (startAvatar) {
+      startAvatar.src = persona.avatar;
+      startAvatar.alt = persona.name;
+    }
+    const heroName = document.getElementById('start-bot-hero-name');
+    if (heroName) {
+      heroName.innerHTML = `${escapeHtml(persona.name)} <span class="hist-name-sep">|</span> <span class="mono">${escapeHtml(persona.tag)}</span>`;
+    }
+    document.querySelectorAll('.bot-pick-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tier === prof.tier);
+    });
 
     const presetBtns = document.querySelectorAll('.elo-preset-btn');
     presetBtns.forEach(b => {
@@ -1774,25 +1788,47 @@
     return aiStartedAsRed ? (currentPlayer === RED) : (currentPlayer === YELLOW);
   }
 
+  function setAvatarEl(el, info) {
+    if (!el) return;
+    if (info && info.avatar) {
+      el.src = info.avatar;
+      el.alt = info.name || 'Bot';
+      el.classList.remove('hidden');
+    } else {
+      if (typeof el.removeAttribute === 'function') el.removeAttribute('src');
+      else el.src = '';
+      el.alt = '';
+      el.classList.add('hidden');
+    }
+  }
+
   function updatePlayerLabels() {
     const p1Label = document.getElementById('p1-label');
     const p1Badge = document.getElementById('p1-type-badge');
     const p2Label = document.getElementById('p2-label');
     const p2Badge = document.getElementById('p2-type-badge');
+    const p1Av = document.getElementById('p1-avatar');
+    const p2Av = document.getElementById('p2-avatar');
 
     if (gameMode === 'pvp') {
       p1Label.textContent = 'Pemain 1 (Merah)'; p1Badge.textContent = 'Pemain'; p1Badge.className = 'player-tag';
       p2Label.textContent = 'Pemain 2 (Kuning)'; p2Badge.textContent = 'Pemain'; p2Badge.className = 'player-tag';
+      setAvatarEl(p1Av, null);
+      setAvatarEl(p2Av, null);
     } else if (aiStartedAsRed) {
-      const bName = getBotShortName();
+      const persona = getBotPersona(botElo);
       const bTag = botElo >= 2600 ? 'Apex 2600' : `ELO ${botElo}`;
-      p1Label.textContent = `${bName} (Merah)`; p1Badge.textContent = bTag; p1Badge.className = 'player-tag bot-tag';
+      p1Label.textContent = `${persona.name} (Merah)`; p1Badge.textContent = bTag; p1Badge.className = 'player-tag bot-tag';
       p2Label.textContent = 'Kamu (Kuning)'; p2Badge.textContent = 'Pemain'; p2Badge.className = 'player-tag';
+      setAvatarEl(p1Av, persona);
+      setAvatarEl(p2Av, null);
     } else {
-      const bName = getBotShortName();
+      const persona = getBotPersona(botElo);
       const bTag = botElo >= 2600 ? 'Apex 2600' : `ELO ${botElo}`;
       p1Label.textContent = 'Kamu (Merah)'; p1Badge.textContent = 'Pemain'; p1Badge.className = 'player-tag';
-      p2Label.textContent = `${bName} (Kuning)`; p2Badge.textContent = bTag; p2Badge.className = 'player-tag bot-tag';
+      p2Label.textContent = `${persona.name} (Kuning)`; p2Badge.textContent = bTag; p2Badge.className = 'player-tag bot-tag';
+      setAvatarEl(p1Av, null);
+      setAvatarEl(p2Av, persona);
     }
   }
 
@@ -4266,6 +4302,9 @@
             ? renderSingleAccBadgeHTML(userAcc, userSide, oppAcc, m.id)
             : renderAccBadgeHTML(m.analysis.redAccuracy, m.analysis.yellowAccuracy, m.id))
         : `<button class="btn btn-outline hist-analyze-btn" onclick="openGameReview('${m.id}')">Analisis</button>`;
+      const avatarHtml = (m.gameMode === 'ai' && info.botInfo && info.botInfo.avatar)
+        ? `<img class="hist-bot-avatar" src="${escapeHtml(info.botInfo.avatar)}" alt="${escapeHtml(info.botInfo.name)}" loading="lazy">`
+        : '';
       return `
         <div class="history-item ${outcomeCls}">
           <div class="hist-left-zone" onclick="openGameReview('${m.id}')">
@@ -4275,12 +4314,15 @@
             </div>
           </div>
           <div class="history-item-main" onclick="openGameReview('${m.id}')">
-            <div class="history-item-title">
-              ${titleHtml}
-              <span class="hist-outcome-txt">${outcomeText}</span>
+            ${avatarHtml}
+            <div class="hist-main-text">
+              <div class="history-item-title">
+                ${titleHtml}
+                <span class="hist-outcome-txt">${outcomeText}</span>
+              </div>
+              <div class="history-item-meta">${sideDotHtml}<span>${escapeHtml(m.dateStr || '')} ${escapeHtml(m.timeStr || '')}${clockTxt} · ${m.totalTurns || 0} giliran · Deret 3: ${m.red3s || 0}-${m.yellow3s || 0}</span></div>
+              ${noteHtml}
             </div>
-            <div class="history-item-meta">${sideDotHtml}<span>${escapeHtml(m.dateStr || '')} ${escapeHtml(m.timeStr || '')}${clockTxt} · ${m.totalTurns || 0} giliran · Deret 3: ${m.red3s || 0}-${m.yellow3s || 0}</span></div>
-            ${noteHtml}
           </div>
           <div class="history-item-actions">
             ${reviewBtnHtml}
@@ -4926,6 +4968,15 @@
 
     document.getElementById('review-p1-name').textContent = isOly ? (match.p1Title || 'Pemain 1 (Merah)') : playerInfo.p1;
     document.getElementById('review-p2-name').textContent = isOly ? (match.p2Title || 'Pemain 2 (Kuning)') : playerInfo.p2;
+    const revP1Av = document.getElementById('review-p1-avatar');
+    const revP2Av = document.getElementById('review-p2-avatar');
+    if (!isOly && match.gameMode === 'ai' && playerInfo.botInfo) {
+      setAvatarEl(revP1Av, match.aiStartedAsRed ? playerInfo.botInfo : null);
+      setAvatarEl(revP2Av, match.aiStartedAsRed ? null : playerInfo.botInfo);
+    } else {
+      setAvatarEl(revP1Av, null);
+      setAvatarEl(revP2Av, null);
+    }
     refreshReviewStatsUI(match);
     const retryBtn = document.getElementById('btn-review-retry-mistakes');
     if (retryBtn) {

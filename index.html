@@ -254,8 +254,49 @@
 
               <div id="elo-picker-group" class="elo-picker">
                 <div class="elo-picker-head">
-                  <span class="starter-label" style="margin:0;">Rating Bot (ELO)</span>
-                  <span id="start-elo-badge" class="elo-badge">1600 · Semifinalis</span>
+                  <span class="starter-label" style="margin:0;">Pilih Lawan Bot</span>
+                  <span id="start-elo-badge" class="elo-badge">Maya | 1600-Semifinalis</span>
+                </div>
+                <div class="bot-hero-preview">
+                  <img id="start-bot-avatar" class="bot-avatar bot-avatar-lg" src="assets/bots/maya.png" alt="Avatar Bot">
+                  <div class="bot-hero-info">
+                    <div id="start-bot-hero-name" class="bot-hero-name">Maya <span class="hist-name-sep">|</span> <span class="mono">1600-Semifinalis</span></div>
+                    <div id="start-elo-desc" class="elo-desc">Setara Semifinalis. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
+                  </div>
+                </div>
+                <div class="bot-avatar-grid" role="group" aria-label="Pilih karakter bot">
+                  <button type="button" class="bot-pick-btn" data-elo="800" data-tier="Pemula" onclick="setBotElo(800)" title="James | 800-Pemula">
+                    <img src="assets/bots/james.png" alt="James">
+                    <span>James</span>
+                  </button>
+                  <button type="button" class="bot-pick-btn" data-elo="1200" data-tier="Pemain Klub" onclick="setBotElo(1200)" title="Leo | 1200-Pemain Klub">
+                    <img src="assets/bots/leo.png" alt="Leo">
+                    <span>Leo</span>
+                  </button>
+                  <button type="button" class="bot-pick-btn active" data-elo="1600" data-tier="Semifinalis" onclick="setBotElo(1600)" title="Maya | 1600-Semifinalis">
+                    <img src="assets/bots/maya.png" alt="Maya">
+                    <span>Maya</span>
+                  </button>
+                  <button type="button" class="bot-pick-btn" data-elo="2000" data-tier="Finalis" onclick="setBotElo(2000)" title="Anna | 2000-Finalis">
+                    <img src="assets/bots/anna.png" alt="Anna">
+                    <span>Anna</span>
+                  </button>
+                  <button type="button" class="bot-pick-btn" data-elo="2100" data-tier="Master Nasional" onclick="setBotElo(2100)" title="Raka | 2100-Master Nasional">
+                    <img src="assets/bots/raka.png" alt="Raka">
+                    <span>Raka</span>
+                  </button>
+                  <button type="button" class="bot-pick-btn" data-elo="2300" data-tier="Grandmaster" onclick="setBotElo(2300)" title="Nadia | 2300-Grandmaster">
+                    <img src="assets/bots/nadia.png" alt="Nadia">
+                    <span>Nadia</span>
+                  </button>
+                  <button type="button" class="bot-pick-btn" data-elo="2500" data-tier="Super GM" onclick="setBotElo(2500)" title="Viktor | 2500-Super GM">
+                    <img src="assets/bots/viktor.png" alt="Viktor">
+                    <span>Viktor</span>
+                  </button>
+                  <button type="button" class="bot-pick-btn" data-elo="2600" data-tier="Apex Penuh" onclick="setBotElo(2600)" title="Orion | 2600-Apex">
+                    <img src="assets/bots/orion.png" alt="Orion">
+                    <span>Orion</span>
+                  </button>
                 </div>
                 <input id="start-elo-slider" class="elo-slider" type="range" min="800" max="2600" step="100" value="1600" oninput="setBotElo(this.value)">
                 <div class="elo-presets">
@@ -265,7 +306,6 @@
                   <button type="button" class="elo-preset-btn" data-elo="2100" onclick="setBotElo(2100)">2100</button>
                   <button type="button" class="elo-preset-btn" data-elo="2600" onclick="setBotElo(2600)">2600 Apex</button>
                 </div>
-                <div id="start-elo-desc" class="elo-desc">Setara Semifinalis. Memakai pembukaan turnamen dan bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
               </div>
 
               <div id="who-starts-row" class="starter-group">
@@ -333,6 +373,7 @@
           <div class="player-row-top">
             <div class="player-identity">
               <span class="player-swatch red"></span>
+              <img id="p1-avatar" class="bot-avatar bot-avatar-sm hidden" src="" alt="">
               <span id="p1-label" class="player-name">Kamu (Merah)</span>
             </div>
             <span id="p1-type-badge" class="player-tag">Pemain</span>
@@ -349,6 +390,7 @@
           <div class="player-row-top">
             <div class="player-identity">
               <span class="player-swatch yellow"></span>
+              <img id="p2-avatar" class="bot-avatar bot-avatar-sm hidden" src="" alt="">
               <span id="p2-label" class="player-name">Bot Apex (Kuning)</span>
             </div>
             <span id="p2-type-badge" class="player-tag bot-tag">Apex</span>
@@ -698,7 +740,8 @@
             <div class="review-player-strip">
               <div class="player-identity">
                 <span class="player-swatch yellow"></span>
-                <span id="review-p2-name">Bot Apex (Kuning)</span>
+                <img id="review-p2-avatar" class="bot-avatar bot-avatar-sm hidden" src="" alt="">
+                <span id="review-p2-name">Orion | 2600-Apex (Kuning)</span>
               </div>
               <span id="review-p2-acc-pill" class="acc-pill yellow">0.0%</span>
             </div>
@@ -752,6 +795,7 @@
             <div class="review-player-strip">
               <div class="player-identity">
                 <span class="player-swatch red"></span>
+                <img id="review-p1-avatar" class="bot-avatar bot-avatar-sm hidden" src="" alt="">
                 <span id="review-p1-name">Kamu (Merah)</span>
               </div>
               <span id="review-p1-acc-pill" class="acc-pill red">0.0%</span>
