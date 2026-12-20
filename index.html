@@ -250,7 +250,7 @@
                 <img id="start-vs-avatar" class="bot-avatar bot-avatar-md" src="assets/bots/maya.png" alt="Maya">
               </div>
               <div id="start-mode-label" class="start-title">Kamu vs Maya</div>
-              <div id="start-mode-desc" class="start-mini-sub mono">1600-Semifinalis</div>
+              <div id="start-mode-desc" class="start-mini-sub mono">1600 · Semifinalis</div>
               <button class="btn btn-accent" style="width:100%; padding:10px 16px;" onclick="startGame()">
                 Mulai Laga
               </button>
@@ -307,7 +307,7 @@
           <div class="pregame-hero">
             <img id="start-bot-avatar" class="bot-avatar bot-avatar-lg" src="assets/bots/maya.png" alt="Maya">
             <div class="bot-hero-info">
-              <div id="start-bot-hero-name" class="bot-hero-name">Maya <span class="hist-name-sep">|</span> <span class="mono">1600-Semifinalis</span></div>
+              <div id="start-bot-hero-name" class="bot-hero-name">Maya <span class="bot-elo-chip mono">1600 · Semifinalis</span></div>
               <div id="start-elo-desc" class="elo-desc">Setara Semifinalis. Bermain rapat di tengah, sesekali lengah di pertengahan laga.</div>
             </div>
           </div>
@@ -315,35 +315,35 @@
           <div class="pregame-grid-section">
             <div class="starter-label" style="margin:0;">Pilih Lawan</div>
             <div class="bot-avatar-grid pregame-avatar-grid" role="group" aria-label="Pilih karakter bot">
-              <button type="button" class="bot-pick-btn" data-elo="800" data-tier="Pemula" onclick="setBotElo(800)" title="James | 800-Pemula">
+              <button type="button" class="bot-pick-btn" data-elo="800" data-tier="Pemula" onclick="setBotElo(800)" title="James (800 · Pemula)">
                 <img src="assets/bots/james.png" alt="James">
                 <span>James</span>
               </button>
-              <button type="button" class="bot-pick-btn" data-elo="1200" data-tier="Pemain Klub" onclick="setBotElo(1200)" title="Leo | 1200-Pemain Klub">
+              <button type="button" class="bot-pick-btn" data-elo="1200" data-tier="Pemain Klub" onclick="setBotElo(1200)" title="Leo (1200 · Pemain Klub)">
                 <img src="assets/bots/leo.png" alt="Leo">
                 <span>Leo</span>
               </button>
-              <button type="button" class="bot-pick-btn active" data-elo="1600" data-tier="Semifinalis" onclick="setBotElo(1600)" title="Maya | 1600-Semifinalis">
+              <button type="button" class="bot-pick-btn active" data-elo="1600" data-tier="Semifinalis" onclick="setBotElo(1600)" title="Maya (1600 · Semifinalis)">
                 <img src="assets/bots/maya.png" alt="Maya">
                 <span>Maya</span>
               </button>
-              <button type="button" class="bot-pick-btn" data-elo="2000" data-tier="Finalis" onclick="setBotElo(2000)" title="Anna | 2000-Finalis">
+              <button type="button" class="bot-pick-btn" data-elo="2000" data-tier="Finalis" onclick="setBotElo(2000)" title="Anna (2000 · Finalis)">
                 <img src="assets/bots/anna.png" alt="Anna">
                 <span>Anna</span>
               </button>
-              <button type="button" class="bot-pick-btn" data-elo="2100" data-tier="Master Nasional" onclick="setBotElo(2100)" title="Raka | 2100-Master Nasional">
+              <button type="button" class="bot-pick-btn" data-elo="2100" data-tier="Master Nasional" onclick="setBotElo(2100)" title="Raka (2100 · Master Nasional)">
                 <img src="assets/bots/raka.png" alt="Raka">
                 <span>Raka</span>
               </button>
-              <button type="button" class="bot-pick-btn" data-elo="2300" data-tier="Grandmaster" onclick="setBotElo(2300)" title="Nadia | 2300-Grandmaster">
+              <button type="button" class="bot-pick-btn" data-elo="2300" data-tier="Grandmaster" onclick="setBotElo(2300)" title="Nadia (2300 · Grandmaster)">
                 <img src="assets/bots/nadia.png" alt="Nadia">
                 <span>Nadia</span>
               </button>
-              <button type="button" class="bot-pick-btn" data-elo="2500" data-tier="Super GM" onclick="setBotElo(2500)" title="Viktor | 2500-Super GM">
+              <button type="button" class="bot-pick-btn" data-elo="2500" data-tier="Super GM" onclick="setBotElo(2500)" title="Viktor (2500 · Super GM)">
                 <img src="assets/bots/viktor.png" alt="Viktor">
                 <span>Viktor</span>
               </button>
-              <button type="button" class="bot-pick-btn" data-elo="2600" data-tier="Apex Penuh" onclick="setBotElo(2600)" title="Orion | 2600-Apex">
+              <button type="button" class="bot-pick-btn" data-elo="2600" data-tier="Apex Penuh" onclick="setBotElo(2600)" title="Orion (2600 · Apex)">
                 <img src="assets/bots/orion.png" alt="Orion">
                 <span>Orion</span>
               </button>
@@ -662,14 +662,14 @@
               <div class="hfp-label">Lawan / Peringkat Bot</div>
               <select id="hist-opponent-select" class="input hfp-select" onchange="setHistoryFilterField('opponent', this.value)" aria-label="Filter lawan">
                 <option value="all">Semua lawan</option>
-                <option value="Apex Penuh">Orion | 2600-Apex</option>
-                <option value="Super GM">Viktor | 2500-Super GM</option>
-                <option value="Grandmaster">Nadia | 2300-2400 Grandmaster</option>
-                <option value="Master Nasional">Raka | 2100-2200 Master Nasional</option>
-                <option value="Finalis">Anna | 1800-2000 Finalis</option>
-                <option value="Semifinalis">Maya | 1600-1700 Semifinalis</option>
-                <option value="Pemain Klub">Leo | 1200-1500 Pemain Klub</option>
-                <option value="Pemula">James | 800-1100 Pemula</option>
+                <option value="Apex Penuh">Orion (2600 · Apex)</option>
+                <option value="Super GM">Viktor (2500 · Super GM)</option>
+                <option value="Grandmaster">Nadia (2300-2400 · Grandmaster)</option>
+                <option value="Master Nasional">Raka (2100-2200 · Master Nasional)</option>
+                <option value="Finalis">Anna (1800-2000 · Finalis)</option>
+                <option value="Semifinalis">Maya (1600-1700 · Semifinalis)</option>
+                <option value="Pemain Klub">Leo (1200-1500 · Pemain Klub)</option>
+                <option value="Pemula">James (800-1100 · Pemula)</option>
                 <option value="pvp">2 Pemain</option>
               </select>
             </div>
@@ -755,7 +755,7 @@
               <div class="player-identity">
                 <span class="player-swatch yellow"></span>
                 <img id="review-p2-avatar" class="bot-avatar bot-avatar-sm hidden" src="" alt="">
-                <span id="review-p2-name">Orion | 2600-Apex (Kuning)</span>
+                <span id="review-p2-name">Orion (2600 · Apex)</span>
               </div>
               <span id="review-p2-acc-pill" class="acc-pill yellow">0.0%</span>
             </div>

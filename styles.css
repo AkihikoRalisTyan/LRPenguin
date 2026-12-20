@@ -5168,6 +5168,20 @@ button:disabled {
   margin: 0 1px;
 }
 
+.bot-elo-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
 .hist-elo-sub {
   font-size: 11.5px;
   font-weight: 500;

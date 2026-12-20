@@ -1580,8 +1580,8 @@
       shortTier: meta.shortTier,
       name: meta.name,
       avatar: meta.avatar,
-      tag: `${prof.elo}-${meta.shortTier}`,
-      full: `${meta.name} | ${prof.elo}-${meta.shortTier}`
+      tag: `${prof.elo} · ${meta.shortTier}`,
+      full: `${meta.name} (${prof.elo} · ${meta.shortTier})`
     };
   }
 
@@ -1603,7 +1603,7 @@
       else if (/apex/i.test(botRaw)) elo = 2600;
     }
     if (!Number.isFinite(elo) || elo <= 0) {
-      return { elo: 2600, tier: 'Apex Penuh', shortTier: 'Apex', name: 'Orion', avatar: 'assets/bots/orion.png', tag: '2600-Apex', withElo: 'Orion | 2600-Apex' };
+      return { elo: 2600, tier: 'Apex Penuh', shortTier: 'Apex', name: 'Orion', avatar: 'assets/bots/orion.png', tag: '2600 · Apex', withElo: 'Orion (2600 · Apex)' };
     }
     const p = getBotPersona(elo);
     return { elo: p.elo, tier: p.tier, shortTier: p.shortTier, name: p.name, avatar: p.avatar, tag: p.tag, withElo: p.full };
@@ -1660,7 +1660,7 @@
     }
     const heroName = document.getElementById('start-bot-hero-name');
     if (heroName) {
-      heroName.innerHTML = `${escapeHtml(persona.name)} <span class="hist-name-sep">|</span> <span class="mono">${escapeHtml(persona.tag)}</span>`;
+      heroName.innerHTML = `${escapeHtml(persona.name)} <span class="bot-elo-chip mono">${escapeHtml(persona.tag)}</span>`;
     }
     if (!isGameStarted && gameMode === 'ai') {
       const lbl = document.getElementById('start-mode-label');
@@ -4305,7 +4305,7 @@
       if (m.customTitle) {
         titleHtml = `<span>${escapeHtml(m.customTitle)}</span>`;
       } else if (m.gameMode === 'ai' && info.botInfo) {
-        titleHtml = `<span>${escapeHtml(info.botInfo.name)}</span><span class="hist-name-sep">|</span><span class="hist-elo-sub mono">${escapeHtml(info.botInfo.tag)}</span>`;
+        titleHtml = `<span>${escapeHtml(info.botInfo.name)}</span><span class="bot-elo-chip mono">${escapeHtml(info.botInfo.tag)}</span>`;
       } else {
         titleHtml = `<span>${escapeHtml(m.p1Title || 'Merah')} vs ${escapeHtml(m.p2Title || 'Kuning')}</span>`;
       }
