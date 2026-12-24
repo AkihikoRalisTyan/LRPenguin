@@ -732,6 +732,7 @@
           <a id="review-youtube-link" class="btn btn-outline hidden" href="#" target="_blank" rel="noopener noreferrer">Tonton Video Asli</a>
           <button id="review-share-btn" class="btn btn-outline" onclick="shareCurrentReviewMatch()">Bagikan</button>
           <button id="review-delete-btn" class="btn btn-danger-ghost" onclick="deleteCurrentReviewMatch()">Hapus</button>
+          <button class="btn btn-outline" onclick="openSandboxFromReview()" title="Buka posisi ini di Papan Analisis Bebas (D14 / ∞)">Papan Bebas</button>
           <button id="review-back-arsip-btn" class="btn btn-back-arsip" onclick="openHistoryFromReview()" title="Kembali ke Arsip" aria-label="Kembali ke Arsip">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="15 18 9 12 15 6"></polyline>
@@ -1100,10 +1101,10 @@
                 <div class="sandbox-depth-bar-row">
                   <span class="sandbox-depth-lbl">Target ply</span>
                   <div class="sandbox-depth-pills" role="group" aria-label="Target kedalaman ply">
-                    <button type="button" class="sandbox-dpill" data-sd="8" onclick="setSandboxMaxDepth(8)">D8</button>
-                    <button type="button" class="sandbox-dpill active" data-sd="10" onclick="setSandboxMaxDepth(10)">D10</button>
+                    <button type="button" class="sandbox-dpill" data-sd="10" onclick="setSandboxMaxDepth(10)">D10</button>
                     <button type="button" class="sandbox-dpill" data-sd="12" onclick="setSandboxMaxDepth(12)">D12</button>
-                    <button type="button" class="sandbox-dpill" data-sd="14" onclick="setSandboxMaxDepth(14)">D14</button>
+                    <button type="button" class="sandbox-dpill active" data-sd="14" onclick="setSandboxMaxDepth(14)">D14</button>
+                    <button type="button" class="sandbox-dpill" data-sd="20" onclick="setSandboxMaxDepth(20)" title="Terus memperdalam hingga tuntas (hingga 20 ply)">∞</button>
                   </div>
                 </div>
               </div>

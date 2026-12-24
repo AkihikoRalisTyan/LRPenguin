@@ -229,8 +229,13 @@
   let ttGen = null;
   let searchGen = 1;
 
-  function configureMemory(lowMemoryMode) {
-    const targetBits = lowMemoryMode ? 16 : 18;
+  function configureMemory(lowMemoryOrBits) {
+    let targetBits;
+    if (typeof lowMemoryOrBits === 'number' && Number.isFinite(lowMemoryOrBits)) {
+      targetBits = Math.max(16, Math.min(22, lowMemoryOrBits | 0));
+    } else {
+      targetBits = lowMemoryOrBits ? 16 : 18;
+    }
     if (ttKeyHi !== null && targetBits === TT_BITS) return;
     TT_BITS = targetBits;
     TT_SIZE = 1 << TT_BITS;
@@ -877,9 +882,14 @@
     ctx
   ) {
     if ((++ctx.nodes & 2047) === 0) {
-      if (Date.now() >= ctx.deadline) {
+      const now = Date.now();
+      if (now >= ctx.deadline) {
         ctx.aborted = true;
         return 0;
+      }
+      if (ctx.onProgress && now >= ctx.nextProgressAt) {
+        ctx.nextProgressAt = now + 350;
+        ctx.onProgress(ctx.nodes, now - ctx.startTime);
       }
     }
 
@@ -1100,7 +1110,8 @@
       exactDepth = false,
       seedScore = null,
       targetElo = 2600,
-      excludeMoves = null
+      excludeMoves = null,
+      onProgress = null
     } = params;
 
     if (targetElo < 2600) {
@@ -1214,6 +1225,14 @@
     const ctx = createSearchContext();
     ctx.startTime = Date.now();
     ctx.deadline = ctx.startTime + Math.max(35, timeLimitMs);
+    let curRootDepth = Math.max(1, startDepth);
+    let curRootMoveIdx = 0;
+    if (typeof onProgress === 'function') {
+      ctx.nextProgressAt = ctx.startTime + 350;
+      ctx.onProgress = (nodes, elapsedMs) => {
+        onProgress({ depth: curRootDepth, moveIdx: curRootMoveIdx, totalMoves: count, nodes, elapsedMs });
+      };
+    }
 
     const rootH = computeFullHash(board, curFac, oppFac, player, turnCount, isOvertime);
     const rootTTIdx = rootH.lo & TT_MASK;
@@ -1231,6 +1250,7 @@
 
     const initDepth = Math.max(1, startDepth);
     for (let depth = initDepth; depth <= maxDepth; depth++) {
+      curRootDepth = depth;
       let iterBestMove = rootMoves[0];
       let iterBestScore = -INF;
 
@@ -1249,6 +1269,7 @@
         iterBestScore = -INF;
 
         for (let i = 0; i < count; i++) {
+          curRootMoveIdx = i + 1;
           const mv = rootMoves[i];
           const f = (mv / 81) | 0;
           const ci = mv - f * 81;

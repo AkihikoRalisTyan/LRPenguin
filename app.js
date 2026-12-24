@@ -37,6 +37,12 @@
     (typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
     (typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''))
   );
+  const IS_HIGH_END = Boolean(
+    !IS_LOW_END &&
+    typeof navigator !== 'undefined' &&
+    (!navigator.deviceMemory || navigator.deviceMemory >= 8) &&
+    (!navigator.hardwareConcurrency || navigator.hardwareConcurrency >= 6)
+  );
 
   // ── Status Permainan ──────────────────────────────────────────────────────
   let grid = createEmptyGrid();
@@ -832,8 +838,9 @@
       self.onmessage = function(e) {
         const msg = e.data;
         if (msg.type === 'init') {
-          // Always keep the full 18-bit TT (~4.7 MB): better alpha-beta cutoffs make slow CPUs finish deeper searches faster
-          LRPEngine.configureMemory(false);
+          // Use explicit ttBits when requested (e.g. 22-bit ~75MB on capable desktops for deep D14+ sandbox),
+          // otherwise keep the full 18-bit TT (~4.7 MB) for fast alpha-beta cutoffs.
+          LRPEngine.configureMemory(msg.ttBits ? msg.ttBits : false);
           const isLow = Boolean(msg.lowMemory);
           stepYieldMs = isLow ? 8 : 0;
           ponderMaxDepth = isLow ? 6 : 10;
@@ -1095,14 +1102,17 @@
           sandboxToken++;
           const myTok = sandboxToken;
           const p = msg.params;
-          const targetMaxD = Math.max(4, Math.min(14, p.maxDepth || 10));
+          const targetMaxD = Math.max(4, Math.min(20, p.maxDepth || 14));
           let curD = 4;
           let cumNodes = 0;
           let lastBest = null;
+          let cachedAlts = [];
+          let lastBestKey = -1;
+          const totalStart = Date.now();
 
           function runSandboxDepth() {
             if (myTok !== sandboxToken) return;
-            const perDepthMs = curD <= 6 ? 1200 : (curD <= 8 ? 3500 : (curD <= 10 ? 9000 : 18000));
+            const perDepthMs = curD <= 8 ? 8000 : (curD <= 11 ? 35000 : 240000);
             const res = LRPEngine.findBestMove({
               grid: p.grid,
               player: p.player,
@@ -1119,7 +1129,22 @@
               keepGeneration: (curD > 4),
               seedScore: lastBest ? lastBest.score : null,
               timeLimitMs: perDepthMs,
-              useBook: false
+              useBook: false,
+              onProgress: (info) => {
+                if (myTok !== sandboxToken) return;
+                const totalNodes = cumNodes + (info.nodes || 0);
+                const el = Math.max(1, Date.now() - totalStart);
+                self.postMessage({
+                  type: 'sandboxEvalHeartbeat',
+                  id: msg.id,
+                  depth: info.depth || curD,
+                  targetDepth: targetMaxD,
+                  moveIdx: info.moveIdx || 0,
+                  totalMoves: info.totalMoves || 0,
+                  cumNodes: totalNodes,
+                  nps: Math.round((totalNodes * 1000) / el)
+                });
+              }
             });
             if (myTok !== sandboxToken) return;
             if (!res || res.aborted) {
@@ -1131,8 +1156,9 @@
                 targetDepth: targetMaxD,
                 done: true,
                 result: lastBest,
-                topLines: lastBest ? [lastBest] : [],
-                cumNodes
+                topLines: lastBest ? [lastBest].concat(cachedAlts) : [],
+                cumNodes,
+                nps: Math.round((cumNodes * 1000) / Math.max(1, Date.now() - totalStart))
               });
               return;
             }
@@ -1142,30 +1168,37 @@
             const topLines = [];
             if (res.cell) {
               topLines.push(res);
-              const altD = Math.min(curD, 7);
-              const excluded = [res.factor * 81 + res.r * 9 + res.c];
-              for (let k = 0; k < 2; k++) {
-                if (myTok !== sandboxToken) return;
-                const alt = LRPEngine.findBestMove({
-                  grid: p.grid,
-                  player: p.player,
-                  curFac: p.curFac,
-                  oppFac: p.oppFac,
-                  turnCount: p.turnCount,
-                  redMarksLeft: p.redMarksLeft,
-                  yellowMarksLeft: p.yellowMarksLeft,
-                  isOvertime: p.isOvertime,
-                  maxDepth: altD,
-                  keepGeneration: true,
-                  exactDepth: true,
-                  timeLimitMs: 900,
-                  excludeMoves: excluded.slice(),
-                  useBook: false
-                });
-                if (!alt || !alt.cell) break;
-                topLines.push(alt);
-                excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
+              const bestKey = res.factor * 81 + res.r * 9 + res.c;
+              const shouldRefreshAlts = (curD <= 8) || (bestKey !== lastBestKey) || (cachedAlts.length === 0);
+              lastBestKey = bestKey;
+              if (shouldRefreshAlts) {
+                cachedAlts = [];
+                const altD = Math.min(curD, 8);
+                const excluded = [bestKey];
+                for (let k = 0; k < 2; k++) {
+                  if (myTok !== sandboxToken) return;
+                  const alt = LRPEngine.findBestMove({
+                    grid: p.grid,
+                    player: p.player,
+                    curFac: p.curFac,
+                    oppFac: p.oppFac,
+                    turnCount: p.turnCount,
+                    redMarksLeft: p.redMarksLeft,
+                    yellowMarksLeft: p.yellowMarksLeft,
+                    isOvertime: p.isOvertime,
+                    maxDepth: altD,
+                    keepGeneration: true,
+                    exactDepth: true,
+                    timeLimitMs: 1400,
+                    excludeMoves: excluded.slice(),
+                    useBook: false
+                  });
+                  if (!alt || !alt.cell) break;
+                  cachedAlts.push(alt);
+                  excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
+                }
               }
+              cachedAlts.forEach(a => topLines.push(a));
             }
 
             const isForcedTerminal = Boolean(res.isStandingExploit || Math.abs(res.score) >= 999900);
@@ -1178,11 +1211,12 @@
               done: isDone,
               result: res,
               topLines,
-              cumNodes
+              cumNodes,
+              nps: Math.round((cumNodes * 1000) / Math.max(1, Date.now() - totalStart))
             });
             if (!isDone) {
               curD++;
-              setTimeout(runSandboxDepth, Math.max(8, stepYieldMs));
+              setTimeout(runSandboxDepth, Math.max(6, stepYieldMs));
             }
           }
           setTimeout(runSandboxDepth, 0);
@@ -9367,13 +9401,47 @@
   let sandboxPickRedFac = null;
   let sandboxPickYelFac = null;
   let sandboxPreviewFac = null;
-  let sandboxMaxDepth = 10;
+  let sandboxMaxDepth = IS_LOW_END ? 10 : 14;
   let sandboxEngineOn = true;
   let sandboxShowRun3 = false;
   let sandboxEvalReqId = 0;
+  let sandboxWorker = null;
+  let sandboxSearchInFlight = false;
+  let sandboxActiveDepth = 0;
   let sandboxBestResult = null;
   let sandboxTopLines = [];
   let sandboxLastEvalRed = 0;
+  const SANDBOX_TT_BITS = IS_HIGH_END ? 22 : (IS_LOW_END ? 18 : 20);
+
+  function ensureSandboxWorker() {
+    if (sandboxWorker) return sandboxWorker;
+    const url = getWorkerBlobUrl();
+    if (!url) return null;
+    try {
+      sandboxWorker = new Worker(url);
+      sandboxWorker.onmessage = (e) => {
+        const msg = e.data;
+        if (!msg) return;
+        if (msg.type === 'sandboxEvalHeartbeat') handleSandboxHeartbeat(msg);
+        else if (msg.type === 'sandboxEvalProgress') handleSandboxEvalProgress(msg);
+      };
+      sandboxWorker.onerror = () => { sandboxWorker = null; sandboxSearchInFlight = false; };
+      sandboxWorker.postMessage({ type: 'init', lowMemory: IS_LOW_END, ttBits: SANDBOX_TT_BITS });
+      return sandboxWorker;
+    } catch (e) {
+      sandboxWorker = null;
+      return null;
+    }
+  }
+
+  function terminateSandboxWorker() {
+    sandboxSearchInFlight = false;
+    sandboxActiveDepth = 0;
+    if (sandboxWorker) {
+      sandboxWorker.terminate();
+      sandboxWorker = null;
+    }
+  }
 
   function initSandboxDOM() {
     const gridEl = document.getElementById('sandbox-grid-container');
@@ -9448,26 +9516,86 @@
     };
   }
 
-  function stopSandboxWorker() {
+  function stopSandboxWorker(forceTerminate = false) {
     sandboxEvalReqId++;
-    if (analysisWorker) {
-      analysisWorker.postMessage({ type: 'stopSandbox' });
+    if (sandboxWorker) {
+      // If crunching a heavy ply (D9+), terminate immediately so new moves/back never wait for a long synchronous loop
+      if (forceTerminate || (sandboxSearchInFlight && sandboxActiveDepth >= 9)) {
+        terminateSandboxWorker();
+      } else {
+        sandboxWorker.postMessage({ type: 'stopSandbox' });
+        sandboxSearchInFlight = false;
+      }
     }
     const dot = document.getElementById('sandbox-engine-dot');
     if (dot) dot.classList.remove('thinking');
   }
 
   function cleanupSandboxView() {
-    stopSandboxWorker();
+    stopSandboxWorker(true);
     hidePVHover();
-    releaseAnalysisWorkerSoon(false);
+  }
+
+  function syncSandboxDepthPillsUI() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('.sandbox-dpill').forEach(btn => {
+      btn.classList.toggle('active', parseInt(btn.dataset.sd, 10) === sandboxMaxDepth);
+    });
   }
 
   function openFreeAnalysisBoard() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     initSandboxDOM();
+    syncSandboxDepthPillsUI();
     showPageView('sandbox');
     renderSandboxView();
+  }
+
+  function openSandboxFromReview() {
+    if (!currentReviewMatch || !Array.isArray(currentReviewMatch.moves)) {
+      openFreeAnalysisBoard();
+      return;
+    }
+    const endIdx = isWhatIfMode ? whatIfBaseStep : currentReviewStep;
+    const baseMoves = (endIdx >= 0 ? currentReviewMatch.moves.slice(0, endIdx + 1) : []).map(m => ({
+      turn: m.turn,
+      player: m.player,
+      r: m.r,
+      c: m.c,
+      val: m.val,
+      product: m.product,
+      redFactor: m.redFactor,
+      yellowFactor: m.yellowFactor,
+      isSkippedTurn: Boolean(m.isSkippedTurn)
+    }));
+    if (isWhatIfMode && Array.isArray(whatIfMovesTrail) && whatIfMovesTrail.length > 0) {
+      let rf = baseMoves.length > 0 ? baseMoves[baseMoves.length - 1].redFactor : null;
+      let yf = baseMoves.length > 0 ? baseMoves[baseMoves.length - 1].yellowFactor : null;
+      whatIfMovesTrail.forEach(wm => {
+        if (wm.player === RED) rf = wm.factor;
+        else yf = wm.factor;
+        baseMoves.push({
+          turn: baseMoves.length + 1,
+          player: wm.player,
+          r: wm.r,
+          c: wm.c,
+          val: wm.val,
+          product: wm.val,
+          redFactor: rf,
+          yellowFactor: yf,
+          isSkippedTurn: false
+        });
+      });
+    }
+    sandboxMoves = baseMoves;
+    sandboxCursor = sandboxMoves.length - 1;
+    sandboxPickRedFac = null;
+    sandboxPickYelFac = null;
+    sandboxPreviewFac = null;
+    sandboxBestResult = null;
+    sandboxTopLines = [];
+    openFreeAnalysisBoard();
+    showToast(`Posisi Giliran ${Math.max(1, sandboxCursor + 1)} dibuka di Papan Analisis Bebas.`);
   }
 
   function closeFreeAnalysisBoard() {
@@ -9696,12 +9824,8 @@
   }
 
   function setSandboxMaxDepth(d) {
-    sandboxMaxDepth = Math.max(6, Math.min(14, parseInt(d, 10) || 10));
-    if (typeof document.querySelectorAll === 'function') {
-      document.querySelectorAll('.sandbox-dpill').forEach(btn => {
-        btn.classList.toggle('active', parseInt(btn.dataset.sd, 10) === sandboxMaxDepth);
-      });
-    }
+    sandboxMaxDepth = Math.max(6, Math.min(20, parseInt(d, 10) || 14));
+    syncSandboxDepthPillsUI();
     if (activePageView === 'sandbox') {
       const st = getSandboxStateAt(sandboxCursor);
       if (!st.isGameOver && st.nextTurn >= 2 && sandboxEngineOn) {
@@ -9793,23 +9917,30 @@
       makeSvgArrow(x1, y1, x2, y2, '#2d9a6e', 'sb-arrow-green', false, 10, 0.82);
   }
 
+  function fmtSandboxTarget(d) {
+    return d >= 20 ? '∞' : `D${d}`;
+  }
+
   function triggerSandboxEval(st) {
     stopSandboxWorker();
     if (!sandboxEngineOn || st.isGameOver || st.nextTurn < 2 || !st.redFactor || !st.yellowFactor) return;
     sandboxEvalReqId++;
     const myId = sandboxEvalReqId;
+    sandboxSearchInFlight = true;
+    sandboxActiveDepth = 4;
     const curFac = st.nextPlayer === RED ? st.redFactor : st.yellowFactor;
     const oppFac = st.nextPlayer === RED ? st.yellowFactor : st.redFactor;
     const curWarns = st.nextPlayer === RED ? st.redWarns : st.yelWarns;
+    const targetLbl = fmtSandboxTarget(sandboxMaxDepth);
 
     const dot = document.getElementById('sandbox-engine-dot');
     const rd = document.getElementById('sandbox-depth-readout');
     const nd = document.getElementById('sandbox-nodes-readout');
     const pill = document.getElementById('sandbox-ply-pill');
     if (dot) dot.classList.add('thinking');
-    if (rd) rd.textContent = `Membaca: 4 ply → D${sandboxMaxDepth}...`;
-    if (nd) nd.textContent = 'Menghitung variasi terbaik...';
-    if (pill) { pill.textContent = `Membaca · D4 / D${sandboxMaxDepth}`; pill.classList.remove('is-idle'); }
+    if (rd) rd.textContent = `Membaca: 4 ply → ${targetLbl}...`;
+    if (nd) nd.textContent = `TT ${SANDBOX_TT_BITS === 22 ? '75 MB' : (SANDBOX_TT_BITS === 20 ? '18 MB' : '4.7 MB')} · memulai pencarian...`;
+    if (pill) { pill.textContent = `Membaca · D4 / ${targetLbl}`; pill.classList.remove('is-idle'); }
 
     const params = {
       grid: cloneGrid(st.grid),
@@ -9824,14 +9955,32 @@
       maxDepth: sandboxMaxDepth
     };
 
-    const w = ensureAnalysisWorker();
+    const w = ensureSandboxWorker();
     if (!w) {
       configureMemory(false);
       const res = findBestMove(Object.assign({}, params, { maxDepth: Math.min(7, sandboxMaxDepth), timeLimitMs: 1200, clearTT: true, useBook: false }));
-      handleSandboxEvalProgress({ id: myId, depth: res ? res.depth : 0, targetDepth: sandboxMaxDepth, done: true, result: res, topLines: res ? [res] : [], cumNodes: res ? res.nodes : 0 });
+      handleSandboxEvalProgress({ id: myId, depth: res ? res.depth : 0, targetDepth: sandboxMaxDepth, done: true, result: res, topLines: res ? [res] : [], cumNodes: res ? res.nodes : 0, nps: 0 });
       return;
     }
     w.postMessage({ type: 'sandboxEval', id: myId, params });
+  }
+
+  function handleSandboxHeartbeat(msg) {
+    if (msg.id !== sandboxEvalReqId || activePageView !== 'sandbox') return;
+    const d = msg.depth || sandboxActiveDepth || 4;
+    sandboxActiveDepth = d;
+    const targetLbl = fmtSandboxTarget(msg.targetDepth || sandboxMaxDepth);
+    const rd = document.getElementById('sandbox-depth-readout');
+    const nd = document.getElementById('sandbox-nodes-readout');
+    const pill = document.getElementById('sandbox-ply-pill');
+    const mvProg = msg.totalMoves ? ` · langkah ${msg.moveIdx}/${msg.totalMoves}` : '';
+    const npsTxt = msg.nps ? ` · ${formatNodes(msg.nps)}/dtk` : '';
+    if (rd) rd.textContent = `Membaca: ${d} ply (D${d} / ${targetLbl})...`;
+    if (nd) nd.textContent = `${formatNodes(msg.cumNodes || 0)} node${npsTxt}${mvProg}`;
+    if (pill) {
+      pill.textContent = `Membaca D${d}/${targetLbl} (${d} ply)`;
+      pill.classList.remove('is-idle');
+    }
   }
 
   function handleSandboxEvalProgress(msg) {
@@ -9839,9 +9988,13 @@
     const st = getSandboxStateAt(sandboxCursor);
     const d = msg.depth || 0;
     const targetD = msg.targetDepth || sandboxMaxDepth;
+    const targetLbl = fmtSandboxTarget(targetD);
     const isDone = Boolean(msg.done);
     const nodes = msg.cumNodes || (msg.result && msg.result.nodes) || 0;
+    const npsTxt = msg.nps ? ` · ${formatNodes(msg.nps)}/dtk` : '';
 
+    sandboxActiveDepth = d;
+    if (isDone) sandboxSearchInFlight = false;
     sandboxBestResult = msg.result || sandboxBestResult;
     sandboxTopLines = Array.isArray(msg.topLines) ? msg.topLines : [];
 
@@ -9850,10 +10003,10 @@
     const nd = document.getElementById('sandbox-nodes-readout');
     const pill = document.getElementById('sandbox-ply-pill');
     if (dot) dot.classList.toggle('thinking', !isDone);
-    if (rd) rd.textContent = isDone ? `Selesai: ${d} ply (D${d})` : `Membaca: ${d} ply (D${d} / D${targetD})...`;
-    if (nd) nd.textContent = `${formatNodes(nodes)} node · ${isDone ? 'Target tercapai' : 'Memperdalam...'}`;
+    if (rd) rd.textContent = isDone ? `Selesai: ${d} ply (D${d})` : `Membaca: ${d} ply (D${d} / ${targetLbl})...`;
+    if (nd) nd.textContent = `${formatNodes(nodes)} node${npsTxt} · ${isDone ? 'Target tercapai' : `Lanjut ke D${d + 1}...`}`;
     if (pill) {
-      pill.textContent = isDone ? `D${d} · ${d} ply` : `Membaca D${d}/${targetD} (${d} ply)`;
+      pill.textContent = isDone ? `D${d} · ${d} ply` : `Membaca D${d}/${targetLbl} (${d} ply)`;
       pill.classList.toggle('is-idle', false);
     }
 
@@ -10267,6 +10420,7 @@
     skipToMovingPhase,
     undoLastMove,
     openFreeAnalysisBoard,
+    openSandboxFromReview,
     closeFreeAnalysisBoard,
     resetSandboxBoard,
     undoSandboxMove,
