@@ -113,6 +113,7 @@
   const PUZZLES_STORAGE_KEY = 'lrp_puzzles_solved_v1';
   const MAX_HISTORY_CAP = 50;
   let currentMatchMoves = [];
+  let undoStack = [];
   let lastFinishedMatch = null;
   let currentReviewMatch = null;
   let currentReviewStep = 0;
@@ -799,6 +800,7 @@
       let ponderMaxTotalMs = 9500;
       let ponderParams = null;
       let activeMoveToken = 0;
+      let sandboxToken = 0;
       let stepYieldMs = 0;
 
       function runNextPonderSlice(token) {
@@ -847,6 +849,10 @@
         }
         if (msg.type === 'stopSearch') {
           activeMoveToken++;
+          return;
+        }
+        if (msg.type === 'stopSandbox') {
+          sandboxToken++;
           return;
         }
         if (msg.type === 'startPonder') {
@@ -1085,6 +1091,101 @@
             }
           }
           self.postMessage({ type: 'liveEvalResult', id: msg.id, target, stage: 2, result: deep, topLines });
+        } else if (msg.type === 'sandboxEval') {
+          sandboxToken++;
+          const myTok = sandboxToken;
+          const p = msg.params;
+          const targetMaxD = Math.max(4, Math.min(14, p.maxDepth || 10));
+          let curD = 4;
+          let cumNodes = 0;
+          let lastBest = null;
+
+          function runSandboxDepth() {
+            if (myTok !== sandboxToken) return;
+            const perDepthMs = curD <= 6 ? 1200 : (curD <= 8 ? 3500 : (curD <= 10 ? 9000 : 18000));
+            const res = LRPEngine.findBestMove({
+              grid: p.grid,
+              player: p.player,
+              curFac: p.curFac,
+              oppFac: p.oppFac,
+              turnCount: p.turnCount,
+              redMarksLeft: p.redMarksLeft,
+              yellowMarksLeft: p.yellowMarksLeft,
+              isOvertime: p.isOvertime,
+              canStandingExploit: Boolean(p.canStandingExploit),
+              startDepth: curD,
+              maxDepth: curD,
+              clearTT: (curD === 4),
+              keepGeneration: (curD > 4),
+              seedScore: lastBest ? lastBest.score : null,
+              timeLimitMs: perDepthMs,
+              useBook: false
+            });
+            if (myTok !== sandboxToken) return;
+            if (!res || res.aborted) {
+              cumNodes += (res && res.nodes) ? res.nodes : 0;
+              self.postMessage({
+                type: 'sandboxEvalProgress',
+                id: msg.id,
+                depth: lastBest ? lastBest.depth : Math.max(1, curD - 1),
+                targetDepth: targetMaxD,
+                done: true,
+                result: lastBest,
+                topLines: lastBest ? [lastBest] : [],
+                cumNodes
+              });
+              return;
+            }
+            cumNodes += (res.nodes || 0);
+            lastBest = res;
+
+            const topLines = [];
+            if (res.cell) {
+              topLines.push(res);
+              const altD = Math.min(curD, 7);
+              const excluded = [res.factor * 81 + res.r * 9 + res.c];
+              for (let k = 0; k < 2; k++) {
+                if (myTok !== sandboxToken) return;
+                const alt = LRPEngine.findBestMove({
+                  grid: p.grid,
+                  player: p.player,
+                  curFac: p.curFac,
+                  oppFac: p.oppFac,
+                  turnCount: p.turnCount,
+                  redMarksLeft: p.redMarksLeft,
+                  yellowMarksLeft: p.yellowMarksLeft,
+                  isOvertime: p.isOvertime,
+                  maxDepth: altD,
+                  keepGeneration: true,
+                  exactDepth: true,
+                  timeLimitMs: 900,
+                  excludeMoves: excluded.slice(),
+                  useBook: false
+                });
+                if (!alt || !alt.cell) break;
+                topLines.push(alt);
+                excluded.push(alt.factor * 81 + alt.r * 9 + alt.c);
+              }
+            }
+
+            const isForcedTerminal = Boolean(res.isStandingExploit || Math.abs(res.score) >= 999900);
+            const isDone = (curD >= targetMaxD) || isForcedTerminal;
+            self.postMessage({
+              type: 'sandboxEvalProgress',
+              id: msg.id,
+              depth: res.depth || curD,
+              targetDepth: targetMaxD,
+              done: isDone,
+              result: res,
+              topLines,
+              cumNodes
+            });
+            if (!isDone) {
+              curD++;
+              setTimeout(runSandboxDepth, Math.max(8, stepYieldMs));
+            }
+          }
+          setTimeout(runSandboxDepth, 0);
         }
       };
     `;
@@ -1524,6 +1625,9 @@
     document.getElementById('timers-grid-row').classList.toggle('hidden', mode === 'untimed');
     document.getElementById('progress-track-row').classList.toggle('hidden', mode === 'untimed');
     document.getElementById('btn-toggle-pause').classList.toggle('hidden', mode === 'untimed');
+    document.getElementById('btn-skip-think').classList.toggle('hidden', mode === 'untimed');
+    const undoBtn = document.getElementById('btn-undo-move');
+    if (undoBtn) undoBtn.classList.toggle('hidden', mode !== 'untimed');
 
     if (isGameStarted && !isGameOver) {
       if (mode === 'untimed') {
@@ -1797,6 +1901,7 @@
     preMoveFactor = null;
     isTimerPaused = false;
     currentMatchMoves = [];
+    undoStack = [];
     lastFinishedMatch = null;
     clearCoachAlert();
 
@@ -1928,7 +2033,7 @@
     updateLockOverlay();
     updateUI();
     if (isAITurn() && !isGameOver) {
-      showToast('Jendela gerak Bot Apex aktif (7 detik)');
+      showToast(`Jendela gerak ${getBotShortName()} aktif (7 detik)`);
     } else {
       showToast(`${currentPlayer === RED ? 'Merah' : 'Kuning'}: papan dibuka (7 detik untuk melangkah)`);
     }
@@ -2113,7 +2218,7 @@
     if (aiPendingMove.isStandingExploit) {
       pawnMovedThisTurn = false;
       aiMoveExecutedThisTurn = true;
-      showToast('Bot Apex menahan posisi pion (langkah diam darurat).');
+      showToast(`${getBotShortName()} menahan posisi pion (langkah diam darurat).`);
       updateUI();
       if (clockMode === 'untimed') {
         setTimeout(() => handleAIMovingPhaseEnd(), 400);
@@ -2135,7 +2240,145 @@
     }
   }
 
+  function captureUndoSnapshot(overrideRedFac = redFactor, overrideYelFac = yellowFactor) {
+    const logEl = document.getElementById('move-log');
+    return {
+      grid: cloneGrid(grid),
+      redFactor: overrideRedFac,
+      yellowFactor: overrideYelFac,
+      currentPlayer,
+      turnCount,
+      redMarksLeft,
+      yellowMarksLeft,
+      redForfeited,
+      yellowForfeited,
+      redWarnings,
+      yellowWarnings,
+      isOvertime,
+      aiStandingUsed,
+      pendingFirstTurnStage: (turnCount === 1 && (overrideRedFac === null || overrideYelFac === null)) ? 'red_factor' : 'place_mark',
+      lastMoveCoord: lastMoveCoord ? { r: lastMoveCoord.r, c: lastMoveCoord.c } : null,
+      movesLen: currentMatchMoves.length,
+      logHtml: logEl ? logEl.innerHTML : ''
+    };
+  }
+
+  function updateUndoButtonUI() {
+    const btn = document.getElementById('btn-undo-move');
+    if (!btn) return;
+    const isUntimed = clockMode === 'untimed';
+    btn.classList.toggle('hidden', !isUntimed);
+    if (!isUntimed) return;
+    const hasUnplacedShift = isGameStarted && !isGameOver && !isAITurn() && (
+      pawnMovedThisTurn || (turnCount === 1 && (redFactor !== null || yellowFactor !== null))
+    );
+    const humanSide = aiStartedAsRed ? YELLOW : RED;
+    const hasRollbackTarget = isGameStarted && !isGameOver && undoStack.length > 0 && (
+      gameMode !== 'ai' || undoStack.some(s => s.currentPlayer === humanSide)
+    );
+    btn.disabled = !(hasUnplacedShift || hasRollbackTarget);
+  }
+
+  function undoLastMove() {
+    if (!isGameStarted || isGameOver) return;
+    if (clockMode !== 'untimed') {
+      showToast('Batal 1 hanya tersedia di mode Bebas.');
+      return;
+    }
+
+    if (!isAITurn()) {
+      if (turnCount === 1 && (redFactor !== null || yellowFactor !== null)) {
+        if (pendingFirstTurnStage === 'place_mark') {
+          yellowFactor = null;
+          targetProduct = null;
+          pendingFirstTurnStage = 'yellow_factor';
+          pawnMovedThisTurn = false;
+        } else if (pendingFirstTurnStage === 'yellow_factor') {
+          redFactor = null;
+          pendingFirstTurnStage = 'red_factor';
+        }
+        clearCoachAlert();
+        playMoveSfx('move', true);
+        updateUI();
+        return;
+      }
+      if (pawnMovedThisTurn && turnCount > 1) {
+        if (currentPlayer === RED) redFactor = preMoveFactor;
+        else yellowFactor = preMoveFactor;
+        targetProduct = null;
+        pawnMovedThisTurn = false;
+        clearCoachAlert();
+        playMoveSfx('move', true);
+        updateUI();
+        return;
+      }
+    }
+
+    if (undoStack.length === 0) {
+      showToast('Belum ada langkah untuk dibatalkan.');
+      return;
+    }
+
+    let snap = null;
+    if (gameMode === 'ai') {
+      const humanSide = aiStartedAsRed ? YELLOW : RED;
+      let targetIdx = -1;
+      for (let i = undoStack.length - 1; i >= 0; i--) {
+        if (undoStack[i].currentPlayer === humanSide) { targetIdx = i; break; }
+      }
+      if (targetIdx === -1) {
+        showToast('Belum ada langkahmu untuk dibatalkan.');
+        return;
+      }
+      snap = undoStack[targetIdx];
+      undoStack.length = targetIdx;
+    } else {
+      snap = undoStack.pop();
+    }
+
+    stopBackgroundPondering();
+    clearCoachAlert();
+    aiSearchId++;
+    aiSearchInFlight = false;
+    aiPendingMove = null;
+    aiMoveExecutedThisTurn = false;
+
+    grid = cloneGrid(snap.grid);
+    redFactor = snap.redFactor;
+    yellowFactor = snap.yellowFactor;
+    currentPlayer = snap.currentPlayer;
+    turnCount = snap.turnCount;
+    redMarksLeft = snap.redMarksLeft;
+    yellowMarksLeft = snap.yellowMarksLeft;
+    redForfeited = snap.redForfeited;
+    yellowForfeited = snap.yellowForfeited;
+    redWarnings = snap.redWarnings;
+    yellowWarnings = snap.yellowWarnings;
+    isOvertime = snap.isOvertime;
+    aiStandingUsed = snap.aiStandingUsed;
+    pendingFirstTurnStage = snap.pendingFirstTurnStage;
+    lastMoveCoord = snap.lastMoveCoord ? { r: snap.lastMoveCoord.r, c: snap.lastMoveCoord.c } : null;
+    winningLine = [];
+    targetProduct = null;
+    pawnMovedThisTurn = false;
+    preMoveFactor = currentPlayer === RED ? redFactor : yellowFactor;
+    currentMatchMoves.length = snap.movesLen;
+
+    const logEl = document.getElementById('move-log');
+    if (logEl) logEl.innerHTML = snap.logHtml || '<div class="log-empty">Laga dimulai.</div>';
+
+    setEngineTelemetry(false, 'Mesin Apex siap', '-');
+    playMoveSfx('move', true);
+    updateUI();
+    updateLockOverlay();
+    if (mainLiveEvalEnabled) triggerMainLiveEval();
+    showToast('Langkah terakhir dibatalkan.');
+  }
+
   function applyAIMarker(r, c, player) {
+    const prevRf = (turnCount === 1) ? null : (player === RED && preMoveFactor !== null ? preMoveFactor : redFactor);
+    const prevYf = (turnCount === 1) ? null : (player === YELLOW && preMoveFactor !== null ? preMoveFactor : yellowFactor);
+    undoStack.push(captureUndoSnapshot(prevRf, prevYf));
     grid[r][c] = player;
     lastMoveCoord = { r, c };
     playMoveSfx(check4InARow(grid) ? 'win' : 'move');
@@ -2394,6 +2637,9 @@
 
   function placeHumanMarker(r, c, player) {
     stopBackgroundPondering();
+    const prevRf = turnCount === 1 ? null : (player === RED && preMoveFactor !== null ? preMoveFactor : redFactor);
+    const prevYf = turnCount === 1 ? null : (player === YELLOW && preMoveFactor !== null ? preMoveFactor : yellowFactor);
+    undoStack.push(captureUndoSnapshot(prevRf, prevYf));
     if (clockMode === 'timed' && moveWindowEnteredAt > 0) {
       const dt = Math.min(7000, Math.max(200, Date.now() - moveWindowEnteredAt));
       humanMoveTimesMs.push(dt);
@@ -2512,12 +2758,12 @@
         yellowWarnings += 2;
         if (yellowMarksLeft > 0) { yellowMarksLeft--; yellowForfeited++; }
       }
-      logEvent(`<strong>Bot Apex</strong> menahan pion faktor (+2 bobot, 1 pion hangus).`);
+      logEvent(`<strong>${escapeHtml(getBotShortName())}</strong> menahan pion faktor (+2 bobot, 1 pion hangus).`);
       logTimeoutMove(aiPlayer, 'standing_exploit', 2, true);
       updateUI();
 
       if ((aiPlayer === RED && redWarnings >= 3) || (aiPlayer === YELLOW && yellowWarnings >= 3)) {
-        handleGameOver(oppPlayer, null, 'Bot Apex mencapai bobot pelanggaran 3 dan dinyatakan kalah.');
+        handleGameOver(oppPlayer, null, `${getBotShortName()} mencapai bobot pelanggaran 3 dan dinyatakan kalah.`);
         return;
       }
       if (redMarksLeft === 0 && yellowMarksLeft === 0) { handleFinalInventoryTiebreak(); return; }
@@ -2732,20 +2978,21 @@
       const yellowIsAI = gameMode === 'ai' && !aiStartedAsRed;
       const isCurrAI = (currentPlayer === RED && redIsAI) || (currentPlayer === YELLOW && yellowIsAI);
 
+      const botNm = getBotShortName();
       turnText.textContent = currentPlayer === RED
-        ? (redIsAI ? 'Bot Apex (Merah)' : (gameMode === 'ai' ? 'Kamu (Merah)' : 'Pemain 1 (Merah)'))
-        : (yellowIsAI ? 'Bot Apex (Kuning)' : (gameMode === 'ai' ? 'Kamu (Kuning)' : 'Pemain 2 (Kuning)'));
+        ? (redIsAI ? `${botNm} (Merah)` : (gameMode === 'ai' ? 'Kamu (Merah)' : 'Pemain 1 (Merah)'))
+        : (yellowIsAI ? `${botNm} (Kuning)` : (gameMode === 'ai' ? 'Kamu (Kuning)' : 'Pemain 2 (Kuning)'));
 
       if (isCurrAI) {
         if (currentPhase === 'THINK') {
           turnHint.textContent = 'Bot berpikir. Tekan Spasi bila ingin langsung lanjut.';
-          guideText.textContent = 'Bot Apex menganalisis';
+          guideText.textContent = `${botNm} menganalisis`;
         } else if (aiMoveExecutedThisTurn) {
           turnHint.textContent = 'Pion sudah ditaruh, menunggu jendela 7 detik selesai.';
           guideText.textContent = `Sisa jendela ${phaseTimeRemaining}d`;
         } else {
           turnHint.textContent = 'Menggeser pion dan menaruh tanda...';
-          guideText.textContent = 'Bot Apex bergerak';
+          guideText.textContent = `${botNm} bergerak`;
         }
       } else {
         const curFac = currentPlayer === RED ? redFactor : yellowFactor;
@@ -2773,6 +3020,7 @@
     document.getElementById('yellow-threes-count').textContent = countRuns(grid, YELLOW, 3);
     document.getElementById('red-warnings').textContent = `${redWarnings}/3`;
     document.getElementById('yellow-warnings').textContent = `${yellowWarnings}/3`;
+    updateUndoButtonUI();
 
     const turnLbl = document.getElementById('total-turns-label');
     if (isOvertime) {
@@ -2969,7 +3217,7 @@
     const aiActions = document.getElementById('forfeit-ai-actions');
     const pvpActions = document.getElementById('forfeit-pvp-actions');
     if (gameMode === 'ai') {
-      desc.textContent = `Yakin menyerah sebagai ${aiStartedAsRed ? 'Kamu (Kuning)' : 'Kamu (Merah)'}? Bot Apex akan menang.`;
+      desc.textContent = `Yakin menyerah sebagai ${aiStartedAsRed ? 'Kamu (Kuning)' : 'Kamu (Merah)'}? ${getBotShortName()} akan menang.`;
       aiActions.classList.remove('hidden'); pvpActions.classList.add('hidden');
     } else {
       desc.textContent = 'Pilih pihak yang menyerah.';
@@ -3658,6 +3906,11 @@
       const res = msg.result;
       if (!res) return;
       applyLiveBestToBoardAndPanel(res, msg.stage === 2, msg.topLines || []);
+      return;
+    }
+
+    if (msg.type === 'sandboxEvalProgress') {
+      handleSandboxEvalProgress(msg);
     }
   }
 
@@ -8492,6 +8745,14 @@
       return;
     }
 
+    if (activePageView === 'sandbox') {
+      if (e.key === 'Escape') closeFreeAnalysisBoard();
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stepSandbox(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepSandbox(1); }
+      else if (e.key >= '1' && e.key <= '9') onSandboxFactorClick(parseInt(e.key, 10));
+      return;
+    }
+
     const bookModal = document.getElementById('opening-book-modal');
     if (bookModal && !bookModal.classList.contains('hidden')) {
       if (e.key === 'Escape') closeOpeningBookModal();
@@ -9098,8 +9359,833 @@
     try { localStorage.setItem('lrp_rail_collapsed_v1', collapsed ? '1' : '0'); } catch (e) {}
   }
 
+  // ── Papan Analisis Bebas (Free Sandbox + Live Progressive Ply) ────────────
+  let sandboxCellEls = [];
+  let sandboxFactorBtns = [];
+  let sandboxMoves = [];
+  let sandboxCursor = -1; // -1 = empty board before Turn 1
+  let sandboxPickRedFac = null;
+  let sandboxPickYelFac = null;
+  let sandboxPreviewFac = null;
+  let sandboxMaxDepth = 10;
+  let sandboxEngineOn = true;
+  let sandboxShowRun3 = false;
+  let sandboxEvalReqId = 0;
+  let sandboxBestResult = null;
+  let sandboxTopLines = [];
+  let sandboxLastEvalRed = 0;
+
+  function initSandboxDOM() {
+    const gridEl = document.getElementById('sandbox-grid-container');
+    if (gridEl && sandboxCellEls.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'review-cell';
+          cell.textContent = BOARD_DATA[r][c];
+          cell.addEventListener('click', () => onSandboxCellClick(r, c));
+          frag.appendChild(cell);
+          sandboxCellEls.push(cell);
+        }
+      }
+      gridEl.appendChild(frag);
+    }
+    const track = document.getElementById('sandbox-factor-track');
+    if (track && sandboxFactorBtns.length === 0) {
+      const frag = document.createDocumentFragment();
+      for (let f = 1; f <= 9; f++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'review-factor-btn';
+        btn.innerHTML = `<span>${f}</span><div class="pawn-slot"></div>`;
+        btn.addEventListener('click', () => onSandboxFactorClick(f));
+        frag.appendChild(btn);
+        sandboxFactorBtns.push(btn);
+      }
+      track.appendChild(frag);
+    }
+    populateAllBoardCoords();
+  }
+
+  function getSandboxStateAt(cursorIdx) {
+    const g = createEmptyGrid();
+    let rf = null, yf = null, redLeft = 16, yelLeft = 16, redWarns = 0, yelWarns = 0;
+    const end = Math.min(cursorIdx, sandboxMoves.length - 1);
+    for (let i = 0; i <= end; i++) {
+      const m = sandboxMoves[i];
+      if (m.isSkippedTurn || m.r === null || m.c === null) {
+        if (m.player === RED) { redLeft = Math.max(0, redLeft - 1); redWarns += 2; }
+        else { yelLeft = Math.max(0, yelLeft - 1); yelWarns += 2; }
+      } else {
+        g[m.r][m.c] = m.player;
+        rf = m.redFactor;
+        yf = m.yellowFactor;
+        if (m.player === RED) redLeft = Math.max(0, redLeft - 1);
+        else yelLeft = Math.max(0, yelLeft - 1);
+      }
+    }
+    const nextTurn = end + 2; // 1 when end === -1
+    const nextPlayer = (nextTurn % 2 === 1) ? RED : YELLOW;
+    const win = check4InARow(g);
+    const overByWarns = redWarns >= 3 || yelWarns >= 3;
+    const overByMarks = redLeft <= 0 && yelLeft <= 0;
+    const overByT20 = (end >= 0 && nextTurn === 21 && countRuns(g, RED, 3) !== countRuns(g, YELLOW, 3));
+    return {
+      grid: g,
+      redFactor: rf,
+      yellowFactor: yf,
+      redLeft,
+      yelLeft,
+      redWarns,
+      yelWarns,
+      nextTurn,
+      nextPlayer,
+      isOvertime: nextTurn > 20,
+      win,
+      isGameOver: Boolean(win || overByWarns || overByMarks || overByT20)
+    };
+  }
+
+  function stopSandboxWorker() {
+    sandboxEvalReqId++;
+    if (analysisWorker) {
+      analysisWorker.postMessage({ type: 'stopSandbox' });
+    }
+    const dot = document.getElementById('sandbox-engine-dot');
+    if (dot) dot.classList.remove('thinking');
+  }
+
+  function cleanupSandboxView() {
+    stopSandboxWorker();
+    hidePVHover();
+    releaseAnalysisWorkerSoon(false);
+  }
+
+  function openFreeAnalysisBoard() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    initSandboxDOM();
+    showPageView('sandbox');
+    renderSandboxView();
+  }
+
+  function closeFreeAnalysisBoard() {
+    if (activePageView === 'sandbox') showPageView('play');
+    else {
+      cleanupSandboxView();
+      const el = document.getElementById('sandbox-modal');
+      if (el) el.classList.add('hidden');
+    }
+  }
+
+  function resetSandboxBoard() {
+    stopSandboxWorker();
+    sandboxMoves = [];
+    sandboxCursor = -1;
+    sandboxPickRedFac = null;
+    sandboxPickYelFac = null;
+    sandboxPreviewFac = null;
+    sandboxBestResult = null;
+    sandboxTopLines = [];
+    sandboxLastEvalRed = 0;
+    playMoveSfx('move', true);
+    renderSandboxView();
+  }
+
+  function undoSandboxMove() {
+    if (sandboxCursor === -1 && (sandboxPickRedFac !== null || sandboxPickYelFac !== null)) {
+      if (sandboxPickYelFac !== null) sandboxPickYelFac = null;
+      else sandboxPickRedFac = null;
+      renderSandboxView(false);
+      return;
+    }
+    if (sandboxPreviewFac !== null) {
+      sandboxPreviewFac = null;
+      renderSandboxView(false);
+      return;
+    }
+    if (sandboxCursor < 0) return;
+    sandboxMoves = sandboxMoves.slice(0, sandboxCursor);
+    sandboxCursor = sandboxMoves.length - 1;
+    sandboxPreviewFac = null;
+    playMoveSfx('move', true);
+    renderSandboxView();
+  }
+
+  function stepSandbox(delta) {
+    const next = Math.max(-1, Math.min(sandboxMoves.length - 1, sandboxCursor + delta));
+    if (next === sandboxCursor) return;
+    sandboxCursor = next;
+    sandboxPickRedFac = null;
+    sandboxPickYelFac = null;
+    sandboxPreviewFac = null;
+    playMoveSfx('move', true);
+    renderSandboxView();
+  }
+
+  function jumpSandboxStep(idx) {
+    const clamped = Math.max(-1, Math.min(sandboxMoves.length - 1, idx));
+    if (clamped === sandboxCursor) return;
+    sandboxCursor = clamped;
+    sandboxPickRedFac = null;
+    sandboxPickYelFac = null;
+    sandboxPreviewFac = null;
+    playMoveSfx('move', true);
+    renderSandboxView();
+  }
+
+  function commitSandboxMove(moveObj) {
+    // Branch cleanly if currently viewing an earlier step
+    if (sandboxCursor < sandboxMoves.length - 1) {
+      sandboxMoves = sandboxMoves.slice(0, sandboxCursor + 1);
+    }
+    sandboxMoves.push(moveObj);
+    sandboxCursor = sandboxMoves.length - 1;
+    sandboxPickRedFac = null;
+    sandboxPickYelFac = null;
+    sandboxPreviewFac = null;
+    const st = getSandboxStateAt(sandboxCursor);
+    playMoveSfx(moveObj.isSkippedTurn ? 'pass' : (st.win ? 'win' : 'move'));
+    renderSandboxView();
+  }
+
+  function playSandboxPreset(rf, yf, r, c) {
+    sandboxMoves = [];
+    sandboxCursor = -1;
+    commitSandboxMove({
+      turn: 1, player: RED, r, c, val: BOARD_DATA[r][c],
+      product: rf * yf, redFactor: rf, yellowFactor: yf
+    });
+  }
+
+  function playSandboxStandstill() {
+    const st = getSandboxStateAt(sandboxCursor);
+    if (st.isGameOver || st.nextTurn <= 1) return;
+    commitSandboxMove({
+      turn: st.nextTurn, player: st.nextPlayer,
+      r: null, c: null, val: null, product: null,
+      redFactor: st.redFactor, yellowFactor: st.yellowFactor,
+      isSkippedTurn: true
+    });
+  }
+
+  function onSandboxFactorClick(f) {
+    const st = getSandboxStateAt(sandboxCursor);
+    if (st.isGameOver) return;
+
+    if (st.nextTurn === 1) {
+      if (sandboxPickRedFac === null) {
+        sandboxPickRedFac = f;
+      } else if (sandboxPickYelFac === null) {
+        const prod = sandboxPickRedFac * f;
+        if (getEmptyCellsForProduct(prod, st.grid).length === 0) {
+          showToast(`Hasil kali ${prod} tidak tersedia.`);
+          return;
+        }
+        sandboxPickYelFac = f;
+      } else {
+        sandboxPickRedFac = f;
+        sandboxPickYelFac = null;
+      }
+      playBeep(540, 0.06);
+      renderSandboxView(false);
+      return;
+    }
+
+    const curFac = st.nextPlayer === RED ? st.redFactor : st.yellowFactor;
+    if (f === curFac) {
+      showToast('Faktor harus pindah ke angka berbeda.');
+      return;
+    }
+    const oppFac = st.nextPlayer === RED ? st.yellowFactor : st.redFactor;
+    const prod = f * oppFac;
+    if (getEmptyCellsForProduct(prod, st.grid).length === 0) {
+      showToast(`Semua kotak ${prod} sudah terisi.`);
+      return;
+    }
+    sandboxPreviewFac = (sandboxPreviewFac === f) ? null : f;
+    playBeep(560, 0.06);
+    renderSandboxView(false);
+  }
+
+  function onSandboxCellClick(r, c) {
+    const st = getSandboxStateAt(sandboxCursor);
+    if (st.isGameOver) {
+      showToast('Posisi sudah berakhir. Klik Batal 1 atau Ulang.');
+      return;
+    }
+    if (st.grid[r][c] !== EMPTY) return;
+    const val = BOARD_DATA[r][c];
+
+    if (st.nextTurn === 1) {
+      if (sandboxPickRedFac !== null && sandboxPickYelFac !== null) {
+        if (val !== sandboxPickRedFac * sandboxPickYelFac) {
+          showToast(`Pilih kotak bernilai ${sandboxPickRedFac * sandboxPickYelFac}.`);
+          return;
+        }
+        commitSandboxMove({
+          turn: 1, player: RED, r, c, val, product: val,
+          redFactor: sandboxPickRedFac, yellowFactor: sandboxPickYelFac
+        });
+        return;
+      }
+      // Convenience: clicking any empty cell directly on Turn 1 picks its best factor pair automatically
+      let bestPair = null;
+      for (let f1 = 1; f1 <= 9; f1++) {
+        if (val % f1 !== 0) continue;
+        const f2 = val / f1;
+        if (f2 < 1 || f2 > 9) continue;
+        if (!bestPair || f1 > bestPair[0]) bestPair = [f1, f2];
+      }
+      if (bestPair) {
+        commitSandboxMove({
+          turn: 1, player: RED, r, c, val, product: val,
+          redFactor: bestPair[0], yellowFactor: bestPair[1]
+        });
+      }
+      return;
+    }
+
+    const curFac = st.nextPlayer === RED ? st.redFactor : st.yellowFactor;
+    const oppFac = st.nextPlayer === RED ? st.yellowFactor : st.redFactor;
+    if (val % oppFac !== 0) {
+      showToast(`Kotak ${val} bukan kelipatan faktor lawan (${oppFac}).`);
+      return;
+    }
+    const reqFac = val / oppFac;
+    if (reqFac < 1 || reqFac > 9 || reqFac === curFac) {
+      showToast(`Kotak ${val} tidak bisa dicapai dari faktor saat ini.`);
+      return;
+    }
+    if (sandboxPreviewFac !== null && reqFac !== sandboxPreviewFac) {
+      sandboxPreviewFac = reqFac;
+    }
+    const nrf = st.nextPlayer === RED ? reqFac : st.redFactor;
+    const nyf = st.nextPlayer === YELLOW ? reqFac : st.yellowFactor;
+    commitSandboxMove({
+      turn: st.nextTurn, player: st.nextPlayer, r, c, val,
+      product: val, redFactor: nrf, yellowFactor: nyf
+    });
+  }
+
+  function playSandboxBestMove() {
+    const st = getSandboxStateAt(sandboxCursor);
+    if (st.isGameOver) { showToast('Posisi sudah selesai.'); return; }
+    if (st.nextTurn === 1) {
+      playSandboxPreset(4, 1, 4, 3);
+      return;
+    }
+    if (!sandboxBestResult) {
+      showToast('Apex masih menghitung langkah terbaik...');
+      return;
+    }
+    if (sandboxBestResult.isStandingExploit) {
+      playSandboxStandstill();
+      return;
+    }
+    if (!sandboxBestResult.cell) return;
+    const f = sandboxBestResult.factor;
+    const r = sandboxBestResult.cell.r, c = sandboxBestResult.cell.c;
+    const nrf = st.nextPlayer === RED ? f : st.redFactor;
+    const nyf = st.nextPlayer === YELLOW ? f : st.yellowFactor;
+    commitSandboxMove({
+      turn: st.nextTurn, player: st.nextPlayer, r, c, val: BOARD_DATA[r][c],
+      product: BOARD_DATA[r][c], redFactor: nrf, yellowFactor: nyf
+    });
+  }
+
+  function setSandboxMaxDepth(d) {
+    sandboxMaxDepth = Math.max(6, Math.min(14, parseInt(d, 10) || 10));
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('.sandbox-dpill').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.sd, 10) === sandboxMaxDepth);
+      });
+    }
+    if (activePageView === 'sandbox') {
+      const st = getSandboxStateAt(sandboxCursor);
+      if (!st.isGameOver && st.nextTurn >= 2 && sandboxEngineOn) {
+        triggerSandboxEval(st);
+      }
+    }
+  }
+
+  function toggleSandboxEngine() {
+    sandboxEngineOn = !sandboxEngineOn;
+    const btn = document.getElementById('btn-sandbox-engine-toggle');
+    if (btn) {
+      btn.classList.toggle('active', sandboxEngineOn);
+      btn.textContent = sandboxEngineOn ? 'Aktif' : 'Mati';
+    }
+    if (!sandboxEngineOn) {
+      stopSandboxWorker();
+      const rd = document.getElementById('sandbox-depth-readout');
+      if (rd) rd.textContent = 'Mesin dijeda';
+      const pill = document.getElementById('sandbox-ply-pill');
+      if (pill) { pill.textContent = 'Dijeda'; pill.classList.add('is-idle'); }
+    } else {
+      const st = getSandboxStateAt(sandboxCursor);
+      if (!st.isGameOver && st.nextTurn >= 2) triggerSandboxEval(st);
+    }
+  }
+
+  function toggleSandboxRun3() {
+    sandboxShowRun3 = !sandboxShowRun3;
+    const btn = document.getElementById('btn-sandbox-run3');
+    if (btn) btn.classList.toggle('active', sandboxShowRun3);
+    renderSandboxView(false);
+  }
+
+  function updateSandboxEvalBar(evRed) {
+    sandboxLastEvalRed = evRed;
+    const redPct = evalToBarRedPct(evRed);
+    const yelPct = 100 - redPct;
+    const yelBar = document.getElementById('sandbox-eval-bar-yellow');
+    const scEl = document.getElementById('sandbox-eval-score');
+    const pill = document.getElementById('sandbox-eval-pill');
+    const fmt = formatEvalScore(evRed);
+    if (yelBar) yelBar.style.height = `${yelPct.toFixed(1)}%`;
+    if (scEl) scEl.textContent = fmt;
+    if (pill) {
+      pill.textContent = fmt;
+      pill.classList.toggle('is-red', evRed >= 600);
+      pill.classList.toggle('is-yel', evRed <= -600);
+    }
+  }
+
+  function renderSandboxMoveStrip() {
+    const track = document.getElementById('sandbox-move-strip-track');
+    if (!track) return;
+    if (sandboxMoves.length === 0) {
+      track.innerHTML = '<span style="font-size:11px; color:var(--ink-muted); padding:0 8px;">Papan kosong · belum ada langkah</span>';
+      return;
+    }
+    const items = [];
+    for (let i = 0; i < sandboxMoves.length; i++) {
+      const m = sandboxMoves[i];
+      const numPrefix = (i % 2 === 0) ? `<span class="mstrip-num">${Math.floor(i / 2) + 1}.</span>` : '';
+      const label = (m.isSkippedTurn || m.r === null) ? 'Diam' : fmtCoord(m.r, m.c);
+      const act = (i === sandboxCursor) ? ' is-active' : '';
+      items.push(`<button type="button" class="mstrip-item${act}" onclick="jumpSandboxStep(${i})">${numPrefix}<span>${label}</span></button>`);
+    }
+    track.innerHTML = items.join('');
+    const activeEl = track.querySelector('.mstrip-item.is-active');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  function renderSandboxBestArrow(st, bestMv) {
+    const svg = document.getElementById('sandbox-board-svg');
+    if (!svg) return;
+    if (!bestMv || bestMv.isStandingExploit || !bestMv.cell || st.isGameOver) {
+      svg.innerHTML = '';
+      return;
+    }
+    const last = sandboxCursor >= 0 ? sandboxMoves[sandboxCursor] : null;
+    const fromR = (last && last.r !== null) ? last.r : 4;
+    const fromC = (last && last.c !== null) ? last.c : 4;
+    const toR = bestMv.cell.r, toC = bestMv.cell.c;
+    if (fromR === toR && fromC === toC) { svg.innerHTML = ''; return; }
+    const x1 = fromC * 100 + 50, y1 = fromR * 100 + 50;
+    const x2 = toC * 100 + 50, y2 = toR * 100 + 50;
+    svg.innerHTML = `<defs><marker id="sb-arrow-green" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2d9a6e"/></marker></defs>` +
+      makeSvgArrow(x1, y1, x2, y2, '#2d9a6e', 'sb-arrow-green', false, 10, 0.82);
+  }
+
+  function triggerSandboxEval(st) {
+    stopSandboxWorker();
+    if (!sandboxEngineOn || st.isGameOver || st.nextTurn < 2 || !st.redFactor || !st.yellowFactor) return;
+    sandboxEvalReqId++;
+    const myId = sandboxEvalReqId;
+    const curFac = st.nextPlayer === RED ? st.redFactor : st.yellowFactor;
+    const oppFac = st.nextPlayer === RED ? st.yellowFactor : st.redFactor;
+    const curWarns = st.nextPlayer === RED ? st.redWarns : st.yelWarns;
+
+    const dot = document.getElementById('sandbox-engine-dot');
+    const rd = document.getElementById('sandbox-depth-readout');
+    const nd = document.getElementById('sandbox-nodes-readout');
+    const pill = document.getElementById('sandbox-ply-pill');
+    if (dot) dot.classList.add('thinking');
+    if (rd) rd.textContent = `Membaca: 4 ply → D${sandboxMaxDepth}...`;
+    if (nd) nd.textContent = 'Menghitung variasi terbaik...';
+    if (pill) { pill.textContent = `Membaca · D4 / D${sandboxMaxDepth}`; pill.classList.remove('is-idle'); }
+
+    const params = {
+      grid: cloneGrid(st.grid),
+      player: st.nextPlayer,
+      curFac,
+      oppFac,
+      turnCount: st.nextTurn,
+      redMarksLeft: st.redLeft,
+      yellowMarksLeft: st.yelLeft,
+      isOvertime: st.isOvertime,
+      canStandingExploit: curWarns === 0,
+      maxDepth: sandboxMaxDepth
+    };
+
+    const w = ensureAnalysisWorker();
+    if (!w) {
+      configureMemory(false);
+      const res = findBestMove(Object.assign({}, params, { maxDepth: Math.min(7, sandboxMaxDepth), timeLimitMs: 1200, clearTT: true, useBook: false }));
+      handleSandboxEvalProgress({ id: myId, depth: res ? res.depth : 0, targetDepth: sandboxMaxDepth, done: true, result: res, topLines: res ? [res] : [], cumNodes: res ? res.nodes : 0 });
+      return;
+    }
+    w.postMessage({ type: 'sandboxEval', id: myId, params });
+  }
+
+  function handleSandboxEvalProgress(msg) {
+    if (msg.id !== sandboxEvalReqId || activePageView !== 'sandbox') return;
+    const st = getSandboxStateAt(sandboxCursor);
+    const d = msg.depth || 0;
+    const targetD = msg.targetDepth || sandboxMaxDepth;
+    const isDone = Boolean(msg.done);
+    const nodes = msg.cumNodes || (msg.result && msg.result.nodes) || 0;
+
+    sandboxBestResult = msg.result || sandboxBestResult;
+    sandboxTopLines = Array.isArray(msg.topLines) ? msg.topLines : [];
+
+    const dot = document.getElementById('sandbox-engine-dot');
+    const rd = document.getElementById('sandbox-depth-readout');
+    const nd = document.getElementById('sandbox-nodes-readout');
+    const pill = document.getElementById('sandbox-ply-pill');
+    if (dot) dot.classList.toggle('thinking', !isDone);
+    if (rd) rd.textContent = isDone ? `Selesai: ${d} ply (D${d})` : `Membaca: ${d} ply (D${d} / D${targetD})...`;
+    if (nd) nd.textContent = `${formatNodes(nodes)} node · ${isDone ? 'Target tercapai' : 'Memperdalam...'}`;
+    if (pill) {
+      pill.textContent = isDone ? `D${d} · ${d} ply` : `Membaca D${d}/${targetD} (${d} ply)`;
+      pill.classList.toggle('is-idle', false);
+    }
+
+    if (sandboxBestResult) {
+      const evRed = st.nextPlayer === RED ? sandboxBestResult.score : -sandboxBestResult.score;
+      updateSandboxEvalBar(evRed);
+      renderSandboxBestPanel(st, sandboxBestResult, sandboxTopLines, d);
+      renderSandboxBestCellHighlight(sandboxBestResult);
+      renderSandboxBestArrow(st, sandboxBestResult);
+    }
+  }
+
+  function renderSandboxBestCellHighlight(bestMv) {
+    for (let i = 0; i < sandboxCellEls.length; i++) {
+      sandboxCellEls[i].classList.remove('is-best-rec');
+    }
+    if (bestMv && !bestMv.isStandingExploit && bestMv.cell) {
+      const idx = bestMv.cell.r * 9 + bestMv.cell.c;
+      if (sandboxCellEls[idx]) sandboxCellEls[idx].classList.add('is-best-rec');
+    }
+  }
+
+  function renderSandboxBestPanel(st, bestMv, topLines, depth) {
+    const box = document.getElementById('sandbox-best-box');
+    const lbl = document.getElementById('sandbox-best-label');
+    const depEl = document.getElementById('sandbox-best-depth');
+    const mvTxt = document.getElementById('sandbox-best-move-text');
+    const intEl = document.getElementById('sandbox-best-intent');
+    const pvEl = document.getElementById('sandbox-pv-line');
+    const altEl = document.getElementById('sandbox-alt-lines');
+    if (!box || !bestMv) return;
+
+    box.classList.remove('hidden');
+    const sideTxt = st.nextPlayer === RED ? 'Merah' : 'Kuning';
+    const curFac = st.nextPlayer === RED ? st.redFactor : st.yellowFactor;
+    const oppFac = st.nextPlayer === RED ? st.yellowFactor : st.redFactor;
+    if (lbl) lbl.textContent = `Saran Apex (${sideTxt}):`;
+    if (depEl) depEl.textContent = `D${depth || bestMv.depth || '?'}`;
+
+    if (bestMv.isStandingExploit) {
+      if (mvTxt) mvTxt.textContent = 'Diam (Tahan Pion Faktor, +2 bobot)';
+      if (intEl) intEl.textContent = 'Semua langkah biasa kalah; menahan posisi menyelamatkan laga.';
+      if (pvEl) pvEl.innerHTML = '';
+      if (altEl) altEl.innerHTML = '';
+      return;
+    }
+
+    const r = bestMv.cell.r, c = bestMv.cell.c;
+    const val = BOARD_DATA[r][c];
+    if (mvTxt) mvTxt.textContent = `Faktor ${curFac}→${bestMv.factor} (${bestMv.factor}×${oppFac}=${val}) di ${fmtCoord(r, c)}`;
+    if (intEl) {
+      const rAfter = st.nextPlayer === RED ? Math.max(0, st.redLeft - 1) : st.redLeft;
+      const yAfter = st.nextPlayer === YELLOW ? Math.max(0, st.yelLeft - 1) : st.yelLeft;
+      intEl.textContent = sanitizeLegacyCoords(describeMoveIntent(st.grid, st.nextPlayer, curFac, oppFac, bestMv.factor, r, c, st.nextTurn, rAfter, yAfter, st.isOvertime));
+    }
+
+    if (pvEl) {
+      const pv = Array.isArray(bestMv.pv) ? bestMv.pv : [];
+      pvEl.innerHTML = pv.slice(0, 6).map((step, i) => {
+        const cls = step.player === RED ? 'pv-red' : 'pv-yel';
+        const sLbl = step.player === RED ? 'M' : 'K';
+        return `<span class="pv-pill ${cls}">${i + 1}. ${sLbl} ${step.factor}→${step.product} ${fmtCoord(step.r, step.c)}</span>`;
+      }).join('');
+    }
+
+    if (altEl) {
+      const alts = (topLines || []).slice(1, 3);
+      if (alts.length === 0) {
+        altEl.innerHTML = '';
+      } else {
+        altEl.innerHTML = alts.map(line => {
+          const evR = st.nextPlayer === RED ? line.score : -line.score;
+          const scCls = evR >= 600 ? 'is-red' : (evR <= -600 ? 'is-yel' : '');
+          const pv = (line.pv && line.pv.length ? line.pv : [{ factor: line.factor, product: line.product, r: line.cell.r, c: line.cell.c, player: st.nextPlayer }]).slice(0, 5);
+          const pills = pv.map((s, idx) => `<span class="pv-pill ${s.player === RED ? 'pv-red' : 'pv-yel'}">${idx + 1}. ${s.player === RED ? 'M' : 'K'} ${s.factor}→${s.product} ${fmtCoord(s.r, s.c)}</span>`).join('');
+          return `<div class="alt-line-row"><span class="alt-score mono ${scCls}">${formatEvalScore(evR)}</span><div class="alt-pills">${pills}</div></div>`;
+        }).join('');
+      }
+    }
+  }
+
+  function renderSandboxView(retriggerEval = true) {
+    initSandboxDOM();
+    const st = getSandboxStateAt(sandboxCursor);
+    const last = sandboxCursor >= 0 ? sandboxMoves[sandboxCursor] : null;
+    const red3 = countRuns(st.grid, RED, 3);
+    const yel3 = countRuns(st.grid, YELLOW, 3);
+
+    const redStats = document.getElementById('sandbox-red-stats');
+    const yelStats = document.getElementById('sandbox-yel-stats');
+    if (redStats) redStats.textContent = `${st.redLeft} pion · ${red3} deret 3${st.redWarns ? ` · ${st.redWarns}/3 bobot` : ''}`;
+    if (yelStats) yelStats.textContent = `${st.yelLeft} pion · ${yel3} deret 3${st.yelWarns ? ` · ${st.yelWarns}/3 bobot` : ''}`;
+
+    const undoBtn = document.getElementById('btn-sandbox-undo');
+    if (undoBtn) undoBtn.disabled = (sandboxCursor < 0 && sandboxPickRedFac === null && sandboxPickYelFac === null && sandboxPreviewFac === null);
+    const playBestBtn = document.getElementById('btn-sandbox-play-best');
+    if (playBestBtn) playBestBtn.disabled = st.isGameOver;
+    const vsBotBtn = document.getElementById('btn-sandbox-vs-bot');
+    if (vsBotBtn) vsBotBtn.disabled = (st.isGameOver || st.nextTurn < 2);
+    const standBtn = document.getElementById('btn-sandbox-standstill');
+    if (standBtn) standBtn.classList.toggle('hidden', st.isGameOver || st.nextTurn < 2);
+    const presetsBox = document.getElementById('sandbox-opening-presets');
+    if (presetsBox) presetsBox.classList.toggle('hidden', st.nextTurn !== 1);
+
+    // Threat gaps & 3-in-a-row sets
+    const threats = getThreatLines(st.grid, RED).concat(getThreatLines(st.grid, YELLOW));
+    const gapSet = new Set();
+    threats.forEach(t => { if (t.gap) gapSet.add(`${t.gap.r}_${t.gap.c}`); });
+    const run3Set = new Set();
+    if (sandboxShowRun3) {
+      [RED, YELLOW].forEach(pl => {
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            for (let d = 0; d < 4; d++) {
+              const dr = DIRECTIONS[d][0], dc = DIRECTIONS[d][1];
+              const er = r + 2 * dr, ec = c + 2 * dc;
+              if (er >= 0 && er < 9 && ec >= 0 && ec < 9 &&
+                  st.grid[r][c] === pl && st.grid[r + dr][c + dc] === pl && st.grid[er][ec] === pl) {
+                run3Set.add(`${r}_${c}`); run3Set.add(`${r + dr}_${c + dc}`); run3Set.add(`${er}_${ec}`);
+              }
+            }
+          }
+        }
+      });
+    }
+    const winSet = new Set(st.win ? st.win.line.map(pt => `${pt.r}_${pt.c}`) : []);
+
+    // Reachable squares
+    const reachSet = new Set();
+    if (!st.isGameOver) {
+      if (st.nextTurn === 1) {
+        if (sandboxPickRedFac !== null && sandboxPickYelFac !== null) {
+          const prod = sandboxPickRedFac * sandboxPickYelFac;
+          getEmptyCellsForProduct(prod, st.grid).forEach(pt => reachSet.add(`${pt.r}_${pt.c}`));
+        }
+      } else {
+        const curFac = st.nextPlayer === RED ? st.redFactor : st.yellowFactor;
+        const oppFac = st.nextPlayer === RED ? st.yellowFactor : st.redFactor;
+        const factorsToCheck = sandboxPreviewFac !== null ? [sandboxPreviewFac] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        factorsToCheck.forEach(f => {
+          if (f === curFac) return;
+          getEmptyCellsForProduct(f * oppFac, st.grid).forEach(pt => reachSet.add(`${pt.r}_${pt.c}`));
+        });
+      }
+    }
+
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const cell = sandboxCellEls[r * 9 + c];
+        const v = st.grid[r][c];
+        const key = `${r}_${c}`;
+        cell.className = 'review-cell';
+        if (v === RED) cell.classList.add('is-red');
+        else if (v === YELLOW) cell.classList.add('is-yellow');
+        if (last && last.r === r && last.c === c) cell.classList.add('is-active');
+        if (winSet.has(key)) cell.classList.add('is-win');
+        if (gapSet.has(key) && v === EMPTY) cell.classList.add('is-gap');
+        if (run3Set.has(key)) cell.classList.add('is-run3');
+        if (reachSet.has(key)) cell.classList.add('is-reachable');
+      }
+    }
+
+    // Factor track
+    const dispRed = st.nextTurn === 1 ? sandboxPickRedFac : (sandboxPreviewFac !== null && st.nextPlayer === RED ? sandboxPreviewFac : st.redFactor);
+    const dispYel = st.nextTurn === 1 ? sandboxPickYelFac : (sandboxPreviewFac !== null && st.nextPlayer === YELLOW ? sandboxPreviewFac : st.yellowFactor);
+    for (let f = 1; f <= 9; f++) {
+      const btn = sandboxFactorBtns[f - 1];
+      const slot = btn.querySelector('.pawn-slot');
+      slot.innerHTML = '';
+      btn.classList.remove('is-red-pawn', 'is-yel-pawn', 'is-locked');
+      if (dispRed === f) { slot.innerHTML += '<span class="pawn-token red"></span>'; btn.classList.add('is-red-pawn'); }
+      if (dispYel === f) { slot.innerHTML += '<span class="pawn-token yellow"></span>'; btn.classList.add('is-yel-pawn'); }
+    }
+
+    const roleLbl = document.getElementById('sandbox-factor-role-label');
+    const facStatus = document.getElementById('sandbox-factors-status');
+    const turnBadge = document.getElementById('sandbox-turn-badge');
+    const msgEl = document.getElementById('sandbox-status-msg');
+    if (facStatus) facStatus.textContent = `Merah: ${dispRed || '-'} × Kuning: ${dispYel || '-'}${(dispRed && dispYel) ? ` = ${dispRed * dispYel}` : ''}`;
+
+    if (st.isGameOver) {
+      let overTxt = 'Permainan selesai.';
+      if (st.win) overTxt = `${st.win.winner === RED ? 'Merah' : 'Kuning'} menang lewat 4 pion beruntun!`;
+      else if (st.redWarns >= 3) overTxt = 'Merah mencapai 3 bobot pelanggaran (Kuning menang).';
+      else if (st.yelWarns >= 3) overTxt = 'Kuning mencapai 3 bobot pelanggaran (Merah menang).';
+      else overTxt = `Tiebreak deret tiga: Merah ${red3} - Kuning ${yel3}.`;
+      if (roleLbl) roleLbl.textContent = 'POSISI SELESAI';
+      if (turnBadge) turnBadge.textContent = `Selesai · Giliran ${Math.max(1, st.nextTurn - 1)}`;
+      if (msgEl) msgEl.textContent = overTxt;
+      stopSandboxWorker();
+      const bestBox = document.getElementById('sandbox-best-box');
+      if (bestBox) bestBox.classList.add('hidden');
+      renderSandboxBestArrow(st, null);
+      const pill = document.getElementById('sandbox-ply-pill');
+      if (pill) { pill.textContent = 'Selesai'; pill.classList.add('is-idle'); }
+      const rd = document.getElementById('sandbox-depth-readout');
+      if (rd) rd.textContent = overTxt;
+      const nd = document.getElementById('sandbox-nodes-readout');
+      if (nd) nd.textContent = 'Klik Batal 1 atau Ulang untuk lanjut menguji.';
+      if (st.win) updateSandboxEvalBar(st.win.winner === RED ? 1000000 : -1000000);
+    } else if (st.nextTurn === 1) {
+      if (roleLbl) {
+        roleLbl.textContent = sandboxPickRedFac === null ? 'GILIRAN 1 · PILIH FAKTOR MERAH'
+          : (sandboxPickYelFac === null ? 'GILIRAN 1 · PILIH FAKTOR KUNING' : `GILIRAN 1 · KLIK KOTAK ${sandboxPickRedFac * sandboxPickYelFac}`);
+      }
+      if (turnBadge) turnBadge.textContent = 'Giliran 1 · Merah (Pembuka)';
+      if (msgEl) msgEl.textContent = 'Pilih 2 faktor di bawah, klik preset pembukaan cepat, atau langsung klik kotak mana saja di papan.';
+      stopSandboxWorker();
+      sandboxBestResult = null;
+      sandboxTopLines = [];
+      const bestBox = document.getElementById('sandbox-best-box');
+      if (bestBox) bestBox.classList.add('hidden');
+      renderSandboxBestArrow(st, null);
+      updateSandboxEvalBar(0);
+      const pill = document.getElementById('sandbox-ply-pill');
+      if (pill) { pill.textContent = 'Siap · 0 ply'; pill.classList.add('is-idle'); }
+      const rd = document.getElementById('sandbox-depth-readout');
+      if (rd) rd.textContent = 'Menunggu pembukaan';
+      const nd = document.getElementById('sandbox-nodes-readout');
+      if (nd) nd.textContent = 'Pilih pembukaan untuk mulai analisis langsung';
+    } else {
+      const sideTxt = st.nextPlayer === RED ? 'Merah' : 'Kuning';
+      const lockedFac = st.nextPlayer === RED ? st.yellowFactor : st.redFactor;
+      if (roleLbl) roleLbl.textContent = `GILIRAN ${sideTxt.toUpperCase()} · KUNCI ${lockedFac}`;
+      if (turnBadge) turnBadge.textContent = `Giliran ${st.nextTurn} · ${sideTxt}${st.isOvertime ? ' (Penentuan)' : ''}`;
+      if (msgEl) msgEl.textContent = `Klik langsung angka bertitik hijau di papan untuk menjalankan langkah ${sideTxt}.`;
+      if (retriggerEval) {
+        sandboxBestResult = null;
+        sandboxTopLines = [];
+        renderSandboxBestArrow(st, null);
+        if (sandboxEngineOn) triggerSandboxEval(st);
+      } else if (sandboxBestResult) {
+        renderSandboxBestCellHighlight(sandboxBestResult);
+        renderSandboxBestArrow(st, sandboxBestResult);
+      }
+    }
+
+    renderSandboxMoveStrip();
+  }
+
+  function continueSandboxVsBot() {
+    const st = getSandboxStateAt(sandboxCursor);
+    if (st.isGameOver || st.nextTurn < 2) {
+      showToast('Mainkan minimal 1 langkah pembukaan dulu.');
+      return;
+    }
+    closeFreeAnalysisBoard();
+    gameMode = 'ai';
+    document.getElementById('btn-mode-ai').classList.add('active');
+    document.getElementById('btn-mode-pvp').classList.remove('active');
+
+    restartGame();
+    ensureGameWorker();
+    isGameStarted = true;
+    hideStartOverlay();
+    aiStartedAsRed = (st.nextPlayer === YELLOW);
+    updatePlayerLabels();
+
+    grid = cloneGrid(st.grid);
+    redFactor = st.redFactor;
+    yellowFactor = st.yellowFactor;
+    currentPlayer = st.nextPlayer;
+    turnCount = st.nextTurn;
+    redMarksLeft = st.redLeft;
+    yellowMarksLeft = st.yelLeft;
+    redWarnings = st.redWarns;
+    yellowWarnings = st.yelWarns;
+    isOvertime = st.isOvertime;
+    pendingFirstTurnStage = 'place_mark';
+    const last = sandboxMoves[sandboxCursor];
+    lastMoveCoord = (last && last.r !== null) ? { r: last.r, c: last.c } : null;
+
+    document.getElementById('move-log').innerHTML = '';
+    logEvent(`<strong>Papan Bebas:</strong> dilanjutkan dari Giliran ${st.nextTurn} melawan ${escapeHtml(getBotShortName())}.`);
+    updateUI();
+    showToast(`Melanjutkan posisi Giliran ${st.nextTurn} melawan ${getBotShortName()}.`);
+    startTurnClock();
+  }
+
+  function copySandboxCode() {
+    if (sandboxCursor < 0) { showToast('Belum ada langkah untuk disalin.'); return; }
+    const tokens = sandboxMoves.slice(0, sandboxCursor + 1).map(m => {
+      if (m.isSkippedTurn || m.r === null) return 'PASS';
+      return `${m.redFactor}x${m.yellowFactor}@${m.r + 1}${m.c + 1}`;
+    });
+    const code = 'LRP1:' + tokens.join(' ');
+    const inp = document.getElementById('sandbox-code-input');
+    if (inp) inp.value = code;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(() => showToast('Kode posisi LRP1 disalin.')).catch(() => showToast('Kode ditampilkan di kolom input.'));
+    } else {
+      showToast('Kode ditampilkan di kolom input.');
+    }
+  }
+
+  function loadSandboxCode() {
+    const inp = document.getElementById('sandbox-code-input');
+    const raw = inp ? inp.value.trim() : '';
+    if (!raw) { showToast('Tempel kode LRP1:... dulu.'); return; }
+    // Normalize chess coords like @D5 to @54 so both LRP1:4x1@D5 and LRP1:4x1@54 work!
+    const normalized = raw.replace(/@([A-Ia-i])([1-9])\b/g, (_, colCh, rowCh) => {
+      const colIdx = colCh.toUpperCase().charCodeAt(0) - 64;
+      return `@${rowCh}${colIdx}`;
+    });
+    const decoded = decodeMatchCompactCode(normalized);
+    if (!decoded || !decoded.moves || decoded.moves.length === 0) {
+      showToast('Format kode LRP1 tidak valid.');
+      return;
+    }
+    sandboxMoves = decoded.moves.map(m => ({
+      turn: m.turn,
+      player: m.player,
+      r: m.r,
+      c: m.c,
+      val: m.val,
+      product: m.product,
+      redFactor: m.redFactor,
+      yellowFactor: m.yellowFactor,
+      isSkippedTurn: Boolean(m.isSkippedTurn)
+    }));
+    sandboxCursor = sandboxMoves.length - 1;
+    sandboxPickRedFac = null;
+    sandboxPickYelFac = null;
+    sandboxPreviewFac = null;
+    playMoveSfx('move', true);
+    renderSandboxView();
+    showToast(`${sandboxMoves.length} langkah dimuat ke Papan Analisis Bebas.`);
+  }
+
   const PAGE_VIEWS = {
     play: 'main-board-view',
+    sandbox: 'sandbox-modal',
     history: 'history-modal',
     review: 'game-review-modal',
     puzzles: 'puzzles-modal',
@@ -9108,6 +10194,7 @@
   };
   const RAIL_VIEW_BTNS = {
     play: 'rail-btn-play',
+    sandbox: 'rail-btn-sandbox',
     history: 'rail-btn-history',
     review: 'rail-btn-history',
     puzzles: 'rail-btn-puzzles',
@@ -9118,7 +10205,7 @@
 
   function updateRailActive(view) {
     const activeBtnId = RAIL_VIEW_BTNS[view] || 'rail-btn-play';
-    ['rail-btn-play', 'rail-btn-openings', 'rail-btn-academy', 'rail-btn-puzzles', 'rail-btn-history'].forEach(id => {
+    ['rail-btn-play', 'rail-btn-sandbox', 'rail-btn-openings', 'rail-btn-academy', 'rail-btn-puzzles', 'rail-btn-history'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('active', id === activeBtnId);
     });
@@ -9142,6 +10229,7 @@
   function showPageView(view) {
     const target = PAGE_VIEWS[view] ? view : 'play';
     if (activePageView === 'review' && target !== 'review') cleanupReviewView();
+    if (activePageView === 'sandbox' && target !== 'sandbox') cleanupSandboxView();
     if (activePageView === 'puzzles' && target !== 'puzzles') cleanupPuzzlesView();
     closeHistoryFilterPopover();
     hidePVHover();
@@ -9177,6 +10265,22 @@
     startGame,
     restartGame,
     skipToMovingPhase,
+    undoLastMove,
+    openFreeAnalysisBoard,
+    closeFreeAnalysisBoard,
+    resetSandboxBoard,
+    undoSandboxMove,
+    stepSandbox,
+    jumpSandboxStep,
+    playSandboxPreset,
+    playSandboxBestMove,
+    playSandboxStandstill,
+    setSandboxMaxDepth,
+    toggleSandboxEngine,
+    toggleSandboxRun3,
+    continueSandboxVsBot,
+    copySandboxCode,
+    loadSandboxCode,
     toggleTimer,
     toggleAudioSound,
     onFactorClicked,

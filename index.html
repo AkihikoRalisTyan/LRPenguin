@@ -44,6 +44,16 @@
         <span class="rail-label">Main</span>
       </button>
 
+      <button id="rail-btn-sandbox" class="rail-item" onclick="openFreeAnalysisBoard()" title="Papan Analisis Bebas">
+        <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          <line x1="8" y1="11" x2="14" y2="11"></line>
+          <line x1="11" y1="8" x2="11" y2="14"></line>
+        </svg>
+        <span class="rail-label">Analisis</span>
+      </button>
+
       <div class="rail-group">
         <button id="rail-btn-openings" class="rail-item has-sub" onclick="openOpeningBookModal('book')" title="Pembukaan">
           <svg class="rail-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -460,6 +470,7 @@
         <div class="clock-actions">
           <button id="btn-skip-think" class="btn btn-accent" onclick="skipToMovingPhase()">Siap Gerak</button>
           <button id="btn-toggle-pause" class="btn btn-outline" onclick="toggleTimer()">Jeda</button>
+          <button id="btn-undo-move" class="btn btn-outline hidden" onclick="undoLastMove()" title="Batalkan langkah terakhir (Mode Bebas)" disabled>Batal 1</button>
           <button id="btn-forfeit" class="btn btn-danger-ghost" onclick="openForfeitModal()">Menyerah</button>
         </div>
 
@@ -980,6 +991,175 @@
               <button class="pb-btn" onclick="jumpFromStrip(currentReviewMatch ? currentReviewMatch.moves.length - 1 : 0)" title="Akhir" aria-label="Ke akhir">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
               </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Halaman Papan Analisis Bebas (Free Sandbox + Live Progressive Ply) -->
+  <section id="sandbox-modal" class="page-view hidden" aria-label="Papan Analisis Bebas">
+    <div class="modal-panel modal-xl">
+      <div class="modal-header review-modal-header">
+        <div class="modal-header-main">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="modal-title">Papan Analisis Bebas</h2>
+            <span id="sandbox-ply-pill" class="sandbox-ply-pill mono">Siap · 0 ply</span>
+          </div>
+          <div id="sandbox-subtitle" class="modal-sub">Uji pembukaan, balasan, atau posisi apa saja dengan evaluasi langsung Apex.</div>
+        </div>
+        <div class="modal-header-actions">
+          <button id="btn-sandbox-undo" class="btn btn-outline" onclick="undoSandboxMove()" disabled>Batal 1</button>
+          <button class="btn btn-outline" onclick="resetSandboxBoard()">Ulang</button>
+          <button id="btn-sandbox-play-best" class="btn btn-accent" onclick="playSandboxBestMove()">Mainkan Saran</button>
+          <button id="btn-sandbox-vs-bot" class="btn btn-outline" onclick="continueSandboxVsBot()" title="Lanjutkan posisi ini melawan bot di papan utama">Lanjut vs Bot</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="review-layout">
+          <div class="review-board-col">
+            <div class="review-player-strip">
+              <div class="player-identity">
+                <span class="player-swatch yellow"></span>
+                <span>Kuning</span>
+              </div>
+              <span id="sandbox-yel-stats" class="mono sandbox-side-meta">16 pion · 0 deret 3</span>
+            </div>
+
+            <div class="review-board-row">
+              <div class="eval-bar" title="Keunggulan posisi (Atas Kuning, Bawah Merah)">
+                <div id="sandbox-eval-bar-yellow" class="eval-bar-yellow" style="height:50%;">
+                  <span id="sandbox-eval-score" class="eval-score-label">0.0</span>
+                </div>
+                <div id="sandbox-eval-bar-red" class="eval-bar-red"></div>
+              </div>
+              <div class="review-coord-frame">
+                <div class="coord-cols" aria-hidden="true"></div>
+                <div class="coord-rows" aria-hidden="true"></div>
+                <div class="review-grid-wrap">
+                  <div id="sandbox-grid-container" class="review-grid"></div>
+                  <svg id="sandbox-board-svg" class="review-board-svg" viewBox="0 0 900 900" aria-hidden="true"></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="review-factor-box">
+              <div class="review-factor-head">
+                <span id="sandbox-factor-role-label">GILIRAN 1 · PILIH FAKTOR MERAH</span>
+                <span id="sandbox-factors-status" class="mono">Merah: - × Kuning: -</span>
+              </div>
+              <div id="sandbox-factor-track" class="review-factor-track"></div>
+              <div class="review-legend" aria-label="Keterangan warna papan">
+                <span><i class="leg-dot leg-best"></i>Saran terbaik</span>
+                <span><i class="leg-dot leg-reach"></i>Bisa diklik</span>
+                <span><i class="leg-dot leg-gap"></i>Celah 4</span>
+                <button id="btn-sandbox-run3" class="mini-toggle-btn" style="margin-left:auto;" onclick="toggleSandboxRun3()">3-Deret</button>
+              </div>
+            </div>
+
+            <div class="move-strip-wrap">
+              <div id="sandbox-move-strip-bar" class="move-strip-bar">
+                <button class="strip-arrow" onclick="stepSandbox(-1)" title="Langkah sebelumnya" aria-label="Langkah sebelumnya">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div id="sandbox-move-strip-track" class="move-strip-track" role="listbox" aria-label="Daftar langkah papan bebas"></div>
+                <button class="strip-arrow" onclick="stepSandbox(1)" title="Langkah berikutnya" aria-label="Langkah berikutnya">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="review-player-strip">
+              <div class="player-identity">
+                <span class="player-swatch red"></span>
+                <span>Merah</span>
+              </div>
+              <span id="sandbox-red-stats" class="mono sandbox-side-meta">16 pion · 0 deret 3</span>
+            </div>
+          </div>
+
+          <div class="review-side-col">
+            <div class="review-side-scroll">
+              <!-- Kartu Status Kedalaman (Ply) & Kontrol Mesin -->
+              <div class="review-box sandbox-depth-card">
+                <div class="sandbox-depth-top">
+                  <div class="sandbox-depth-main">
+                    <span id="sandbox-engine-dot" class="engine-telemetry-dot"></span>
+                    <div>
+                      <div id="sandbox-depth-readout" class="sandbox-depth-readout mono">Menunggu pembukaan</div>
+                      <div id="sandbox-nodes-readout" class="sandbox-nodes-readout mono">Pilih pembukaan di papan atau preset di bawah</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span id="sandbox-eval-pill" class="sandbox-eval-pill mono">0.0</span>
+                    <button id="btn-sandbox-engine-toggle" type="button" class="coach-pill-btn active" onclick="toggleSandboxEngine()">Aktif</button>
+                  </div>
+                </div>
+                <div class="sandbox-depth-bar-row">
+                  <span class="sandbox-depth-lbl">Target ply</span>
+                  <div class="sandbox-depth-pills" role="group" aria-label="Target kedalaman ply">
+                    <button type="button" class="sandbox-dpill" data-sd="8" onclick="setSandboxMaxDepth(8)">D8</button>
+                    <button type="button" class="sandbox-dpill active" data-sd="10" onclick="setSandboxMaxDepth(10)">D10</button>
+                    <button type="button" class="sandbox-dpill" data-sd="12" onclick="setSandboxMaxDepth(12)">D12</button>
+                    <button type="button" class="sandbox-dpill" data-sd="14" onclick="setSandboxMaxDepth(14)">D14</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Preset Pembukaan Cepat (Tampil saat papan masih kosong) -->
+              <div id="sandbox-opening-presets" class="review-box sandbox-presets-box">
+                <div class="review-box-title">
+                  <span>Pembukaan Cepat (Giliran 1)</span>
+                  <span class="mono" style="font-size:10.5px; color:var(--ink-muted);">Atau klik faktor 1-9</span>
+                </div>
+                <div class="sandbox-presets-grid">
+                  <button type="button" class="btn btn-outline sandbox-preset-btn" onclick="playSandboxPreset(4,1,4,3)">4 (4×1) · D5</button>
+                  <button type="button" class="btn btn-outline sandbox-preset-btn" onclick="playSandboxPreset(6,4,4,2)">24 (6×4) · C5</button>
+                  <button type="button" class="btn btn-outline sandbox-preset-btn" onclick="playSandboxPreset(9,6,3,4)">54 (9×6) · E4</button>
+                  <button type="button" class="btn btn-outline sandbox-preset-btn" onclick="playSandboxPreset(7,4,2,3)">28 (7×4) · D3</button>
+                  <button type="button" class="btn btn-outline sandbox-preset-btn" onclick="playSandboxPreset(7,6,3,2)">42 (7×6) · C4</button>
+                  <button type="button" class="btn btn-outline sandbox-preset-btn" onclick="playSandboxPreset(5,5,5,3)">25 (5×5) · D6</button>
+                </div>
+              </div>
+
+              <!-- Kartu Rekomendasi & Multi-PV -->
+              <div class="review-box">
+                <div class="review-box-title">
+                  <span id="sandbox-turn-badge">Giliran 1 · Merah</span>
+                  <button id="btn-sandbox-standstill" type="button" class="btn btn-outline hidden" style="padding:3px 8px; font-size:11px;" onclick="playSandboxStandstill()" title="Simulasikan langkah diam (+2 bobot, -1 pion)">Uji Diam</button>
+                </div>
+                <div id="sandbox-status-msg" style="font-size:12px; color:var(--ink-secondary); margin-bottom:8px;">
+                  Pilih faktor Merah lalu Kuning di jalur bawah, atau klik pembukaan cepat.
+                </div>
+
+                <div id="sandbox-best-box" class="stepper-card stepper-card-next hidden">
+                  <div class="stepper-card-head">
+                    <span id="sandbox-best-label" class="stepper-card-title">Saran Apex:</span>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <span id="sandbox-best-depth" class="mono" style="font-size:10px; font-weight:700; color:var(--accent);">D-</span>
+                      <button type="button" class="btn-mini-try btn-mini-accent" onclick="playSandboxBestMove()">Mainkan</button>
+                    </div>
+                  </div>
+                  <div id="sandbox-best-move-text" class="mono stepper-card-move">-</div>
+                  <div id="sandbox-best-intent" class="stepper-card-intent"></div>
+                  <div id="sandbox-pv-line" class="pv-pills" style="margin-top:6px;"></div>
+                  <div id="sandbox-alt-lines" class="alt-lines"></div>
+                </div>
+              </div>
+
+              <!-- Salin / Tempel Kode LRP1 -->
+              <div class="review-box sandbox-io-box">
+                <div class="review-box-title">
+                  <span>Kode Posisi (LRP1)</span>
+                  <button type="button" class="btn btn-outline" style="padding:3px 8px; font-size:11px;" onclick="copySandboxCode()">Salin</button>
+                </div>
+                <div class="sandbox-io-row">
+                  <input id="sandbox-code-input" class="input mono" type="text" placeholder="Tempel LRP1:4x1@D5 ... lalu Muat" style="font-size:11px; padding:6px 8px;">
+                  <button type="button" class="btn btn-outline" style="padding:6px 10px; font-size:11.5px; flex-shrink:0;" onclick="loadSandboxCode()">Muat</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
