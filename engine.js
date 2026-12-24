@@ -1091,6 +1091,7 @@
       isOvertime = false,
       timeLimitMs = 1500,
       maxDepth = 11,
+      minDepth = 0,
       canStandingExploit = false,
       useBook = true,
       startDepth = 1,
@@ -1362,7 +1363,8 @@
       }
 
       if (bestScore >= WIN_SCORE - 100) break;
-      if (!exactDepth && depth >= 4 && depth < maxDepth && (Date.now() - ctx.startTime) > timeLimitMs * 0.56) break;
+      const earlyStopMinD = Math.max(4, minDepth || 0);
+      if (!exactDepth && depth >= earlyStopMinD && depth < maxDepth && (Date.now() - ctx.startTime) > timeLimitMs * 0.56) break;
     }
 
     // Strategic Standstill check (Weight-2 penalty: +2 warns, -1 mark, pawn stays)
@@ -1544,8 +1546,10 @@
 
     const ctx = createSearchContext();
     ctx.startTime = Date.now();
-    const budget = Math.min(timeLimitMs, prof.elo >= 2200 ? 750 : (prof.elo >= 1600 ? 420 : 220));
-    ctx.deadline = ctx.startTime + Math.max(60, budget);
+    // Generous safety cap so slower CPUs still finish every root move at their calibrated prof.depth
+    const ceilingMs = prof.elo >= 2200 ? 5500 : (prof.elo >= 1600 ? 3200 : 1800);
+    const budget = Math.min(Math.max(timeLimitMs, 1200), ceilingMs);
+    ctx.deadline = ctx.startTime + Math.max(120, budget);
 
     // Score every root move at calibrated shallow depth
     const candidates = [];

@@ -799,6 +799,7 @@
       let ponderMaxTotalMs = 9500;
       let ponderParams = null;
       let activeMoveToken = 0;
+      let stepYieldMs = 0;
 
       function runNextPonderSlice(token) {
         if (!ponderActive || token !== ponderToken || !ponderParams) return;
@@ -829,11 +830,14 @@
       self.onmessage = function(e) {
         const msg = e.data;
         if (msg.type === 'init') {
-          LRPEngine.configureMemory(Boolean(msg.lowMemory));
-          ponderMaxDepth = msg.lowMemory ? 6 : 10;
-          ponderSliceMs = msg.lowMemory ? 90 : 340;
-          ponderMaxRetries = msg.lowMemory ? 1 : 5;
-          ponderMaxTotalMs = msg.lowMemory ? 1200 : 9500;
+          // Always keep the full 18-bit TT (~4.7 MB): better alpha-beta cutoffs make slow CPUs finish deeper searches faster
+          LRPEngine.configureMemory(false);
+          const isLow = Boolean(msg.lowMemory);
+          stepYieldMs = isLow ? 8 : 0;
+          ponderMaxDepth = isLow ? 6 : 10;
+          ponderSliceMs = isLow ? 90 : 340;
+          ponderMaxRetries = isLow ? 1 : 5;
+          ponderMaxTotalMs = isLow ? 1200 : 9500;
           return;
         }
         if (msg.type === 'stopPonder') {
@@ -870,25 +874,30 @@
         } else if (msg.type === 'move') {
           activeMoveToken++;
           const myToken = activeMoveToken;
-          const totalBudget = msg.params.timeLimitMs || 1500;
+          const totalBudget = msg.params.timeLimitMs || 1800;
           const targetMaxDepth = msg.params.maxDepth || 11;
+          const minDepthFloor = msg.params.minDepth || 0;
           const reqElo = msg.params.targetElo || 2600;
 
-          if (reqElo < 2600 || totalBudget <= 1300 || targetMaxDepth <= 8) {
+          if (reqElo < 2600 || targetMaxDepth <= 6) {
             const result = LRPEngine.findBestMove(msg.params);
             self.postMessage({ type: 'result', id: msg.id, result });
             return;
           }
 
+          // Stage 1: complete D1..D6 quickly so aiPendingMove is ready fast even on slow CPUs,
+          // then step D7..targetMaxDepth one ply at a time with yields so UI/OS stay smooth.
           const searchStart = Date.now();
+          const stage1Target = Math.min(6, targetMaxDepth);
           const firstStage = LRPEngine.findBestMove(Object.assign({}, msg.params, {
-            maxDepth: Math.min(8, targetMaxDepth),
-            timeLimitMs: Math.min(1200, totalBudget)
+            maxDepth: stage1Target,
+            minDepth: stage1Target,
+            timeLimitMs: Math.min(totalBudget, 2600)
           }));
 
           if (!firstStage || firstStage.fromBook || firstStage.isStandingExploit ||
-              firstStage.depth < 8 || firstStage.score >= 999900 ||
-              targetMaxDepth <= 8 || myToken !== activeMoveToken) {
+              firstStage.depth < stage1Target || firstStage.score >= 999900 ||
+              targetMaxDepth <= stage1Target || myToken !== activeMoveToken) {
             self.postMessage({ type: 'result', id: msg.id, result: firstStage });
             return;
           }
@@ -904,7 +913,8 @@
               return;
             }
             const remaining = totalBudget - (Date.now() - searchStart);
-            if (nextD > targetMaxDepth || remaining < 220) {
+            const minRem = (nextD <= minDepthFloor) ? 80 : 220;
+            if (nextD > targetMaxDepth || remaining < minRem) {
               self.postMessage({ type: 'result', id: msg.id, result: bestRes });
               return;
             }
@@ -926,7 +936,7 @@
               }
               self.postMessage({ type: 'searchProgress', id: msg.id, result: bestRes });
               nextD++;
-              setTimeout(runNextDepthStep, 0);
+              setTimeout(runNextDepthStep, stepYieldMs);
             } else {
               bestRes = Object.assign({}, bestRes, {
                 nodes: cumNodes + (stepRes ? (stepRes.nodes || 0) : 0)
@@ -935,7 +945,7 @@
             }
           }
 
-          setTimeout(runNextDepthStep, 0);
+          setTimeout(runNextDepthStep, stepYieldMs);
         } else if (msg.type === 'analyzeStep') {
           const p = msg.params;
           const best = LRPEngine.findBestMove({
@@ -986,7 +996,7 @@
                 redMarksLeft: p.nextRedLeft,
                 yellowMarksLeft: p.nextYelLeft,
                 isOvertime: nextOT,
-                timeLimitMs: p.maxDepth <= 6 ? 400 : 1200,
+                timeLimitMs: p.maxDepth <= 6 ? 1200 : 1600,
                 maxDepth: Math.max(1, ((best && best.depth) || p.maxDepth || 7) - 1),
                 canStandingExploit: Boolean(p.canStandNext),
                 keepGeneration: true,
@@ -1012,7 +1022,7 @@
               redMarksLeft: p.redLeft,
               yellowMarksLeft: p.yelLeft,
               isOvertime: p.isOT,
-              timeLimitMs: p.maxDepth <= 6 ? 400 : 1200,
+              timeLimitMs: p.maxDepth <= 6 ? 1200 : 1600,
               maxDepth: Math.max(1, (best && best.depth) || p.maxDepth || 7),
               keepGeneration: true,
               exactDepth: true,
@@ -1047,7 +1057,7 @@
           }
           // Single source of truth: exact same deterministic depth & clean TT as batch analyzeStep
           const deep = LRPEngine.findBestMove(Object.assign({}, p, {
-            timeLimitMs: p.lowMemory ? 550 : 1500,
+            timeLimitMs: p.lowMemory ? 1400 : 1800,
             maxDepth: targetD,
             clearTT: true,
             exactDepth: true,
@@ -1062,7 +1072,7 @@
             excluded.push(deep.factor * 81 + deep.r * 9 + deep.c);
             for (let k = 0; k < altCount; k++) {
               const alt = LRPEngine.findBestMove(Object.assign({}, p, {
-                timeLimitMs: p.lowMemory ? 350 : 1000,
+                timeLimitMs: p.lowMemory ? 900 : 1200,
                 maxDepth: altDepth,
                 useBook: false,
                 keepGeneration: true,
@@ -1170,6 +1180,7 @@
   }
 
   function startBackgroundPondering() {
+    if (IS_LOW_END) return; // Keep <=4-core laptops completely idle while the human thinks
     if (!isGameStarted || isGameOver || gameMode !== 'ai' || isAITurn()) return;
     if (botElo < 2400) return;
     if (redFactor === null || yellowFactor === null) return;
@@ -2012,13 +2023,15 @@
 
     const isTurn1Open = (turnCount === 1 && (redFactor === null || yellowFactor === null));
     const eloProf = getEloProfile(botElo);
+    // Keep bot strength consistent across devices: rated bots get a generous safety cap to finish their
+    // exact prof.depth, and 2600 Apex gets enough room in its worker to reach at least D8 (and up to D11-12).
     const budgetMs = urgentSync
-      ? (IS_LOW_END ? 260 : 380)
+      ? 380
       : (!eloProf.isFullApex
-          ? (eloProf.elo >= 2200 ? 750 : (eloProf.elo >= 1600 ? 420 : 220))
-          : (IS_LOW_END
-              ? (clockMode === 'untimed' ? 700 : 900)
-              : (clockMode === 'untimed' ? 1200 : 5500)));
+          ? (eloProf.elo >= 2200 ? 5500 : (eloProf.elo >= 1600 ? 3200 : 1800))
+          : (clockMode === 'untimed'
+              ? (IS_LOW_END ? 3200 : 1800)
+              : (IS_LOW_END ? 9500 : 6500)));
 
     const params = isTurn1Open
       ? { timeLimitMs: urgentSync ? 300 : 800, searchDepth: 7, targetElo: botElo }
@@ -2032,7 +2045,8 @@
           yellowMarksLeft,
           isOvertime,
           timeLimitMs: budgetMs,
-          maxDepth: !eloProf.isFullApex ? eloProf.depth : (IS_LOW_END ? 9 : (clockMode === 'timed' ? 12 : 11)),
+          maxDepth: !eloProf.isFullApex ? eloProf.depth : (clockMode === 'timed' ? 12 : 11),
+          minDepth: eloProf.isFullApex ? 8 : 0,
           canStandingExploit: (eloProf.allowStanding && !aiStandingUsed && aiWarns === 0),
           useBook: true,
           targetElo: botElo
@@ -2040,7 +2054,7 @@
 
     const w = urgentSync ? null : ensureGameWorker();
     if (!w) {
-      configureMemory(IS_LOW_END);
+      configureMemory(false);
       setEngineTelemetry(true, `${getBotShortName()} menghitung...`, '...');
       const result = isTurn1Open
         ? findBestTurn1Opening(params.timeLimitMs, params.searchDepth, params.targetElo)
@@ -3137,7 +3151,7 @@
     const moves = match.moves;
     let redLeft = 16, yelLeft = 16;
     const jobs = [];
-    const perMoveMs = IS_LOW_END ? 550 : 1500;
+    const perMoveMs = IS_LOW_END ? 1400 : 1800;
     const targetD = IS_LOW_END ? 6 : 7;
     clearTimeout(batchPumpTimer);
     batchPumpTimer = null;
