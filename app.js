@@ -127,6 +127,7 @@
   let historyFilter = 'all';
   let historyFilters = { result: 'all', sort: 'newest', analyzed: 'all', clock: 'all', opponent: 'all' };
   let activeHistoryTab = 'olympiad';
+  let activeOpeningTab = 'book';
   let hydratedOlympiadCache = null;
   let toastTimeout = null;
 
@@ -4371,6 +4372,7 @@
     } else {
       renderHistoryList();
     }
+    if (activePageView === 'history') pushNavState('history');
   }
 
   function openHistoryModal(preferredTab = null) {
@@ -6463,6 +6465,7 @@
 
   function setTrainingTab(tab) {
     activeTrainingTab = tab;
+    if (activePageView === 'puzzles') pushNavState('puzzles');
     if (tab !== 'drill') stopDrillSession();
     if (tab !== 'memory') pauseMemoryTimer();
     const isPuz = tab === 'puzzles';
@@ -8152,6 +8155,7 @@
   }
 
   function setOpeningModalTab(tab) {
+    activeOpeningTab = tab || 'book';
     const isBook = tab === 'book';
     const isCounter = tab === 'counter';
     const isGuide = tab === 'guide';
@@ -8173,6 +8177,7 @@
     document.getElementById('guide-tab-panel').classList.toggle('hidden', !isGuide);
     const cPanel = document.getElementById('course-tab-panel');
     if (cPanel) cPanel.classList.toggle('hidden', !isCourse);
+    if (activePageView === 'openings') pushNavState('openings');
     if (isCounter) {
       initCounterFinderDOM();
       refreshCounterFinder();
@@ -8764,6 +8769,24 @@
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
 
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key && e.key.toLowerCase() === 'z') {
+      if (activePageView === 'play' && clockMode === 'untimed' && isGameStarted && !isGameOver) {
+        e.preventDefault();
+        undoLastMove();
+        return;
+      }
+      if (activePageView === 'sandbox') {
+        e.preventDefault();
+        undoSandboxMove();
+        return;
+      }
+      if (activePageView === 'review' && isWhatIfMode) {
+        e.preventDefault();
+        undoWhatIfMove();
+        return;
+      }
+    }
+
     if (activePageView === 'history') {
       const filterPop = document.getElementById('history-filter-popover');
       if (filterPop && !filterPop.classList.contains('hidden')) {
@@ -8985,6 +9008,8 @@
     if (back) back.classList.toggle('hidden', !inLesson);
   }
   function showAcademyRoadmap() {
+    academyLessonId = null;
+    if (activePageView === 'academy') pushNavState('academy');
     const { modules, lessons } = getAcademyData();
     const srs = loadAcademySRS();
     renderAcademyHeaderStats();
@@ -9041,6 +9066,7 @@
     document.getElementById('academy-lesson-view').classList.remove('hidden');
     document.getElementById('tab-acad-learn').classList.remove('hidden');
     setAcademyMode(startMode);
+    if (activePageView === 'academy') pushNavState('academy');
   }
   function startAcademySRSReview() {
     let queue = getDueSRSChallenges();
@@ -10355,6 +10381,84 @@
     academy: 'rail-btn-academy'
   };
   let activePageView = 'play';
+  let isRestoringNavHistory = false;
+  let lastNavStateKey = 'play||||';
+
+  function buildNavState(view) {
+    const v = PAGE_VIEWS[view] ? view : 'play';
+    let sub = '';
+    let matchId = '';
+    let lessonId = '';
+    if (v === 'history') sub = activeHistoryTab || 'olympiad';
+    else if (v === 'puzzles') sub = activeTrainingTab || 'puzzles';
+    else if (v === 'openings') sub = activeOpeningTab || 'book';
+    else if (v === 'review') matchId = currentReviewMatch ? String(currentReviewMatch.id) : '';
+    else if (v === 'academy') {
+      const lessonVisible = document.getElementById('academy-lesson-view') &&
+        !document.getElementById('academy-lesson-view').classList.contains('hidden');
+      lessonId = (lessonVisible && academyLessonId) ? String(academyLessonId) : '';
+    }
+    return { lrpNav: 1, view: v, sub, matchId, lessonId };
+  }
+
+  function navStateKey(st) {
+    return `${st.view}|${st.sub || ''}|${st.matchId || ''}|${st.lessonId || ''}`;
+  }
+
+  function pushNavState(view, replace = false) {
+    if (isRestoringNavHistory) return;
+    const st = buildNavState(view);
+    const key = navStateKey(st);
+    if (!replace && key === lastNavStateKey) return;
+    lastNavStateKey = key;
+    try {
+      if (typeof window !== 'undefined' && window.history) {
+        if (replace && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(st, '');
+        } else if (typeof window.history.pushState === 'function') {
+          window.history.pushState(st, '');
+        }
+      }
+    } catch (e) { /* noop on restricted origins */ }
+  }
+
+  function handleNavPopState(e) {
+    const st = (e && e.state && e.state.lrpNav) ? e.state : { lrpNav: 1, view: 'play', sub: '', matchId: '', lessonId: '' };
+    isRestoringNavHistory = true;
+    try {
+      // Close any open small popup modal first
+      ['forfeit-modal', 'lrp-confirm-modal', 'lrp-edit-note-modal', 'lrp-export-modal', 'lrp-import-modal', 'lrp-share-modal', 'game-over-modal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+
+      const v = st.view || 'play';
+      if (v === 'play') {
+        showPageView('play');
+      } else if (v === 'sandbox') {
+        openFreeAnalysisBoard();
+      } else if (v === 'history') {
+        openHistoryModal(st.sub || null);
+      } else if (v === 'review') {
+        if (st.matchId) openGameReview(st.matchId);
+        else openHistoryModal();
+      } else if (v === 'puzzles') {
+        openPuzzlesModal(st.sub || 'puzzles');
+      } else if (v === 'openings') {
+        openOpeningBookModal(st.sub || 'book');
+      } else if (v === 'academy') {
+        initAcademyBoardDOM();
+        showPageView('academy');
+        if (st.lessonId) openAcademyLesson(st.lessonId);
+        else showAcademyRoadmap();
+      } else {
+        showPageView('play');
+      }
+      lastNavStateKey = navStateKey(buildNavState(activePageView));
+    } finally {
+      isRestoringNavHistory = false;
+    }
+  }
 
   function updateRailActive(view) {
     const activeBtnId = RAIL_VIEW_BTNS[view] || 'rail-btn-play';
@@ -10395,6 +10499,7 @@
 
     activePageView = target;
     updateRailActive(target);
+    pushNavState(target);
 
     if (target === 'play') {
       if (isGameStarted && !isGameOver && gameMode === 'ai' && !isAITurn()) {
@@ -10580,6 +10685,10 @@
     initBoardDOM();
     setBotElo(loadSavedBotElo(), true);
     setupImportDropzone();
+    pushNavState('play', true);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('popstate', handleNavPopState);
+    }
     const olySearch = document.getElementById('olympiad-search');
     if (olySearch) {
       olySearch.addEventListener('input', e => {
